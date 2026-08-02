@@ -1,0 +1,340 @@
+"""Fail-closed governance for signed K-SecProof criteria packs."""
+
+from __future__ import annotations
+
+import base64
+import copy
+import re
+import sys
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
+
+from .canonical import canonical_bytes, canonical_hash
+from .domain import CriteriaPack
+
+SIGNATURE_ALGORITHM = "ed25519"
+_VERSION = re.compile(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?")
+_SPECIFIER = re.compile(r"(>=|<=|==|>|<)\s*(\d+(?:\.\d+){0,2})")
+_OFFICIAL_MARKERS = ("kisa", "nis", "국정원", "국가정보원", "한국인터넷진흥원")
+_SUPPORTED_OPERATORS = {
+    "document_identity",
+    "effective_date_period",
+    "approval_state",
+    "document_version",
+    "cover_revision_version",
+    "required_evidence_type",
+    "execution_result",
+    "evidence_period_overlap",
+    "frequency_execution_interval",
+    "quality_gate",
+}
+
+
+class CriteriaRegistryError(ValueError):
+    """Raised when a criteria pack cannot pass a governance gate."""
+
+
+@dataclass(frozen=True)
+class GovernanceStatus:
+    pack_id: str
+    version: str
+    status: str
+    signature_valid: bool
+    rights_valid: bool
+    approval_valid: bool
+    compatibility_valid: bool
+    activation_allowed: bool
+    errors: tuple[str, ...] = ()
+
+    @property
+    def valid(self) -> bool:
+        return not self.errors
+
+
+def canonical_manifest(manifest: Mapping[str, Any]) -> bytes:
+    """Return the exact bytes signed by this module."""
+    unsigned = {key: value for key, value in manifest.items() if key != "signature"}
+    return canonical_bytes(unsigned)
+
+
+def manifest_hash(manifest: Mapping[str, Any]) -> str:
+    return canonical_hash({key: value for key, value in manifest.items() if key != "signature"})
+
+
+def sign_manifest(
+    manifest: Mapping[str, Any],
+    private_key: Ed25519PrivateKey,
+    *,
+    key_id: str,
+) -> dict[str, Any]:
+    """Return a signed copy; the caller must explicitly choose where to write it."""
+    if not key_id.strip():
+        raise CriteriaRegistryError("key_id is required")
+    signed = copy.deepcopy(dict(manifest))
+    public_key = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    signature = private_key.sign(canonical_manifest(signed))
+    signed["signature"] = {
+        "algorithm": SIGNATURE_ALGORITHM,
+        "key_id": key_id,
+        "public_key": base64.b64encode(public_key).decode("ascii"),
+        "value": base64.b64encode(signature).decode("ascii"),
+        "manifest_sha256": manifest_hash(signed),
+    }
+    return signed
+
+
+def verify_manifest_signature(manifest: Mapping[str, Any], public_key: Ed25519PublicKey) -> bool:
+    signature = manifest.get("signature")
+    if not isinstance(signature, Mapping) or signature.get("algorithm") != SIGNATURE_ALGORITHM:
+        return False
+    try:
+        value = base64.b64decode(signature["value"], validate=True)
+        expected_hash = signature["manifest_sha256"]
+        public_key.verify(value, canonical_manifest(manifest))
+    except (KeyError, TypeError, ValueError, InvalidSignature):
+        return False
+    return expected_hash == manifest_hash(manifest)
+
+
+def _version(value: str) -> tuple[int, int, int]:
+    match = _VERSION.match(value.strip())
+    if not match:
+        raise ValueError(value)
+    return tuple(int(part or 0) for part in match.groups())
+
+
+def _compatible(value: Any, current: str) -> bool:
+    if not value:
+        return False
+    if isinstance(value, (list, tuple)):
+        return all(_compatible(item, current) for item in value)
+    if not isinstance(value, str):
+        return False
+    try:
+        actual = _version(current)
+    except ValueError:
+        return False
+    for operator, expected_text in _SPECIFIER.findall(value):
+        expected = _version(expected_text)
+        if not {
+            ">=": actual >= expected,
+            "<=": actual <= expected,
+            "==": actual == expected,
+            ">": actual > expected,
+            "<": actual < expected,
+        }[operator]:
+            return False
+    return bool(_SPECIFIER.search(value)) or value.strip() == current
+
+
+def _contains_official_content(value: Any) -> bool:
+    if isinstance(value, Mapping):
+        return any(_contains_official_content(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_contains_official_content(item) for item in value)
+    if isinstance(value, str):
+        lowered = value.casefold()
+        korean_markers = _OFFICIAL_MARKERS[2:]
+        return any(marker in lowered for marker in korean_markers) or bool(
+            re.search(r"\b(?:kisa|nis)\b", lowered)
+        )
+    return False
+
+
+def _approval_valid(pack: Mapping[str, Any], rights: Mapping[str, Any]) -> bool:
+    if not rights.get("approved_for_execution", False):
+        return False
+    approval = rights.get("approval", pack.get("approval"))
+    if isinstance(approval, Mapping):
+        return (
+            approval.get("status") in {"APPROVED", "approved"}
+            and bool(approval.get("approver") or approval.get("approved_by"))
+            and bool(approval.get("approved_at") or approval.get("approval_date"))
+        )
+    return bool(rights.get("approved_by") and rights.get("approval_date"))
+
+
+def assess_pack(
+    manifest: Mapping[str, Any],
+    *,
+    application_version: str = "0.1.0",
+    document_ir_version: str = "1.1.0",
+    python_version: str | None = None,
+    development: bool = False,
+) -> GovernanceStatus:
+    """Assess all admission gates without mutating or activating the pack."""
+    errors: list[str] = []
+    pack_id = str(manifest.get("pack_id", ""))
+    version = str(manifest.get("version", ""))
+    status = str(manifest.get("status", ""))
+    try:
+        candidate = dict(manifest)
+        signature = candidate.get("signature")
+        if isinstance(signature, Mapping):
+            candidate["signature"] = signature.get("value")
+        CriteriaPack.model_validate(candidate)
+    except ValueError as exc:
+        errors.append(f"schema: {exc}")
+
+    rules = manifest.get("rules")
+    rule_ids: set[str] = set()
+    if not isinstance(rules, list) or not rules:
+        errors.append("rules: at least one rule is required")
+    else:
+        for rule in rules:
+            if not isinstance(rule, Mapping):
+                errors.append("rules: each rule must be an object")
+                continue
+            rule_id = str(rule.get("rule_id", ""))
+            if not rule_id or rule_id in rule_ids:
+                errors.append("rules: rule_id values must be unique and non-empty")
+            rule_ids.add(rule_id)
+            if rule.get("operator") not in _SUPPORTED_OPERATORS:
+                errors.append(f"rules: unsupported operator for {rule_id}")
+    controls = manifest.get("controls")
+    if not isinstance(controls, list) or not controls:
+        errors.append("controls: at least one control is required")
+    else:
+        for control in controls:
+            if not isinstance(control, Mapping):
+                errors.append("controls: each control must be an object")
+                continue
+            referenced = control.get("rule_ids", [])
+            if not isinstance(referenced, list) or not referenced:
+                errors.append(
+                    f"controls: rule_ids are required for {control.get('control_id', '')}"
+                )
+            elif any(item not in rule_ids for item in referenced):
+                errors.append(
+                    f"controls: unknown rule reference in {control.get('control_id', '')}"
+                )
+    aggregation = manifest.get("aggregation", {})
+    allowed_verdicts = {"COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED"}
+    required_aggregation = {"all_required_pass", "evidence_missing", "partial", "quality_error"}
+    if (
+        not isinstance(aggregation, Mapping)
+        or set(aggregation) != required_aggregation
+        or any(
+        key not in {"all_required_pass", "evidence_missing", "partial", "quality_error"}
+        or value not in allowed_verdicts
+        for key, value in aggregation.items()
+        )
+    ):
+        errors.append("aggregation: unsupported aggregation policy")
+
+    rights = manifest.get("rights")
+    rights_valid = isinstance(rights, Mapping)
+    if not rights_valid:
+        errors.append("rights: rights manifest is required")
+        rights = {}
+    elif not rights.get("basis") or not rights.get("owner"):
+        errors.append("rights: basis and owner are required")
+    source_register = rights.get("source_register")
+    if status != "DEVELOPMENT_ONLY" and (
+        not isinstance(source_register, list) or not source_register
+    ):
+        errors.append("rights: non-development packs require a source register")
+    if status == "DEVELOPMENT_ONLY" and rights.get("official_criteria_content", True):
+        errors.append("rights: development-only packs cannot contain official criteria content")
+    if _contains_official_content(manifest.get("controls", [])) or _contains_official_content(
+        manifest.get("rules", [])
+    ):
+        errors.append("rights: official NIS/KISA content is forbidden")
+
+    approval_valid = _approval_valid(manifest, rights)
+    if status in {"APPROVED", "DRAFT"} and not approval_valid:
+        errors.append("approval: approved_for_execution and maker-checker approval are required")
+    if status not in {"DEVELOPMENT_ONLY", "DRAFT", "APPROVED", "RETIRED"}:
+        errors.append("status: unknown pack status")
+
+    signature_valid = status == "DEVELOPMENT_ONLY" and not manifest.get("signature")
+    signature = manifest.get("signature")
+    if signature:
+        try:
+            embedded = base64.b64decode(signature["public_key"], validate=True)
+            signature_valid = verify_manifest_signature(
+                manifest, Ed25519PublicKey.from_public_bytes(embedded)
+            )
+        except (KeyError, TypeError, ValueError):
+            signature_valid = False
+    if signature and not signature_valid:
+        errors.append("signature: supplied Ed25519 signature is invalid")
+    elif status != "DEVELOPMENT_ONLY" and not signature_valid:
+        errors.append("signature: valid Ed25519 signature is required")
+
+    compatibility = manifest.get("compatibility") or manifest.get("engine_compatibility")
+    compatibility_valid = isinstance(compatibility, Mapping)
+    if not compatibility_valid:
+        errors.append("compatibility: compatibility manifest is required")
+    else:
+        app = compatibility.get("application") or compatibility.get("app")
+        ir = compatibility.get("document_ir") or compatibility.get("ir")
+        py = compatibility.get("python")
+        current_python = python_version or ".".join(map(str, sys.version_info[:3]))
+        compatibility_valid = (
+            _compatible(app, application_version)
+            and _compatible(ir, document_ir_version)
+            and _compatible(py, current_python)
+        )
+        if not compatibility_valid:
+            errors.append("compatibility: runtime versions are outside the pack range")
+
+    activation_allowed = not errors and (
+        status == "APPROVED" or (status == "DEVELOPMENT_ONLY" and development)
+    )
+    return GovernanceStatus(
+        pack_id=pack_id,
+        version=version,
+        status=status,
+        signature_valid=signature_valid,
+        rights_valid=rights_valid and not any(error.startswith("rights:") for error in errors),
+        approval_valid=approval_valid,
+        compatibility_valid=compatibility_valid,
+        activation_allowed=activation_allowed,
+        errors=tuple(errors),
+    )
+
+
+@dataclass
+class CriteriaPackRegistry:
+    """In-memory registry with explicit status and activation transitions."""
+
+    packs: dict[str, dict[str, Any]] = field(default_factory=dict)
+    active: str | None = None
+
+    def register(self, manifest: Mapping[str, Any]) -> GovernanceStatus:
+        result = assess_pack(manifest)
+        if not result.valid:
+            raise CriteriaRegistryError("; ".join(result.errors))
+        self.packs[f"{result.pack_id}@{result.version}"] = copy.deepcopy(dict(manifest))
+        return result
+
+    def status(self, pack_id: str, version: str) -> GovernanceStatus:
+        key = f"{pack_id}@{version}"
+        if key not in self.packs:
+            raise CriteriaRegistryError(f"pack is not registered: {key}")
+        return assess_pack(self.packs[key])
+
+    def activate(
+        self, pack_id: str, version: str, *, development: bool = False
+    ) -> GovernanceStatus:
+        key = f"{pack_id}@{version}"
+        result = assess_pack(self.packs.get(key, {}), development=development)
+        if not result.activation_allowed:
+            raise CriteriaRegistryError("pack cannot be activated: " + "; ".join(result.errors))
+        self.active = key
+        return result
+
+    def is_active(self, pack_id: str, version: str) -> bool:
+        return self.active == f"{pack_id}@{version}"

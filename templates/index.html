@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>K-SecProof Technical Alpha</title>
+    <style>
+      :root { color-scheme: light; font: 15px/1.5 system-ui, sans-serif; }
+      body { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #172033; background: #f6f8fb; }
+      main { display: grid; gap: 1rem; }
+      section { padding: 1rem; background: white; border: 1px solid #d9e0ea; border-radius: 10px; }
+      h1, h2 { margin-top: 0; }
+      form { display: grid; gap: .65rem; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .65rem; }
+      label { display: grid; gap: .25rem; font-weight: 600; }
+      input, select, textarea, button { box-sizing: border-box; padding: .55rem; border: 1px solid #b9c4d3; border-radius: 6px; font: inherit; }
+      textarea { min-height: 4rem; resize: vertical; }
+      button { cursor: pointer; background: #164e8a; color: white; border-color: #164e8a; }
+      button.secondary { background: white; color: #164e8a; }
+      button:disabled { cursor: wait; opacity: .55; }
+      .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+      .muted { color: #5d6878; }
+      .status { padding: .6rem; background: #eef4fb; border-radius: 6px; white-space: pre-wrap; }
+      .error { color: #a21c1c; background: #fff0f0; }
+      .assessment { padding: .8rem; margin-top: .7rem; border: 1px solid #d9e0ea; border-radius: 7px; }
+      .assessment p { margin: .25rem 0; }
+      pre { max-height: 22rem; overflow: auto; padding: .8rem; background: #111827; color: #e5e7eb; border-radius: 6px; white-space: pre-wrap; }
+      a { color: #164e8a; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>K-SecProof Technical Alpha</h1>
+      <p class="muted">개발용 기준팩 기반 문서 증적 사전점검입니다. 공식 인증·심사·ISMS-P 적합성 판단이 아닙니다.</p>
+      <p><a href="/docs">API 문서 열기</a></p>
+    </header>
+
+    <main>
+      <section>
+        <h2>1. 세션</h2>
+        <form id="login-form">
+          <div class="grid">
+            <label>사용자 ID<input id="user-id" value="local-user" required maxlength="100"></label>
+            <label>역할<select id="role"><option>operator</option><option>reviewer</option><option>admin</option><option>auditor</option></select></label>
+            <label>비밀번호<input id="password" type="password" autocomplete="current-password"></label>
+          </div>
+          <div class="actions"><button type="submit">로그인</button><span id="session-status" class="status">개발 모드에서는 로그인 없이도 진행할 수 있습니다.</span></div>
+        </form>
+      </section>
+
+      <section>
+        <h2>2. 프로젝트·증적 업로드</h2>
+        <form id="project-form">
+          <div class="grid">
+            <label>프로젝트명<input id="project-name" value="Technical Alpha sample" required maxlength="200"></label>
+            <label>평가 시작일<input id="period-start" type="date" required></label>
+            <label>평가 종료일<input id="period-end" type="date" required></label>
+          </div>
+          <label>범위 설명<textarea id="scope">문서 통제와 증적 기간 정합성</textarea></label>
+          <div class="actions"><button type="submit">프로젝트 생성</button><span id="project-status" class="status">프로젝트를 생성하세요.</span></div>
+        </form>
+        <form id="evidence-form" hidden>
+          <div class="grid">
+            <label>증적 유형<input id="evidence-type" value="policy" maxlength="100"></label>
+            <label>파일<input id="evidence-file" type="file" accept=".hwp,.hwpx,.pdf" required></label>
+          </div>
+          <div class="actions"><button type="submit">증적 격리·업로드</button><span id="evidence-status" class="status"></span></div>
+        </form>
+      </section>
+
+      <section>
+        <h2>3. 실행·파서 경고</h2>
+        <div class="actions"><button id="run-button" disabled>규칙 실행</button><button id="events-button" class="secondary" disabled>실행 이벤트</button><span id="run-status" class="status">업로드 후 실행할 수 있습니다.</span></div>
+        <pre id="events" hidden></pre>
+      </section>
+
+      <section>
+        <h2>4. 통제 매트릭스·근거·검토·보고서</h2>
+        <div class="actions"><button id="viewer-button" class="secondary" disabled>근거 위치 보기</button><button id="report-button" disabled>보고서 snapshot 생성</button></div>
+        <div id="controls" class="muted">실행 결과가 여기에 표시됩니다.</div>
+        <pre id="viewer" hidden></pre>
+        <div id="report-links"></div>
+      </section>
+    </main>
+
+    <script>
+      const state = { projectId: null, evidenceId: null, runId: null };
+      const $ = (id) => document.getElementById(id);
+      const cookie = (name) => document.cookie.split('; ').find((item) => item.startsWith(name + '='))?.split('=').slice(1).join('=');
+      const setStatus = (id, text, error = false) => { const node = $(id); node.textContent = text; node.classList.toggle('error', error); };
+
+      async function api(path, options = {}) {
+        const method = (options.method || 'GET').toUpperCase();
+        const headers = new Headers(options.headers || {});
+        const csrf = cookie('ksecproof_csrf');
+        if (csrf && !['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.set('X-CSRF-Token', decodeURIComponent(csrf));
+        const response = await fetch(path, { credentials: 'same-origin', ...options, headers });
+        const payload = response.status === 204 ? null : await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload?.error?.message || '요청에 실패했습니다.');
+        return payload;
+      }
+
+      function jsonOptions(method, body) {
+        return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+      }
+
+      async function showProject(project) {
+        state.projectId = project.project_id;
+        $('evidence-form').hidden = false;
+        $('run-button').disabled = !state.evidenceId;
+        setStatus('project-status', `프로젝트 생성 완료: ${project.name} (${project.project_id})`);
+      }
+
+      $('login-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        try {
+          const result = await api('/api/v1/auth/login', jsonOptions('POST', { user_id: $('user-id').value, role: $('role').value, password: $('password').value || null }));
+          setStatus('session-status', `세션 생성 완료: ${result.user_id} / ${result.role}`);
+        } catch (error) { setStatus('session-status', error.message, true); }
+      });
+
+      $('project-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        try {
+          const project = await api('/api/v1/projects', jsonOptions('POST', {
+            name: $('project-name').value,
+            assessment_period_start: $('period-start').value,
+            assessment_period_end: $('period-end').value,
+            scope_statement: $('scope').value
+          }));
+          await showProject(project);
+        } catch (error) { setStatus('project-status', error.message, true); }
+      });
+
+      $('evidence-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!state.projectId) return;
+        const file = $('evidence-file').files[0];
+        if (!file) return;
+        const form = new FormData();
+        form.append('file', file);
+        form.append('evidence_type', $('evidence-type').value);
+        try {
+          const evidence = await api(`/api/v1/projects/${state.projectId}/evidence`, { method: 'POST', body: form });
+          state.evidenceId = evidence.evidence_version_id;
+          $('run-button').disabled = false;
+          $('viewer-button').disabled = false;
+          setStatus('evidence-status', `업로드·격리 완료: ${evidence.file_name} / ${evidence.scan_status}`);
+        } catch (error) { setStatus('evidence-status', error.message, true); }
+      });
+
+      async function loadControls() {
+        const result = await api(`/api/v1/projects/${state.projectId}/controls`);
+        const root = $('controls');
+        root.textContent = '';
+        if (!result.items.length) { root.textContent = '통제 평가가 없습니다.'; return; }
+        for (const item of result.items) {
+          const card = document.createElement('article');
+          card.className = 'assessment';
+          const title = document.createElement('strong');
+          title.textContent = `${item.control_id}: ${item.verdict} / ${item.review_state}`;
+          card.append(title);
+          const reason = document.createElement('p');
+          reason.textContent = item.proposal_reason || '판정 사유 없음';
+          card.append(reason);
+          if (['reviewer', 'admin'].includes($('role').value)) {
+            const form = document.createElement('form');
+            form.innerHTML = '<select name="verdict"><option>COMPLIANT</option><option>PARTIAL</option><option>NON_COMPLIANT</option><option>UNDETERMINED</option></select><textarea name="reason" required placeholder="검토 사유"></textarea><button>검토 결정 추가</button>';
+            form.addEventListener('submit', async (event) => {
+              event.preventDefault();
+              try {
+                await api(`/api/v1/control-assessments/${item.assessment_id}/review-decisions`, jsonOptions('POST', { action: 'OVERRIDE', final_verdict: form.verdict.value, reason: form.reason.value }));
+                await loadControls();
+              } catch (error) { setStatus('run-status', error.message, true); }
+            });
+            card.append(form);
+          }
+          root.append(card);
+        }
+      }
+
+      async function pollRun() {
+        const run = await api(`/api/v1/runs/${state.runId}`);
+        setStatus('run-status', `실행 상태: ${run.state}${run.error_code ? ` / ${run.error_code}` : ''}`);
+        if (run.state === 'PENDING' || run.state === 'RUNNING') return setTimeout(pollRun, 1000);
+        $('events-button').disabled = false;
+        $('report-button').disabled = run.state !== 'SUCCEEDED';
+        if (run.state === 'SUCCEEDED') await loadControls();
+      }
+
+      $('run-button').addEventListener('click', async () => {
+        try {
+          const run = await api(`/api/v1/projects/${state.projectId}/runs`, { method: 'POST' });
+          state.runId = run.run_id;
+          $('run-button').disabled = true;
+          setStatus('run-status', `실행 등록: ${run.run_id} / ${run.state}`);
+          await pollRun();
+        } catch (error) { setStatus('run-status', error.message, true); }
+      });
+
+      $('events-button').addEventListener('click', async () => {
+        try { $('events').hidden = false; $('events').textContent = JSON.stringify(await api(`/api/v1/runs/${state.runId}/events`), null, 2); }
+        catch (error) { setStatus('run-status', error.message, true); }
+      });
+
+      $('viewer-button').addEventListener('click', async () => {
+        try { $('viewer').hidden = false; $('viewer').textContent = JSON.stringify(await api(`/api/v1/evidence-versions/${state.evidenceId}/viewer`), null, 2); }
+        catch (error) { setStatus('evidence-status', error.message, true); }
+      });
+
+      $('report-button').addEventListener('click', async () => {
+        try {
+          const report = await api(`/api/v1/projects/${state.projectId}/reports?run_id=${state.runId}`, { method: 'POST' });
+          const root = $('report-links'); root.textContent = '';
+          const title = document.createElement('p'); title.textContent = `보고서 revision ${report.revision} / ${report.snapshot_hash}`; root.append(title);
+          for (const format of ['json', 'html', 'pdf']) {
+            const link = document.createElement('a'); link.href = `/api/v1/reports/${report.report_id}/download?format=${format}`; link.textContent = `${format.toUpperCase()} 다운로드`; link.style.marginRight = '1rem'; root.append(link);
+          }
+        } catch (error) { setStatus('run-status', error.message, true); }
+      });
+
+      const today = new Date();
+      $('period-end').value = today.toISOString().slice(0, 10);
+      $('period-start').value = new Date(today.getTime() - 30 * 86400000).toISOString().slice(0, 10);
+    </script>
+  </body>
+</html>

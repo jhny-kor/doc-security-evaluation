@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+*.egg-info/
+.DS_Store
+.env
+.env.*
+var/
+dist/
+build/
+.omx/state/
+.omx/worktrees/
+.omx/context/
+.omc/

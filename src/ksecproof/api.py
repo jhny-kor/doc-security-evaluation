@@ -1,0 +1,571 @@
+"""FastAPI HTTP boundary for the Technical Alpha vertical slice."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import time
+from datetime import date
+from pathlib import Path
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import FastAPI, File, Header, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field
+
+from .auth import verify_password
+from .domain import AssessmentPeriod, Project, Verdict
+from .safety import MAX_FILE_BYTES
+from .service import KSecProofService, ServiceError
+
+
+class ProjectRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    organization_id: str = "local"
+    assessment_type: str = "ORG_INTERNAL"
+    scope_statement: str = ""
+    assessment_period_start: date
+    assessment_period_end: date
+    data_classification: str = "INTERNAL"
+
+
+class LoginRequest(BaseModel):
+    user_id: str = Field(min_length=1, max_length=100)
+    role: str = "operator"
+    password: str | None = Field(default=None, min_length=1, max_length=500)
+
+
+class ReviewRequest(BaseModel):
+    action: str
+    final_verdict: Verdict
+    reason: str = Field(min_length=1, max_length=2_000)
+
+
+class MemberRequest(BaseModel):
+    user_id: str = Field(min_length=1, max_length=100)
+    role: str
+
+
+SESSION_MAX_AGE_SECONDS = 8 * 60 * 60
+VALID_ROLES = {"operator", "reviewer", "admin", "auditor"}
+
+
+def _session_secret() -> bytes:
+    value = os.getenv("KSECPROOF_SESSION_SECRET", "technical-alpha-change-me")
+    if (
+        os.getenv("KSECPROOF_ENV", "development") == "production"
+        and value == "technical-alpha-change-me"
+    ):
+        raise ServiceError(
+            "AUTH_SECRET_REQUIRED", "production 세션 서명이 설정되지 않았습니다.", 503
+        )
+    return value.encode("utf-8")
+
+
+def _session_value(user_id: str, role: str) -> tuple[str, str]:
+    csrf = secrets.token_urlsafe(32)
+    payload = json.dumps(
+        {
+            "user_id": user_id,
+            "role": role,
+            "csrf": csrf,
+            "exp": int(time.time()) + SESSION_MAX_AGE_SECONDS,
+        },
+        separators=(",", ":"),
+    ).encode("utf-8")
+    encoded = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+    signature = hmac.new(_session_secret(), encoded.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{encoded}.{signature}", csrf
+
+
+def _session(request: Request) -> tuple[str, str]:
+    production = os.getenv("KSECPROOF_ENV", "development") == "production"
+    user_id = None if production else request.headers.get("X-KSecProof-User")
+    role = None if production else request.headers.get("X-KSecProof-Role")
+    request.state.session_csrf = None
+    cookie = request.cookies.get("ksecproof_session")
+    authenticated = False
+    if cookie and "." in cookie:
+        encoded, signature = cookie.rsplit(".", 1)
+        expected = hmac.new(_session_secret(), encoded.encode("ascii"), hashlib.sha256).hexdigest()
+        if hmac.compare_digest(signature, expected):
+            try:
+                padded = encoded + "=" * (-len(encoded) % 4)
+                payload = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+                if int(payload["exp"]) <= int(time.time()) or payload["role"] not in VALID_ROLES:
+                    raise ValueError("expired or invalid session")
+                user_id = user_id or payload["user_id"]
+                role = role or payload["role"]
+                request.state.session_csrf = payload["csrf"]
+                authenticated = True
+            except (ValueError, KeyError, json.JSONDecodeError):
+                pass
+    if production and not authenticated:
+        raise ServiceError("AUTH_REQUIRED", "인증된 기관 세션이 필요합니다.", 401)
+    if authenticated and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        supplied = request.headers.get("X-CSRF-Token")
+        cookie_token = request.cookies.get("ksecproof_csrf")
+        expected = request.state.session_csrf
+        if (
+            not supplied
+            or not cookie_token
+            or not expected
+            or not hmac.compare_digest(supplied, expected)
+            or not hmac.compare_digest(cookie_token, expected)
+        ):
+            raise ServiceError("CSRF_REQUIRED", "CSRF 검증이 필요합니다.", 403)
+    return user_id or "local-user", role or "operator"
+
+
+def _public_project(project: Project) -> dict[str, Any]:
+    return project.model_dump(mode="json", exclude={"owner_user_id"})
+
+
+def _public_evidence(item: Any) -> dict[str, Any]:
+    return item.model_dump(mode="json", exclude={"object_id"}) | {"object_id": str(item.object_id)}
+
+
+def create_app(service: KSecProofService | None = None) -> FastAPI:
+    if service is None:
+        use_postgres = (
+            os.getenv("KSECPROOF_ENV", "development") == "production"
+            or os.getenv("KSECPROOF_STORE") == "postgres"
+        )
+        if use_postgres:
+            try:
+                from .postgres_store import PostgresStore
+
+                service = KSecProofService(PostgresStore.from_env())
+            except Exception as exc:
+                raise RuntimeError(
+                    "production persistence and criteria gates are not ready"
+                ) from exc
+        else:
+            service = KSecProofService()
+    app = FastAPI(title="K-SecProof Technical Alpha", version="0.1.0", docs_url="/docs")
+    app.state.service = service
+    templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
+    app.state.metrics = {"http_requests_total": 0, "http_errors_total": 0}
+
+    @app.middleware("http")
+    async def collect_metrics(request: Request, call_next: Any) -> Response:
+        app.state.metrics["http_requests_total"] += 1
+        response = await call_next(request)
+        if response.status_code >= 400:
+            app.state.metrics["http_errors_total"] += 1
+        return response
+
+    @app.exception_handler(ServiceError)
+    async def service_error(_request: Request, exc: ServiceError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code, content={"error": {"code": exc.code, "message": str(exc)}}
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_request: Request, _exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {"code": "VALIDATION_ERROR", "message": "입력 형식이 올바르지 않습니다."}
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def safe_error(_request: Request, _exc: Exception) -> JSONResponse:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {"code": "INTERNAL_ERROR", "message": "처리 중 오류가 발생했습니다."}
+            },
+        )
+
+    def current(request: Request) -> tuple[str, str]:
+        return _session(request)
+
+    def access(request: Request, project_id: UUID) -> Project:
+        user_id, role = current(request)
+        return app.state.service.assert_access(project_id, user_id, role=role)
+
+    def persist() -> None:
+        app.state.service.store.flush()
+
+    @app.get("/", response_class=HTMLResponse)
+    async def index(request: Request) -> HTMLResponse:
+        return templates.TemplateResponse(request=request, name="index.html", context={})
+
+    @app.post("/api/v1/auth/login")
+    async def login(body: LoginRequest) -> JSONResponse:
+        if os.getenv("KSECPROOF_AUTH_MODE", "local") == "external":
+            raise ServiceError(
+                "AUTH_PROVIDER_REQUIRED", "production에서는 기관 인증 연동이 필요합니다.", 503
+            )
+        if body.role not in VALID_ROLES:
+            raise ServiceError("INVALID_ROLE", "지원하지 않는 역할입니다.", 400)
+        users_json = os.getenv("KSECPROOF_AUTH_USERS_JSON")
+        if os.getenv("KSECPROOF_ENV", "development") == "production" or users_json:
+            try:
+                users = json.loads(users_json or "{}")
+                record = users.get(body.user_id, {})
+                roles = record.get("roles", [])
+                encoded = str(record.get("password_hash", ""))
+                if body.role not in roles or not verify_password(body.password or "", encoded):
+                    raise ServiceError("AUTH_FAILED", "사용자 인증에 실패했습니다.", 401)
+            except (json.JSONDecodeError, AttributeError, TypeError) as exc:
+                raise ServiceError(
+                    "AUTH_CONFIG_INVALID", "인증 설정이 올바르지 않습니다.", 503
+                ) from exc
+        session_value, csrf = _session_value(body.user_id, body.role)
+        response = JSONResponse({"user_id": body.user_id, "role": body.role})
+        response.set_cookie(
+            "ksecproof_session",
+            session_value,
+            httponly=True,
+            samesite="strict",
+            secure=os.getenv("KSECPROOF_ENV") == "production",
+            max_age=SESSION_MAX_AGE_SECONDS,
+        )
+        response.set_cookie(
+            "ksecproof_csrf",
+            csrf,
+            httponly=False,
+            samesite="strict",
+            secure=os.getenv("KSECPROOF_ENV") == "production",
+            max_age=SESSION_MAX_AGE_SECONDS,
+        )
+        return response
+
+    @app.get("/metrics", response_class=PlainTextResponse)
+    async def metrics(request: Request) -> PlainTextResponse:
+        configured = os.getenv("KSECPROOF_METRICS_TOKEN")
+        if os.getenv("KSECPROOF_ENV", "development") == "production":
+            if not configured or not hmac.compare_digest(
+                request.headers.get("X-KSecProof-Metrics-Token", ""), configured
+            ):
+                raise ServiceError("METRICS_AUTH_REQUIRED", "metrics 인증이 필요합니다.", 401)
+        counters = {**app.state.metrics, **app.state.service.metrics}
+        body = "".join(
+            f"# TYPE ksecproof_{name} counter\nksecproof_{name} {value}\n"
+            for name, value in sorted(counters.items())
+        )
+        return PlainTextResponse(body, media_type="text/plain; version=0.0.4")
+
+    @app.get("/api/v1/projects")
+    async def list_projects(
+        request: Request, cursor: str | None = None, limit: int = 50
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        limit = max(1, min(limit, 100))
+        items = [
+            item
+            for item in app.state.service.store.list_projects()
+            if role == "admin"
+            or item.owner_user_id == user_id
+            or user_id in app.state.service.store.project_acl.get(item.project_id, {})
+        ]
+        try:
+            start = int(cursor or 0)
+        except ValueError as exc:
+            raise ServiceError("INVALID_CURSOR", "cursor가 올바르지 않습니다.", 400) from exc
+        selected = items[start : start + limit]
+        next_cursor = str(start + limit) if start + limit < len(items) else None
+        return {"items": [_public_project(item) for item in selected], "next_cursor": next_cursor}
+
+    @app.post("/api/v1/projects", status_code=201)
+    async def create_project(
+        request: Request,
+        body: ProjectRequest,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        user_id, _role = current(request)
+        key = f"project:{user_id}:{idempotency_key}" if idempotency_key else None
+        if key and key in app.state.service.store.idempotency:
+            return _public_project(app.state.service.store.idempotency[key])
+        project = Project(
+            name=body.name,
+            organization_id=body.organization_id,
+            assessment_type=body.assessment_type,
+            scope_statement=body.scope_statement,
+            assessment_period=AssessmentPeriod(
+                start=body.assessment_period_start, end=body.assessment_period_end
+            ),
+            data_classification=body.data_classification,  # type: ignore[arg-type]
+        )
+        saved = app.state.service.create_project(project, user_id)
+        if key:
+            app.state.service.store.idempotency[key] = saved
+            persist()
+        return _public_project(saved)
+
+    @app.post("/api/v1/projects/{project_id}/evidence", status_code=201)
+    async def add_evidence(
+        request: Request,
+        project_id: UUID,
+        file: Annotated[UploadFile, File()],
+        evidence_type: str = "unknown",
+        evidence_id: UUID | None = None,
+        supersedes_version_id: UUID | None = None,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        key = f"evidence:{project_id}:{user_id}:{idempotency_key}" if idempotency_key else None
+        if key and key in app.state.service.store.idempotency:
+            return _public_evidence(app.state.service.store.idempotency[key])
+        data = await file.read(MAX_FILE_BYTES + 1)
+        if len(data) > MAX_FILE_BYTES:
+            raise ServiceError("LIMIT_EXCEEDED", "파일 크기 한도를 초과했습니다.", 413)
+        version = app.state.service.add_evidence(
+            project_id,
+            user_id,
+            file.filename or "upload",
+            data,
+            evidence_type,
+            role=role,
+            evidence_id=evidence_id,
+            supersedes_version_id=supersedes_version_id,
+        )
+        if key:
+            app.state.service.store.idempotency[key] = version
+            persist()
+        return _public_evidence(version)
+
+    @app.post("/api/v1/projects/{project_id}/members", status_code=201)
+    async def grant_member(
+        request: Request, project_id: UUID, body: MemberRequest
+    ) -> dict[str, str]:
+        user_id, role = current(request)
+        return app.state.service.grant_member(
+            project_id, user_id, body.user_id, body.role, is_admin=role == "admin"
+        )
+
+    @app.post("/api/v1/projects/{project_id}/runs", status_code=201)
+    async def create_run(
+        request: Request,
+        project_id: UUID,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        return app.state.service.run_project(
+            project_id, user_id, idempotency_key, role=role
+        ).model_dump(mode="json")
+
+    @app.get("/api/v1/runs/{run_id}")
+    async def get_run(request: Request, run_id: UUID) -> dict[str, Any]:
+        user_id, role = current(request)
+        run = app.state.service.store.runs.get(run_id)
+        if not run:
+            raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
+        app.state.service.assert_access(run.project_id, user_id, role=role)
+        return run.model_dump(mode="json")
+
+    @app.get("/api/v1/runs/{run_id}/events")
+    async def run_events(request: Request, run_id: UUID) -> dict[str, Any]:
+        user_id, role = current(request)
+        run = app.state.service.store.runs.get(run_id)
+        if not run:
+            raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
+        app.state.service.assert_access(run.project_id, user_id, role=role)
+        events = [
+            item.model_dump(mode="json")
+            for item in app.state.service.store.audit.events
+            if item.payload.get("run_id") == str(run_id)
+        ]
+        return {"items": events}
+
+    @app.get("/api/v1/audit-events")
+    async def audit_events(
+        request: Request,
+        project_id: UUID | None = None,
+        cursor: str | None = None,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        if role == "auditor" and project_id is None:
+            raise ServiceError("PROJECT_REQUIRED", "감사자 조회에는 프로젝트가 필요합니다.", 400)
+        if role not in {"admin", "auditor"}:
+            raise ServiceError("FORBIDDEN", "관리자 또는 감사자 역할이 필요합니다.", 403)
+        if project_id is not None and role != "admin":
+            app.state.service.assert_access(project_id, user_id, role="auditor")
+        try:
+            start = int(cursor or 0)
+        except ValueError as exc:
+            raise ServiceError("INVALID_CURSOR", "cursor가 올바르지 않습니다.", 400) from exc
+        limit = max(1, min(limit, 500))
+        events = [
+            item
+            for item in app.state.service.store.audit.events
+            if project_id is None or item.project_id == project_id
+        ]
+        selected = events[start : start + limit]
+        next_cursor = str(start + limit) if start + limit < len(events) else None
+        return {
+            "items": [item.model_dump(mode="json") for item in selected],
+            "next_cursor": next_cursor,
+        }
+
+    @app.post("/api/v1/audit/checkpoints", status_code=201)
+    async def create_audit_checkpoint(request: Request) -> dict[str, str | int]:
+        _user_id, role = current(request)
+        if role != "admin":
+            raise ServiceError("FORBIDDEN", "관리자 역할이 필요합니다.", 403)
+        checkpoint = app.state.service.store.audit.checkpoint()
+        persist()
+        return checkpoint
+
+    @app.get("/api/v1/audit/verify")
+    async def verify_audit(request: Request) -> dict[str, Any]:
+        _user_id, role = current(request)
+        if role not in {"admin", "auditor"}:
+            raise ServiceError("FORBIDDEN", "관리자 또는 감사자 역할이 필요합니다.", 403)
+        checkpoints = app.state.service.store.audit.checkpoints
+        return {
+            "chain_valid": app.state.service.store.audit.verify(),
+            "checkpoints": [
+                {
+                    "valid": app.state.service.store.audit.verify_checkpoint_against_chain(item),
+                    **item,
+                }
+                for item in checkpoints
+            ],
+        }
+
+    @app.get("/api/v1/projects/{project_id}/controls")
+    async def controls(request: Request, project_id: UUID) -> dict[str, Any]:
+        access(request, project_id)
+        assessments = [
+            item
+            for item in app.state.service.store.assessments.values()
+            if item.run_id in app.state.service.store.runs
+            and app.state.service.store.runs[item.run_id].project_id == project_id
+        ]
+        return {"items": [item.model_dump(mode="json") for item in assessments]}
+
+    @app.get("/api/v1/evidence-versions/{version_id}/viewer")
+    async def viewer(request: Request, version_id: UUID) -> dict[str, Any]:
+        user_id, role = current(request)
+        version = app.state.service.store.evidence.get(version_id)
+        if not version:
+            raise ServiceError("NOT_FOUND", "증적 버전을 찾을 수 없습니다.", 404)
+        app.state.service.assert_access(version.project_id, user_id, role=role)
+        artifact = app.state.service.store.artifacts.get(version_id)
+        if not artifact or not artifact.ir:
+            return {
+                "evidence_version_id": str(version_id),
+                "parse_state": version.parse_state,
+                "warnings": [item.model_dump(mode="json") for item in artifact.warnings]
+                if artifact
+                else [],
+            }
+        return {
+            "evidence_version_id": str(version_id),
+            "parse_state": version.parse_state,
+            "document_ir_hash": artifact.ir.canonical_hash,
+            "blocks": [item.model_dump(mode="json") for item in artifact.ir.blocks],
+            "warnings": [item.model_dump(mode="json") for item in artifact.ir.warnings],
+        }
+
+    @app.get("/api/v1/control-assessments/{assessment_id}")
+    async def assessment(request: Request, assessment_id: UUID) -> dict[str, Any]:
+        item = app.state.service.store.assessments.get(assessment_id)
+        if not item:
+            raise ServiceError("NOT_FOUND", "평가를 찾을 수 없습니다.", 404)
+        user_id, role = current(request)
+        run = app.state.service.store.runs[item.run_id]
+        app.state.service.assert_access(run.project_id, user_id, role=role)
+        return app.state.service.store.effective_assessment(assessment_id).model_dump(mode="json")
+
+    @app.post("/api/v1/control-assessments/{assessment_id}/review-decisions", status_code=201)
+    async def review(
+        request: Request,
+        assessment_id: UUID,
+        body: ReviewRequest,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        if role not in {"reviewer", "admin"}:
+            raise ServiceError("FORBIDDEN", "검토자 역할이 필요합니다.", 403)
+        key = f"review:{assessment_id}:{user_id}:{idempotency_key}" if idempotency_key else None
+        if key and key in app.state.service.store.idempotency:
+            return app.state.service.store.idempotency[key].model_dump(mode="json")
+        item = app.state.service.store.assessments.get(assessment_id)
+        if not item:
+            raise ServiceError("NOT_FOUND", "평가를 찾을 수 없습니다.", 404)
+        run = app.state.service.store.runs[item.run_id]
+        app.state.service.assert_access(run.project_id, user_id, role=role)
+        decision = app.state.service.add_review(
+            assessment_id,
+            user_id,
+            body.action,
+            body.final_verdict.value,
+            body.reason,
+            role=role,
+        )
+        if key:
+            app.state.service.store.idempotency[key] = decision
+            persist()
+        return decision.model_dump(mode="json")
+
+    @app.post("/api/v1/projects/{project_id}/reports", status_code=201)
+    async def create_report(
+        request: Request,
+        project_id: UUID,
+        run_id: UUID,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        if role not in {"reviewer", "admin"}:
+            raise ServiceError("FORBIDDEN", "보고서 생성에는 검토자 역할이 필요합니다.", 403)
+        key = (
+            f"report:{project_id}:{run_id}:{user_id}:{idempotency_key}" if idempotency_key else None
+        )
+        if key and key in app.state.service.store.idempotency:
+            return app.state.service.store.idempotency[key].model_dump(
+                mode="json", exclude={"pdf_content", "html_content"}
+            )
+        report = app.state.service.create_report(project_id, run_id, user_id, role=role)
+        response = report.model_dump(mode="json", exclude={"pdf_content", "html_content"})
+        if key:
+            app.state.service.store.idempotency[key] = report
+            persist()
+        return response
+
+    @app.get("/api/v1/reports/{report_id}")
+    async def get_report(request: Request, report_id: UUID) -> dict[str, Any]:
+        report = app.state.service.store.reports.get(report_id)
+        if not report:
+            raise ServiceError("NOT_FOUND", "보고서를 찾을 수 없습니다.", 404)
+        user_id, role = current(request)
+        app.state.service.assert_access(report.project_id, user_id, role=role)
+        return report.model_dump(mode="json", exclude={"pdf_content", "html_content"})
+
+    @app.get("/api/v1/reports/{report_id}/download")
+    async def download_report(request: Request, report_id: UUID, format: str = "pdf") -> Response:
+        report = app.state.service.store.reports.get(report_id)
+        if not report:
+            raise ServiceError("NOT_FOUND", "보고서를 찾을 수 없습니다.", 404)
+        user_id, role = current(request)
+        app.state.service.assert_access(report.project_id, user_id, role=role)
+        if format == "json":
+            return JSONResponse(report.json_content)
+        if format == "html":
+            return HTMLResponse(report.html_content)
+        if format != "pdf":
+            raise ServiceError("INVALID_FORMAT", "json, html, pdf만 지원합니다.", 400)
+        return Response(
+            report.pdf_content,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="report-{report.report_id}.pdf"'
+            },
+        )
+
+    return app
+
+
+app = create_app()

@@ -1,0 +1,421 @@
+"""Domain contracts shared by parsing, rules, API, and reports.
+
+The models intentionally keep the Technical Alpha boundary explicit: a system
+proposal is not a human decision, and unsupported input is never silently
+treated as an empty document.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from enum import StrEnum
+from typing import Any, Literal
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class ParseState(StrEnum):
+    QUEUED = "QUEUED"
+    SCANNING = "SCANNING"
+    PARSING = "PARSING"
+    PARSED = "PARSED"
+    OCR_REQUIRED = "OCR_REQUIRED"
+    PASSWORD_REQUIRED = "PASSWORD_REQUIRED"
+    DRM_BLOCKED = "DRM_BLOCKED"
+    MANUAL_EXTRACTION_REQUIRED = "MANUAL_EXTRACTION_REQUIRED"
+    FAILED = "FAILED"
+
+
+class Verdict(StrEnum):
+    COMPLIANT = "COMPLIANT"
+    PARTIAL = "PARTIAL"
+    NON_COMPLIANT = "NON_COMPLIANT"
+    UNDETERMINED = "UNDETERMINED"
+
+
+class ReviewState(StrEnum):
+    SYSTEM_PROPOSED = "SYSTEM_PROPOSED"
+    MANUAL_REVIEW_REQUIRED = "MANUAL_REVIEW_REQUIRED"
+    REVIEW_APPROVED = "REVIEW_APPROVED"
+    REVIEW_OVERRIDDEN = "REVIEW_OVERRIDDEN"
+
+
+class Applicability(StrEnum):
+    APPLICABLE = "APPLICABLE"
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+    OUT_OF_SCOPE = "OUT_OF_SCOPE"
+    UNDECIDED = "UNDECIDED"
+
+
+class WarningSeverity(StrEnum):
+    INFO = "INFO"
+    WARN = "WARN"
+    ERROR = "ERROR"
+    FATAL = "FATAL"
+
+
+class FindingType(StrEnum):
+    MISSING_EVIDENCE = "MISSING_EVIDENCE"
+    MISSING_FIELD = "MISSING_FIELD"
+    OUT_OF_PERIOD = "OUT_OF_PERIOD"
+    UNAPPROVED_DOCUMENT = "UNAPPROVED_DOCUMENT"
+    VERSION_MISMATCH = "VERSION_MISMATCH"
+    CROSS_DOCUMENT_CONFLICT = "CROSS_DOCUMENT_CONFLICT"
+    MISSING_EXECUTION_RESULT = "MISSING_EXECUTION_RESULT"
+    INSUFFICIENT_FREQUENCY = "INSUFFICIENT_FREQUENCY"
+    PARSER_WARNING = "PARSER_WARNING"
+    PARSER_DIVERGENCE = "PARSER_DIVERGENCE"
+    INVALID_LOCATOR = "INVALID_LOCATOR"
+    OCR_REQUIRED = "OCR_REQUIRED"
+    INVALID_QUOTE = "INVALID_QUOTE"
+    FACT_CONFLICT = "FACT_CONFLICT"
+    MANUAL_REVIEW = "MANUAL_REVIEW"
+
+
+class Locator(StrictModel):
+    format: str
+    source_path: str | None = None
+    section_index: int | None = Field(default=None, ge=0)
+    paragraph_index: int | None = Field(default=None, ge=0)
+    block_order: int | None = Field(default=None, ge=0)
+    char_range: dict[str, int] | None = None
+    table: dict[str, int] | None = None
+    page: dict[str, int | bool] | None = None
+    bbox: dict[str, float | str] | None = None
+
+    def points_to_source(self) -> bool:
+        return bool(
+            self.source_path
+            or self.page
+            or self.table
+            or self.paragraph_index is not None
+            or self.block_order is not None
+        )
+
+
+class Provenance(StrictModel):
+    parser_id: str
+    parser_version: str
+    extraction_path: str
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class IRWarning(StrictModel):
+    warning_id: UUID = Field(default_factory=uuid4)
+    code: str
+    severity: WarningSeverity
+    message: str
+    locator: Locator | None = None
+    affected_block_ids: list[str] = Field(default_factory=list)
+    recoverable: bool = False
+    review_policy: Literal["NONE", "DOCUMENT_REVIEW", "CONTROL_REVIEW", "RUN_BLOCK"] = "NONE"
+
+
+class TableCell(StrictModel):
+    cell_id: str
+    row: int = Field(ge=0)
+    col: int = Field(ge=0)
+    row_span: int = Field(default=1, ge=1)
+    col_span: int = Field(default=1, ge=1)
+    block_ids: list[str] = Field(default_factory=list)
+    raw_text: str = ""
+    normalized_text: str = ""
+    is_header: bool = False
+
+
+class TableData(StrictModel):
+    rows: int = Field(ge=0)
+    cols: int = Field(ge=0)
+    caption_block_ids: list[str] = Field(default_factory=list)
+    cells: list[TableCell] = Field(default_factory=list)
+
+
+class Block(StrictModel):
+    block_id: str
+    kind: Literal[
+        "paragraph",
+        "heading",
+        "list",
+        "table",
+        "shape_text",
+        "image",
+        "footnote",
+        "endnote",
+        "header",
+        "footer",
+        "page_break",
+        "unknown",
+    ]
+    order: int = Field(ge=0)
+    raw_text: str = ""
+    normalized_text: str = ""
+    children: list[str] = Field(default_factory=list)
+    parent_id: str | None = None
+    style: dict[str, Any] = Field(default_factory=dict)
+    locator: Locator
+    provenance: Provenance
+    flags: list[str] = Field(default_factory=list)
+    table: TableData | None = None
+
+
+class DocumentSource(StrictModel):
+    file_name: str
+    mime_type: str
+    file_type: Literal["hwp", "hwpx", "pdf", "unknown"]
+    sha256: str
+    size_bytes: int = Field(ge=0)
+    ingested_at: datetime = Field(default_factory=utcnow)
+
+
+class ParserInfo(StrictModel):
+    adapter_id: str
+    package_version: str
+    upstream_commit: str | None = None
+    artifact_sha256: str | None = None
+    options_hash: str
+
+
+class DocumentIR(StrictModel):
+    schema_version: Literal["1.1.0"] = "1.1.0"
+    document_id: UUID = Field(default_factory=uuid4)
+    evidence_version_id: UUID
+    source: DocumentSource
+    parser: ParserInfo
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    sections: list[dict[str, Any]] = Field(default_factory=list)
+    blocks: list[Block] = Field(default_factory=list)
+    assets: list[dict[str, Any]] = Field(default_factory=list)
+    warnings: list[IRWarning] = Field(default_factory=list)
+    statistics: dict[str, Any] = Field(default_factory=dict)
+    canonical_hash: str = ""
+
+    @field_validator("canonical_hash")
+    @classmethod
+    def hash_is_hex(cls, value: str) -> str:
+        if value and (len(value) != 64 or any(char not in "0123456789abcdef" for char in value)):
+            raise ValueError("canonical_hash must be a SHA-256 hex digest")
+        return value
+
+    def source_text(self) -> str:
+        return "\n".join(
+            block.raw_text for block in sorted(self.blocks, key=lambda item: item.order)
+        )
+
+    def has_quality_blocker(self) -> bool:
+        return any(
+            warning.severity in {WarningSeverity.ERROR, WarningSeverity.FATAL}
+            for warning in self.warnings
+        ) or any(not block.locator.points_to_source() for block in self.blocks if block.raw_text)
+
+
+class ParseArtifact(StrictModel):
+    evidence_version_id: UUID
+    detected_type: str
+    state: ParseState
+    adapter_id: str
+    adapter_version: str
+    raw_metadata: dict[str, Any] = Field(default_factory=dict)
+    warnings: list[IRWarning] = Field(default_factory=list)
+    ir: DocumentIR | None = None
+    error_code: str | None = None
+
+
+class ExtractedFact(StrictModel):
+    fact_id: UUID = Field(default_factory=uuid4)
+    document_ir_hash: str
+    fact_type: str
+    raw_value: str
+    normalized_value: Any
+    value_type: Literal["string", "date", "integer", "number", "boolean", "enum", "list"]
+    source_span_ids: list[str] = Field(default_factory=list)
+    extractor_id: str = "deterministic-fact-extractor"
+    extractor_version: str = "1.0.0"
+    method: str = "regex_context"
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+    ambiguity_codes: list[str] = Field(default_factory=list)
+
+
+class EvidenceLink(StrictModel):
+    link_id: UUID = Field(default_factory=uuid4)
+    control_id: str
+    evidence_version_id: UUID
+    locator: Locator
+    quote: str
+    relation: Literal["SUPPORTS", "CONTRADICTS", "CONTEXT"] = "SUPPORTS"
+
+
+class Finding(StrictModel):
+    finding_id: UUID = Field(default_factory=uuid4)
+    finding_type: FindingType
+    severity: Literal["INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"] = "MEDIUM"
+    message: str
+    rule_id: str
+    source_fact_ids: list[UUID] = Field(default_factory=list)
+    source_span_ids: list[str] = Field(default_factory=list)
+    evidence_link_ids: list[UUID] = Field(default_factory=list)
+    requirement_status: Literal["pass", "partial", "fail", "undetermined"] = "partial"
+
+
+class RuleResult(StrictModel):
+    rule_id: str
+    rule_version: str = "1.0.0"
+    status: Literal["PASS", "FAIL", "UNDETERMINED"]
+    requirement_status: Literal["pass", "partial", "fail", "undetermined"]
+    finding: Finding | None = None
+    source_fact_ids: list[UUID] = Field(default_factory=list)
+    source_span_ids: list[str] = Field(default_factory=list)
+    message: str
+    confidence_basis: Literal["DETERMINISTIC", "PARSER_WARNING", "AMBIGUOUS"]
+    execution_ms: int = Field(default=0, ge=0)
+
+
+class ControlAssessment(StrictModel):
+    assessment_id: UUID = Field(default_factory=uuid4)
+    run_id: UUID
+    control_id: str
+    applicability: Applicability = Applicability.APPLICABLE
+    verdict: Verdict
+    review_state: ReviewState = ReviewState.SYSTEM_PROPOSED
+    evidence_link_ids: list[UUID] = Field(default_factory=list)
+    finding_ids: list[UUID] = Field(default_factory=list)
+    decision_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    review_decision_id: UUID | None = None
+    proposal_reason: str = ""
+
+    def assert_invariants(self, findings: list[Finding], links: list[EvidenceLink]) -> None:
+        related_findings = [item for item in findings if item.finding_id in self.finding_ids]
+        related_links = [item for item in links if item.link_id in self.evidence_link_ids]
+        if self.verdict == Verdict.COMPLIANT and (
+            not related_links or any(not item.locator.points_to_source() for item in related_links)
+        ):
+            raise ValueError("COMPLIANT requires a valid EvidenceLink locator")
+        if self.verdict == Verdict.NON_COMPLIANT and not related_findings:
+            raise ValueError("NON_COMPLIANT requires a Finding")
+        if self.review_state in {ReviewState.REVIEW_APPROVED, ReviewState.REVIEW_OVERRIDDEN}:
+            if self.review_decision_id is None:
+                raise ValueError("reviewed assessment requires ReviewDecision")
+
+
+class ReviewDecision(StrictModel):
+    decision_id: UUID = Field(default_factory=uuid4)
+    assessment_id: UUID
+    reviewer_id: str
+    action: Literal["APPROVE", "OVERRIDE"]
+    final_verdict: Verdict
+    reason: str = Field(min_length=1)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AssessmentPeriod(StrictModel):
+    start: date
+    end: date
+
+    @field_validator("end")
+    @classmethod
+    def end_not_before_start(cls, value: date, info: Any) -> date:
+        start = info.data.get("start")
+        if start and value < start:
+            raise ValueError("assessment period end precedes start")
+        return value
+
+
+class Project(StrictModel):
+    project_id: UUID = Field(default_factory=uuid4)
+    name: str = Field(min_length=1, max_length=200)
+    organization_id: str = "local"
+    assessment_type: str = "ORG_INTERNAL"
+    scope_statement: str = ""
+    assessment_period: AssessmentPeriod
+    criteria_pack_versions: list[str] = Field(
+        default_factory=lambda: ["org.ksecproof.dev-document-control@0.1.0"]
+    )
+    owner_user_id: str = "local-user"
+    data_classification: Literal["GENERAL", "INTERNAL", "SENSITIVE", "ORG_DEFINED"] = "INTERNAL"
+    status: str = "COLLECTING"
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class EvidenceVersion(StrictModel):
+    evidence_version_id: UUID = Field(default_factory=uuid4)
+    project_id: UUID
+    evidence_id: UUID = Field(default_factory=uuid4)
+    file_name: str
+    evidence_type: str = "unknown"
+    object_id: UUID
+    sha256: str
+    size_bytes: int = Field(ge=0)
+    parse_state: ParseState = ParseState.QUEUED
+    scan_status: Literal["CLEAN", "NOT_CONFIGURED_DEV"] = "NOT_CONFIGURED_DEV"
+    created_at: datetime = Field(default_factory=utcnow)
+    supersedes_version_id: UUID | None = None
+
+
+class ExecutionManifest(StrictModel):
+    run_id: UUID
+    project_snapshot_hash: str
+    evidence_versions: list[dict[str, str]]
+    criteria_packs: list[dict[str, str]]
+    application_version: str = "0.1.0"
+    application_hash: str = ""
+    db_schema_version: str = "001"
+    db_schema_hash: str = ""
+    ir_schema_version: str = "1.1.0"
+    parsers: list[dict[str, str | None]] = Field(default_factory=list)
+    fact_extractors: list[dict[str, str]] = Field(default_factory=list)
+    rule_bundle_hash: str
+    started_at: datetime
+    finished_at: datetime | None = None
+    manifest_hash: str = ""
+    signature: str | None = None
+
+
+class AssessmentRun(StrictModel):
+    run_id: UUID = Field(default_factory=uuid4)
+    project_id: UUID
+    state: Literal["PENDING", "RUNNING", "SUCCEEDED", "FAILED_PERMANENT"] = "PENDING"
+    idempotency_key: str | None = None
+    manifest: ExecutionManifest | None = None
+    assessment_ids: list[UUID] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=utcnow)
+    finished_at: datetime | None = None
+    error_code: str | None = None
+
+
+class ReportSnapshot(StrictModel):
+    report_id: UUID = Field(default_factory=uuid4)
+    project_id: UUID
+    run_id: UUID
+    revision: int = Field(ge=1)
+    snapshot_hash: str
+    signature: str
+    public_key: str
+    artifact_hashes: dict[str, str] = Field(default_factory=dict)
+    disclaimer: str
+    unresolved_count: int = Field(ge=0)
+    manual_review_count: int = Field(ge=0)
+    json_content: dict[str, Any]
+    html_content: str
+    pdf_content: bytes
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class CriteriaPack(StrictModel):
+    pack_id: str
+    version: str
+    status: Literal["DEVELOPMENT_ONLY", "DRAFT", "APPROVED", "RETIRED"]
+    rights: dict[str, Any]
+    controls: list[dict[str, Any]]
+    rules: list[dict[str, Any]]
+    aggregation: dict[str, str]
+    fixtures: dict[str, list[str]] = Field(default_factory=dict)
+    signature: str | None = None
+    compatibility: dict[str, Any] = Field(default_factory=dict)

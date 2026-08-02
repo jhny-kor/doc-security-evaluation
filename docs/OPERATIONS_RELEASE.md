@@ -1,0 +1,85 @@
+# K-SecProof operations and release evidence
+
+These utilities are deliberately offline and non-destructive. They inspect
+local exports and extracted release bundles; they do not run `pg_dump`, call an
+object store, contact a KMS, delete files, or contact any external service.
+
+## Backup set and restore rehearsal
+
+Export PostgreSQL, the object volume, and the key/KMS recovery manifest using
+the institution's approved process, then record their local metadata:
+
+```bash
+uv run python scripts/backup_restore.py snapshot \
+  --postgres /rehearsal/postgres.dump \
+  --objects /rehearsal/objects \
+  --keys /rehearsal/key-recovery.json \
+  --output /rehearsal/backup-set.json
+```
+
+The manifest records SHA-256, size, modification time, and all three required
+backup families. A dry run prints the same planned metadata without writing the
+output file: add `--dry-run`. A database/object backup without recoverable keys
+is incomplete and fails restore verification.
+
+Restore into a disposable local layout with `postgres/`, `objects/`, and
+`keys/` directories and verify it:
+
+```bash
+uv run python scripts/backup_restore.py restore-verify \
+  --manifest /rehearsal/backup-set.json --restore-root /rehearsal/restored
+```
+
+Exit status 0 means every recorded file exists with matching size and hash.
+Any missing, changed, symlinked, or malformed entry returns 1. This verifies
+the restore artifact set, not a live PostgreSQL boot or application migration;
+those steps remain part of the institution's isolated rehearsal procedure.
+
+Measure RPO and RTO from recorded UTC timestamps:
+
+```bash
+uv run python scripts/backup_restore.py measure \
+  --last-known-good 2026-08-02T00:00:00Z \
+  --incident-at 2026-08-02T02:00:00Z \
+  --restore-started 2026-08-02T02:10:00Z \
+  --restore-completed 2026-08-02T02:42:00Z
+```
+
+The output reports seconds and `PASS`/`FAILED` gates. The PRD defaults are RPO ≤
+24 hours and RTO ≤ 8 hours; the rehearsal record must also include the measured backup-set identity,
+operator, environment, and restore verification result.
+
+## Offline release gates
+
+Generate the reproducible local Python inventory before assembling the bundle:
+
+```bash
+uv run python scripts/generate_supply_chain.py --output dist/supply-chain
+```
+
+This is an inventory, not a vulnerability approval; unknown licenses and
+missing SAST/secret/AV/container evidence remain release blockers.
+
+Run the checker against an extracted bundle. It never downloads or executes an
+artifact:
+
+```bash
+uv run python scripts/release_gates.py --root dist/ksecproof-offline
+```
+
+The report requires an x86_64-verified bundle manifest and at least one
+detectable artifact in each family: SBOM,
+licenses/NOTICE, secrets scan, SAST, container evidence, AV/ClamAV evidence,
+Chromium/Playwright, and fonts. Use explicit paths when names are non-standard:
+
+```bash
+uv run python scripts/release_gates.py --root bundle \
+  --artifact SBOM=provenance/custom-sbom.json \
+  --artifact AV=security/institution-av-manifest.json \
+  --output bundle/release-gates.json
+```
+
+`--dry-run` prints the report without writing `--output`. A complete report is
+necessary but not sufficient for production approval: signatures, CVE policy,
+rights review, parser isolation, outbound-network blocking, and the live
+PostgreSQL/restore rehearsal still require their own evidence.

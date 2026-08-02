@@ -1,0 +1,39 @@
+{
+  "status": "UNPINNED_TECHNICAL_ALPHA",
+  "release_baseline": "x86_64-linux",
+  "candidates": [
+    {
+      "adapter_id": "rhwp-bridge",
+      "upstream": "DanMeon/rhwp-python",
+      "candidate_version": "0.8.2",
+      "license": "MIT",
+      "source_commit": null,
+      "wheel_sha256": null,
+      "status": "PENDING_0B_BENCHMARK"
+    },
+    {
+      "adapter_id": "kordoc-pdf-shadow",
+      "upstream": "chrisryugj/kordoc",
+      "candidate_version": "4.5.0",
+      "license": "MIT",
+      "source_commit": null,
+      "npm_tarball_sha256": null,
+      "status": "PENDING_0B_BENCHMARK"
+    },
+    {
+      "adapter_id": "pypdf-text-alpha",
+      "upstream": "pypdf",
+      "candidate_version": "6.14.2",
+      "license": "BSD-3-Clause",
+      "source_commit": null,
+      "wheel_sha256": null,
+      "status": "TECHNICAL_ALPHA_ONLY"
+    }
+  ],
+  "required_before_rules_mvp": [
+    "exact source commit or immutable artifact digest",
+    "license and NOTICE review",
+    "45-fixture benchmark pass",
+    "SBOM and vulnerability scan"
+  ]
+}

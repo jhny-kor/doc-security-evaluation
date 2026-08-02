@@ -1,0 +1,283 @@
+"""Immutable JSON/HTML/PDF report snapshots."""
+
+from __future__ import annotations
+
+import base64
+import html
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from .canonical import canonical_bytes, canonical_hash, sha256_bytes
+from .domain import (
+    AssessmentRun,
+    ControlAssessment,
+    EvidenceLink,
+    Finding,
+    Project,
+    ReportSnapshot,
+)
+
+DISCLAIMER = (
+    "본 결과는 K-SecProof Technical Alpha의 결정적 사전점검 제안이며 "
+    "공식 인증·심사·ISMS-P 적합성 판단이 아닙니다. 입력 자료와 파서 품질, "
+    "기준팩 권리 및 사람의 검토 상태를 별도로 확인해야 합니다."
+)
+
+
+class Signer:
+    def __init__(self) -> None:
+        self.private_key = self._load_key() or Ed25519PrivateKey.generate()
+
+    @staticmethod
+    def _load_key() -> Ed25519PrivateKey | None:
+        raw = os.getenv("KSECPROOF_SIGNING_KEY_B64")
+        if not raw:
+            return None
+        try:
+            return Ed25519PrivateKey.from_private_bytes(base64.b64decode(raw))
+        except Exception as exc:
+            raise ValueError(
+                "KSECPROOF_SIGNING_KEY_B64 must contain an Ed25519 private key"
+            ) from exc
+
+    def sign(self, payload: dict[str, Any]) -> tuple[str, str]:
+        signature = self.private_key.sign(canonical_bytes(payload))
+        public_key = self.private_key.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+        return base64.b64encode(signature).decode("ascii"), base64.b64encode(public_key).decode(
+            "ascii"
+        )
+
+
+def _pdf_escape(value: str) -> str:
+    return (
+        value.encode("ascii", "replace")
+        .decode("ascii")
+        .replace("\\", "\\\\")
+        .replace("(", "\\(")
+        .replace(")", "\\)")
+    )
+
+
+def _minimal_pdf(lines: list[str]) -> bytes:
+    # Technical Alpha fallback keeps report generation deterministic when the
+    # pinned Chromium bundle is not installed. Production mode rejects it.
+    content = (
+        "BT /F1 9 Tf 48 760 Td "
+        + " ".join(f"({_pdf_escape(line)}) Tj 0 -14 Td" for line in lines[:45])
+        + " ET"
+    )
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        f"<< /Length {len(content.encode('ascii'))} >>\nstream\n{content}\nendstream".encode(
+            "ascii"
+        ),
+    ]
+    output = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for index, obj in enumerate(objects, start=1):
+        offsets.append(len(output))
+        output.extend(f"{index} 0 obj\n".encode("ascii"))
+        output.extend(obj)
+        output.extend(b"\nendobj\n")
+    xref = len(output)
+    output.extend(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode("ascii"))
+    output.extend("".join(f"{offset:010d} 00000 n \n" for offset in offsets[1:]).encode("ascii"))
+    output.extend(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode(
+            "ascii"
+        )
+    )
+    return bytes(output)
+
+
+def render_pdf(html_content: str, lines: list[str]) -> bytes:
+    chromium = (
+        os.getenv("KSECPROOF_CHROMIUM")
+        or shutil.which("chromium")
+        or shutil.which("chromium-browser")
+    )
+    if chromium:
+        with tempfile.TemporaryDirectory(prefix="ksecproof-report-") as directory:
+            source = Path(directory) / "report.html"
+            target = Path(directory) / "report.pdf"
+            source.write_text(html_content, encoding="utf-8")
+            command = [
+                chromium,
+                "--headless",
+                "--disable-gpu",
+                f"--print-to-pdf={target}",
+                str(source),
+            ]
+            if os.getenv("KSECPROOF_ENV", "development") != "production":
+                command.insert(2, "--no-sandbox")
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                timeout=120,
+                check=False,
+            )
+            if result.returncode == 0 and target.is_file():
+                return target.read_bytes()
+    if os.getenv("KSECPROOF_ENV", "development") == "production":
+        raise RuntimeError("고정 Chromium이 없어 production PDF를 만들 수 없습니다.")
+    return _minimal_pdf(lines)
+
+
+def build_report(
+    project: Project,
+    run: AssessmentRun,
+    assessments: list[ControlAssessment],
+    findings: list[Finding],
+    manifest: dict[str, Any],
+    signer: Signer,
+    revision: int,
+    *,
+    links: list[EvidenceLink] | None = None,
+) -> ReportSnapshot:
+    links = links or []
+    unresolved = sum(item.verdict == "UNDETERMINED" for item in assessments)
+    manual = sum(item.review_state == "MANUAL_REVIEW_REQUIRED" for item in assessments)
+    payload: dict[str, Any] = {
+        "project_id": str(project.project_id),
+        "run_id": str(run.run_id),
+        "revision": revision,
+        "stage": "TECHNICAL_ALPHA",
+        "criteria_pack_status": "DEVELOPMENT_ONLY",
+        "disclaimer": DISCLAIMER,
+        "unresolved_count": unresolved,
+        "manual_review_count": manual,
+        "execution_manifest": manifest,
+        "assessments": [
+            {
+                "control_id": item.control_id,
+                "verdict": item.verdict,
+                "review_state": item.review_state,
+                "finding_ids": [str(value) for value in item.finding_ids],
+                "proposal_reason": item.proposal_reason,
+            }
+            for item in assessments
+        ],
+        "findings": [
+            {
+                "finding_id": str(item.finding_id),
+                "finding_type": item.finding_type,
+                "message": item.message,
+                "rule_id": item.rule_id,
+            }
+            for item in findings
+        ],
+        "evidence_links": [
+            {
+                "link_id": str(item.link_id),
+                "control_id": item.control_id,
+                "evidence_version_id": str(item.evidence_version_id),
+                "locator": item.locator.model_dump(mode="json"),
+                "quote": item.quote,
+                "relation": item.relation,
+            }
+            for item in links
+        ],
+    }
+    snapshot_hash = canonical_hash(payload)
+    rows = "".join(
+        f"<tr><td>{html.escape(item['control_id'])}</td><td>{html.escape(str(item['verdict']))}</td><td>{html.escape(str(item['review_state']))}</td></tr>"
+        for item in payload["assessments"]
+    )
+    finding_rows = "".join(
+        "<tr>"
+        f"<td>{html.escape(str(item['finding_id']))}</td>"
+        f"<td>{html.escape(str(item['finding_type']))}</td>"
+        f"<td>{html.escape(str(item['message']))}</td>"
+        f"<td>{html.escape(str(item['rule_id']))}</td>"
+        "</tr>"
+        for item in payload["findings"]
+    )
+    link_rows = "".join(
+        "<tr>"
+        f"<td>{html.escape(str(item['control_id']))}</td>"
+        f"<td>{html.escape(str(item['evidence_version_id']))}</td>"
+        f"<td>{html.escape(json.dumps(item['locator'], ensure_ascii=False, sort_keys=True))}</td>"
+        f"<td>{html.escape(str(item['quote']))}</td>"
+        "</tr>"
+        for item in payload["evidence_links"]
+    )
+    manifest_html = html.escape(
+        json.dumps(payload["execution_manifest"], ensure_ascii=False, sort_keys=True, indent=2)
+    )
+    html_content = (
+        "<!doctype html><html lang='ko'><meta charset='utf-8'>"
+        "<title>K-SecProof report</title><h1>K-SecProof Technical Alpha</h1>"
+        f"<p>{html.escape(DISCLAIMER)}</p>"
+        f"<p>미해결: {unresolved} / 수동검토: {manual}</p>"
+        "<table><thead><tr><th>Control</th><th>Verdict</th>"
+        f"<th>Review</th></tr></thead><tbody>{rows}</tbody></table>"
+        "<h2>Findings</h2><table><thead><tr><th>ID</th><th>Type</th>"
+        f"<th>Message</th><th>Rule</th></tr></thead><tbody>{finding_rows}</tbody></table>"
+        "<h2>Evidence links</h2><table><thead><tr><th>Control</th><th>Evidence version</th>"
+        f"<th>Locator</th><th>Quote</th></tr></thead><tbody>{link_rows}</tbody></table>"
+        f"<h2>Execution manifest</h2><pre>{manifest_html}</pre>"
+        f"<p>snapshot_sha256: {snapshot_hash}</p>"
+    )
+    pdf_lines = [
+        "K-SecProof Technical Alpha",
+        DISCLAIMER,
+        f"project={project.project_id} run={run.run_id}",
+        f"unresolved={unresolved} manual_review={manual}",
+        *[f"{item.control_id}: {item.verdict} / {item.review_state}" for item in assessments],
+        *[
+            f"finding={item['finding_id']} type={item['finding_type']} "
+            f"rule={item['rule_id']} {item['message']}"
+            for item in payload["findings"]
+        ],
+        *[
+            f"link={item['link_id']} evidence={item['evidence_version_id']} "
+            f"locator={json.dumps(item['locator'], ensure_ascii=False, sort_keys=True)} "
+            f"quote={item['quote']}"
+            for item in payload["evidence_links"]
+        ],
+        f"manifest_hash={manifest.get('manifest_hash', '')}",
+        f"snapshot_sha256={snapshot_hash}",
+    ]
+    pdf_content = render_pdf(html_content, pdf_lines)
+    artifact_hashes = {
+        "json": snapshot_hash,
+        "html": sha256_bytes(html_content.encode("utf-8")),
+        "pdf": sha256_bytes(pdf_content),
+    }
+    signature, public_key = signer.sign(
+        {
+            "snapshot_hash": snapshot_hash,
+            "payload": payload,
+            "artifact_hashes": artifact_hashes,
+        }
+    )
+    return ReportSnapshot(
+        project_id=project.project_id,
+        run_id=run.run_id,
+        revision=revision,
+        snapshot_hash=snapshot_hash,
+        signature=signature,
+        public_key=public_key,
+        artifact_hashes=artifact_hashes,
+        disclaimer=DISCLAIMER,
+        unresolved_count=unresolved,
+        manual_review_count=manual,
+        json_content=payload,
+        html_content=html_content,
+        pdf_content=pdf_content,
+    )

@@ -1,0 +1,75 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ksecproof
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: change-me-in-local-only
+      KSECPROOF_APP_PASSWORD: change-me-in-local-only
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ksecproof"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  app:
+    build: .
+    environment:
+      KSECPROOF_ENV: development
+      KSECPROOF_STORE: postgres
+      KSECPROOF_OBJECT_ROOT: /app/var/objects
+      KSECPROOF_SESSION_SECRET: change-me-in-local-only
+      KSECPROOF_OBJECT_KEY_B64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      DATABASE_URL: postgresql://ksecproof_app:change-me-in-local-only@postgres:5432/ksecproof
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - object-data:/app/var/objects
+    depends_on:
+      postgres:
+        condition: service_healthy
+  assessment-worker:
+    build: .
+    profiles: ["worker"]
+    command: ["python", "-m", "ksecproof.run_worker", "--worker-id", "assessment-worker"]
+    environment:
+      KSECPROOF_ENV: development
+      KSECPROOF_OBJECT_ROOT: /app/var/objects
+      KSECPROOF_OBJECT_KEY_B64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      DATABASE_URL: postgresql://ksecproof_app:change-me-in-local-only@postgres:5432/ksecproof
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    mem_limit: 2g
+    pids_limit: 256
+    volumes:
+      - object-data:/app/var/objects:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+  parser-worker:
+    build:
+      context: .
+      dockerfile: docker/parser-worker.Dockerfile
+    profiles: ["worker"]
+    network_mode: "none"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    mem_limit: 2g
+    pids_limit: 256
+    environment:
+      KSECPROOF_ENV: development
+      KSECPROOF_OBJECT_KEY_B64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    volumes:
+      - object-data:/worker/input:ro
+
+volumes:
+  postgres-data:
+  object-data:

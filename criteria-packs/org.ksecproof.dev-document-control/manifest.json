@@ -1,0 +1,52 @@
+{
+  "pack_id": "org.ksecproof.dev-document-control",
+  "version": "0.1.0",
+  "status": "DEVELOPMENT_ONLY",
+  "rights": {
+    "basis": "독자 작성 개발용 규칙과 합성 fixture만 포함",
+    "owner": "K-SecProof development team",
+    "approved_for_execution": true,
+    "official_criteria_content": false,
+    "source_register": []
+  },
+  "controls": [
+    {"control_id": "R-DOC-001", "name": "문서 제목·유형", "required": true, "rule_ids": ["R-DOC-001"]},
+    {"control_id": "R-DOC-002", "name": "시행일·평가기간", "required": true, "rule_ids": ["R-DOC-002"]},
+    {"control_id": "R-DOC-003", "name": "승인 상태", "required": true, "rule_ids": ["R-DOC-003"]},
+    {"control_id": "R-DOC-004", "name": "문서 버전", "required": true, "rule_ids": ["R-DOC-004"]},
+    {"control_id": "R-DOC-005", "name": "표지·개정이력 버전", "required": true, "rule_ids": ["R-DOC-005"]},
+    {"control_id": "R-EVD-001", "name": "필수 증적 유형", "required": true, "rule_ids": ["R-EVD-001"]},
+    {"control_id": "R-EVD-004", "name": "수행 결과 증적", "required": true, "rule_ids": ["R-EVD-004"]},
+    {"control_id": "R-EVD-002", "name": "증적 기간 중첩", "required": true, "rule_ids": ["R-EVD-002"]},
+    {"control_id": "R-XDOC-001", "name": "주기·수행일 정합", "required": true, "rule_ids": ["R-XDOC-001"]},
+    {"control_id": "R-QLT-001", "name": "파서·locator 품질 게이트", "required": true, "rule_ids": ["R-QLT-001"]}
+  ],
+  "rules": [
+    {"rule_id": "R-DOC-001", "version": "1.0.0", "category": "EXTRACTION_ASSERTION", "severity": "medium", "operator": "document_identity", "provenance": {"require_locator": true}},
+    {"rule_id": "R-DOC-002", "version": "1.0.0", "category": "TEMPORAL_ASSERTION", "severity": "medium", "operator": "effective_date_period", "provenance": {"require_locator": true}},
+    {"rule_id": "R-DOC-003", "version": "1.0.0", "category": "APPROVAL_ASSERTION", "severity": "high", "operator": "approval_state", "provenance": {"require_locator": true}},
+    {"rule_id": "R-DOC-004", "version": "1.0.0", "category": "EXTRACTION_ASSERTION", "severity": "medium", "operator": "document_version", "provenance": {"require_locator": true}},
+    {"rule_id": "R-DOC-005", "version": "1.0.0", "category": "CROSS_DOCUMENT_ASSERTION", "severity": "high", "operator": "cover_revision_version", "provenance": {"require_locator": true}},
+    {"rule_id": "R-EVD-001", "version": "1.0.0", "category": "EVIDENCE_REQUIREMENT", "severity": "high", "operator": "required_evidence_type", "provenance": {"require_locator": true}},
+    {"rule_id": "R-EVD-004", "version": "1.0.0", "category": "EVIDENCE_REQUIREMENT", "severity": "high", "operator": "execution_result", "provenance": {"require_locator": true}},
+    {"rule_id": "R-EVD-002", "version": "1.0.0", "category": "TEMPORAL_ASSERTION", "severity": "medium", "operator": "evidence_period_overlap", "provenance": {"require_locator": true}},
+    {"rule_id": "R-XDOC-001", "version": "1.0.0", "category": "CROSS_DOCUMENT_ASSERTION", "severity": "high", "operator": "frequency_execution_interval", "provenance": {"require_locator": true}},
+    {"rule_id": "R-QLT-001", "version": "1.0.0", "category": "QUALITY_GATE", "severity": "critical", "operator": "quality_gate", "provenance": {"require_locator": true}}
+  ],
+  "aggregation": {
+    "all_required_pass": "COMPLIANT",
+    "evidence_missing": "NON_COMPLIANT",
+    "partial": "PARTIAL",
+    "quality_error": "UNDETERMINED"
+  },
+  "fixtures": {
+    "positive": ["synthetic-valid-policy", "synthetic-valid-result"],
+    "negative": ["synthetic-no-title", "synthetic-no-approval", "synthetic-out-of-period"],
+    "boundary": ["synthetic-period-boundary", "synthetic-frequency-boundary"],
+    "ambiguous": ["synthetic-multiple-effective-date"],
+    "parser-warning": ["synthetic-parser-error"],
+    "regression": ["synthetic-version-mismatch"]
+  },
+  "compatibility": {"application": ">=0.1.0,<0.2.0", "document_ir": "1.1.0", "python": ">=3.12,<3.13"},
+  "signature": null
+}

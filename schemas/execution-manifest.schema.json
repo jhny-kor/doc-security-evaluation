@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ksecproof.local/schema/execution-manifest.json",
+  "title": "K-SecProof ExecutionManifest",
+  "type": "object",
+  "required": ["run_id", "project_snapshot_hash", "evidence_versions", "criteria_packs", "application_hash", "db_schema_hash", "rule_bundle_hash", "manifest_hash"],
+  "properties": {
+    "run_id": {"type": "string", "format": "uuid"},
+    "project_snapshot_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "evidence_versions": {"type": "array"},
+    "criteria_packs": {"type": "array"},
+    "application_version": {"type": "string"},
+    "application_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "db_schema_version": {"type": "string"},
+    "db_schema_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "ir_schema_version": {"const": "1.1.0"},
+    "parsers": {"type": "array"},
+    "fact_extractors": {"type": "array"},
+    "rule_bundle_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "manifest_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "signature": {"type": ["string", "null"]}
+  },
+  "additionalProperties": true
+}

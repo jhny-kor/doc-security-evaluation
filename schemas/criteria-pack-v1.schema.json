@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ksecproof.local/schema/criteria-pack-v1.json",
+  "title": "K-SecProof CriteriaPack v1",
+  "type": "object",
+  "required": ["pack_id", "version", "status", "rights", "controls", "rules", "aggregation", "fixtures", "compatibility"],
+  "properties": {
+    "pack_id": {"type": "string"},
+    "version": {"type": "string"},
+    "status": {"enum": ["DEVELOPMENT_ONLY", "DRAFT", "APPROVED", "RETIRED"]},
+    "rights": {"type": "object", "required": ["basis", "owner", "approved_for_execution"]},
+    "controls": {"type": "array"},
+    "rules": {"type": "array"},
+    "aggregation": {"type": "object", "additionalProperties": {"type": "string"}},
+    "fixtures": {"type": "object"},
+    "signature": {
+      "anyOf": [
+        {"type": "null"},
+        {"type": "string"},
+        {
+          "type": "object",
+          "required": ["algorithm", "key_id", "public_key", "value", "manifest_sha256"],
+          "properties": {
+            "algorithm": {"const": "ed25519"},
+            "key_id": {"type": "string"},
+            "public_key": {"type": "string"},
+            "value": {"type": "string"},
+            "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "compatibility": {"type": "object"}
+  },
+  "additionalProperties": false
+}

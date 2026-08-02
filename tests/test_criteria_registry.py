@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from ksecproof.criteria import load_criteria_pack
+from ksecproof.criteria_registry import (
+    CriteriaPackRegistry,
+    assess_pack,
+    sign_manifest,
+    verify_manifest_signature,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+PACK = json.loads(
+    (ROOT / "criteria-packs/org.ksecproof.dev-document-control/manifest.json").read_text()
+)
+
+
+def _approved_pack() -> dict:
+    pack = json.loads(json.dumps(PACK))
+    pack.update(
+        {
+            "status": "APPROVED",
+            "rights": {
+                "basis": "original work",
+                "owner": "owner",
+                "approved_for_execution": True,
+                "official_criteria_content": False,
+                "source_register": [{"source_id": "internal-1", "title": "Original rules"}],
+                "approval": {
+                    "status": "APPROVED",
+                    "approver": "reviewer",
+                    "approved_at": "2026-08-02",
+                },
+            },
+        }
+    )
+    return pack
+
+
+def test_development_pack_is_valid_only_in_development() -> None:
+    status = assess_pack(PACK, development=True)
+    assert status.valid and status.activation_allowed
+    assert not assess_pack(PACK).activation_allowed
+
+    promoted = json.loads(json.dumps(PACK))
+    promoted["status"] = "APPROVED"
+    assert any(error.startswith("rights:") for error in assess_pack(promoted).errors)
+
+
+def test_signature_is_over_canonical_manifest_and_tampering_fails() -> None:
+    key = Ed25519PrivateKey.generate()
+    signed = sign_manifest(_approved_pack(), key, key_id="test-key")
+    assert verify_manifest_signature(signed, key.public_key())
+    signed["rules"][0]["version"] = "9.9.9"
+    assert not verify_manifest_signature(signed, key.public_key())
+
+
+def test_invalid_optional_development_signature_still_blocks_activation() -> None:
+    pack = json.loads(json.dumps(PACK))
+    pack["signature"] = {"algorithm": "ed25519", "value": "bad"}
+    status = assess_pack(pack, development=True)
+    assert not status.valid
+    assert not status.activation_allowed
+
+
+def test_registry_rejects_missing_source_register_and_compatibility() -> None:
+    pack = _approved_pack()
+    pack["rights"]["source_register"] = []
+    pack["compatibility"]["application"] = ">=9.0.0"
+    status = assess_pack(pack)
+    assert not status.valid
+    assert any(error.startswith("rights:") for error in status.errors)
+    assert any(error.startswith("compatibility:") for error in status.errors)
+
+
+def test_registry_rejects_unbound_controls_and_incomplete_aggregation() -> None:
+    pack = json.loads(json.dumps(PACK))
+    pack["controls"][0]["rule_ids"] = []
+    pack["aggregation"].pop("quality_error")
+    status = assess_pack(pack, development=True)
+    assert not status.valid
+    assert any(error.startswith("controls:") for error in status.errors)
+    assert any(error.startswith("aggregation:") for error in status.errors)
+
+
+def test_registry_status_and_activation_are_explicit() -> None:
+    registry = CriteriaPackRegistry()
+    pack = sign_manifest(_approved_pack(), Ed25519PrivateKey.generate(), key_id="test-key")
+    registry.register(pack)
+    assert registry.status(pack["pack_id"], pack["version"]).valid
+    assert not registry.is_active(pack["pack_id"], pack["version"])
+    registry.activate(pack["pack_id"], pack["version"])
+    assert registry.is_active(pack["pack_id"], pack["version"])
+
+
+def test_signed_pack_loads_with_structured_signature(tmp_path: Path) -> None:
+    signed = sign_manifest(_approved_pack(), Ed25519PrivateKey.generate(), key_id="test-key")
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(signed), encoding="utf-8")
+    assert load_criteria_pack(path, development=False).status == "APPROVED"
+
+
+def test_cli_requires_explicit_key_and_round_trips(tmp_path: Path) -> None:
+    key = Ed25519PrivateKey.generate()
+    private_path = tmp_path / "private.key"
+    public_path = tmp_path / "public.key"
+    private_path.write_bytes(key.private_bytes_raw())
+    public_path.write_bytes(key.public_key().public_bytes_raw())
+    source = tmp_path / "manifest.json"
+    signed = tmp_path / "signed.json"
+    source.write_text(json.dumps(_approved_pack()), encoding="utf-8")
+    command = [sys.executable, "scripts/criteria_pack.py"]
+    missing_key = subprocess.run(command + ["verify", str(source)], cwd=ROOT, capture_output=True)
+    assert missing_key.returncode == 2
+    subprocess.run(
+        command
+        + [
+            "sign",
+            str(source),
+            "--key",
+            str(private_path),
+            "--key-id",
+            "test-key",
+            "--output",
+            str(signed),
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+    verified = subprocess.run(
+        command + ["verify", str(signed), "--key", str(public_path)], cwd=ROOT, capture_output=True
+    )
+    assert verified.returncode == 0
+    assert b"signature: VALID" in verified.stdout
+
+
+@pytest.mark.parametrize("field", ["controls", "rules"])
+def test_official_nis_kisa_content_is_rejected(field: str) -> None:
+    pack = json.loads(json.dumps(PACK))
+    pack[field][0]["name" if field == "controls" else "operator"] = "KISA official text"
+    assert any("official NIS/KISA" in error for error in assess_pack(pack).errors)

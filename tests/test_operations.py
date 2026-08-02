@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from scripts.backup_restore import measure_recovery, snapshot_metadata, verify_restore
+from scripts.generate_supply_chain import write_outputs
+from scripts.release_gates import GATES, check_bundle
+
+
+def test_snapshot_and_restore_verification_detects_tampering(tmp_path: Path) -> None:
+    postgres = tmp_path / "dump.sql"
+    objects = tmp_path / "objects"
+    keys = tmp_path / "keys.json"
+    postgres.write_text("CREATE TABLE audit_events;", encoding="utf-8")
+    objects.mkdir()
+    (objects / "object-1").write_bytes(b"evidence")
+    keys.write_text('{"key_id":"offline-key-1"}', encoding="utf-8")
+    manifest = snapshot_metadata(postgres=postgres, objects=objects, keys=keys)
+    restore = tmp_path / "restore"
+    for entry in manifest["entries"]:
+        target = restore / entry["kind"] / entry["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source = (
+            postgres
+            if entry["kind"] == "postgres"
+            else objects / entry["path"]
+            if entry["kind"] == "objects"
+            else keys
+        )
+        target.write_bytes(source.read_bytes())
+    assert verify_restore(manifest, restore)["ok"]
+    (restore / "objects" / "object-1").write_bytes(b"changed")
+    assert not verify_restore(manifest, restore)["ok"]
+
+
+def test_recovery_measurement_is_deterministic() -> None:
+    result = measure_recovery(
+        last_known_good="2026-01-01T00:00:00Z",
+        incident_at="2026-01-01T01:30:00Z",
+        restore_started="2026-01-01T02:00:00Z",
+        restore_completed="2026-01-01T02:12:05Z",
+    )
+    assert result == {
+        "rpo_seconds": 5400.0,
+        "rto_seconds": 725.0,
+        "rpo_gate": "PASS",
+        "rto_gate": "PASS",
+        "measured": True,
+        "overall": "PASS",
+    }
+
+
+def test_bundle_gates_require_all_eight_artifact_families(tmp_path: Path) -> None:
+    names = {
+        "SBOM": "sbom.cdx.json",
+        "LICENSES": "NOTICE",
+        "SECRETS": "secrets-report.json",
+        "SAST": "sast-report.json",
+        "CONTAINER": "container-report.json",
+        "AV": "av-manifest.json",
+        "CHROMIUM": "chromium-manifest.json",
+        "FONTS": "NotoSansKR.ttf",
+    }
+    for name in names.values():
+        path = tmp_path / name
+        path.write_text("{}", encoding="utf-8")
+    (tmp_path / "bundle-manifest.json").write_text(
+        '{"platform":"x86_64-linux","platform_verified":true}', encoding="utf-8"
+    )
+    result = check_bundle(tmp_path)
+    assert result["status"] == "PASS"
+    assert set(result["gates"]) == set(GATES)
+    (tmp_path / names["AV"]).unlink()
+    assert check_bundle(tmp_path)["gates"]["AV"]["status"] == "FAIL"
+
+
+def test_supply_chain_outputs_have_cyclonedx_and_license_inventory(tmp_path: Path) -> None:
+    output = write_outputs(tmp_path)
+    assert Path(output["sbom"]).is_file()
+    assert Path(output["licenses"]).is_file()

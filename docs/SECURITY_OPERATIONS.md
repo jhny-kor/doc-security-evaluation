@@ -1,0 +1,41 @@
+# Security and offline operation notes
+
+## Parser worker boundary
+
+The current FastAPI process exposes the adapter contract and safe input checks. Before institutional deployment, invoke parsers in the supplied worker profile with a rootless user, read-only root filesystem, network disabled, dropped capabilities, bounded `/tmp`, CPU/memory/PID/file limits, and a 120-second timeout. The worker must receive only a read-only UUID object and emit structured JSON; it must not receive a host path or credentials.
+
+`KSECPROOF_RHWP_COMMAND` is an administrator-configured argv prefix. It is never executed through a shell. It is deliberately absent by default; HWP/HWPX cross-parser parity therefore remains a release gate.
+
+To run the isolated one-shot worker against an object already stored in the
+read-only object volume:
+
+```bash
+docker compose --profile worker run --rm parser-worker /worker/input/<object-uuid>
+```
+
+The worker has no network, a read-only root, dropped capabilities, a rootless
+user, bounded temporary storage, and a 2 GiB memory/PID limit. The application
+does not yet dispatch jobs to it automatically; that wiring is a Rules MVP
+deployment gate.
+
+## Antivirus
+
+Development fixtures may show `NOT_CONFIGURED_DEV`. With `KSECPROOF_ENV=production`, upload fails closed unless `KSECPROOF_AV_COMMAND` is configured and returns a clean result. Malware, scanner errors, and timeouts are structured failures.
+
+## Session authentication
+
+The local session option uses an HMAC-signed, eight-hour HttpOnly cookie and a
+double-submit CSRF token. Production requires a non-default session secret and
+PBKDF2 user records in `KSECPROOF_AUTH_USERS_JSON`, unless
+`KSECPROOF_AUTH_MODE=external` is selected for institution SSO. Header identity
+is accepted only in development.
+
+## Audit and reports
+
+The Technical Alpha audit log is append-only in the application model, hash-chained, and checkpoint-signed with Ed25519. Until an external WORM target is integrated, user-facing text says “변조 탐지 가능” and never “변경 불가”. Report revisions are new snapshots; existing report bytes are not overwritten.
+
+Compose bootstraps a `postgres` migration role and a separate `ksecproof_app` runtime role. The latter receives runtime queue/snapshot INSERT/UPDATE privileges and audit INSERT/SELECT only; an institution must provision the equivalent roles and verify `has_table_privilege()` before production use.
+
+## Offline bundle
+
+An x86_64 Linux release bundle must contain the OCI image digest, Python wheels, Node/npm tarballs for the pinned shadow parser, Noto Sans KR, ClamAV data or the institution AV package, migration SQL, criteria-pack rights/signature data, SBOM, licenses/NOTICE, and SHA-256 manifest. Installation, update, rollback, backup, and clean restore are tested with outbound network blocked.

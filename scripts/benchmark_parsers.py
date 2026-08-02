@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""Run the K-SecProof Technical Alpha parser benchmark over a corpus."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import sys
+import time
+from pathlib import Path
+from uuid import uuid4
+
+from ksecproof.parsers import ParserRegistry
+from ksecproof.safety import IngestError
+
+TARGET_FILES = 45
+TARGET_COMPOSITION = {"hwp": 12, "hwpx": 12, "pdf": 12, "malicious": 9}
+MAX_CORPUS_BYTES = 2_000_000_000
+MAX_RUN_SECONDS = 120.0
+SUPPORTED_TYPES = {"hwp", "hwpx", "pdf", "malicious"}
+
+
+def _manifest(path: Path | None) -> dict[str, dict[str, object]]:
+    if path is None:
+        return {}
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    entries = payload.get("files", payload) if isinstance(payload, dict) else payload
+    if not isinstance(entries, list):
+        raise ValueError("manifest must be a JSON list or an object with a files list")
+    result = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            raise ValueError("each manifest file needs a string path")
+        expected = dict(entry)
+        kind = expected.get("expected_type", expected.get("type"))
+        if kind is not None and kind not in SUPPORTED_TYPES:
+            raise ValueError(f"unsupported expected_type: {kind}")
+        result[entry["path"]] = expected
+    return result
+
+
+def _classify(path: Path, expected: dict[str, object]) -> str:
+    value = expected.get("expected_type", expected.get("type"))
+    if isinstance(value, str):
+        return value
+    suffix = path.suffix.lower().lstrip(".")
+    return suffix if suffix in SUPPORTED_TYPES - {"malicious"} else "unknown"
+
+
+def _files(corpus: Path, manifest: dict[str, dict[str, object]]) -> list[Path]:
+    if manifest:
+        paths = []
+        for relative in manifest:
+            candidate = (corpus / relative).resolve()
+            if corpus.resolve() not in candidate.parents:
+                raise ValueError(f"manifest path escapes corpus: {relative}")
+            paths.append(candidate)
+        return paths
+    return sorted(path for path in corpus.rglob("*") if path.is_file())
+
+
+def _record(
+    path: Path, corpus: Path, expected: dict[str, object], registry: ParserRegistry
+) -> dict[str, object]:
+    data = path.read_bytes()
+    evidence_version_id = uuid4()
+    durations = []
+    hashes = []
+    states = []
+    warnings = []
+    locator_total = 0
+    locator_valid = 0
+    critical_anchor_recall = None
+    table_cell_f1 = None
+    error = None
+    for _ in range(3):
+        started = time.monotonic()
+        try:
+            artifact = registry.parse(
+                data, evidence_version_id=evidence_version_id, file_name=path.name
+            )
+            states.append(artifact.state.value)
+            warnings.extend(item.code for item in artifact.warnings)
+            if artifact.ir:
+                hashes.append(artifact.ir.canonical_hash)
+                actual_text = "\n".join(block.normalized_text for block in artifact.ir.blocks)
+                anchors = expected.get("critical_anchors")
+                if isinstance(anchors, list) and anchors:
+                    hits = sum(
+                        str(anchor).casefold() in actual_text.casefold() for anchor in anchors
+                    )
+                    critical_anchor_recall = hits / len(anchors)
+                expected_cells = expected.get("table_cells")
+                if isinstance(expected_cells, list):
+                    actual_cells = {
+                        cell.normalized_text
+                        for block in artifact.ir.blocks
+                        if block.table
+                        for cell in block.table.cells
+                    }
+                    wanted_cells = {str(cell) for cell in expected_cells}
+                    true_positive = len(actual_cells & wanted_cells)
+                    precision = true_positive / len(actual_cells) if actual_cells else 1.0
+                    recall = true_positive / len(wanted_cells) if wanted_cells else 1.0
+                    table_cell_f1 = (
+                        2 * precision * recall / (precision + recall) if precision + recall else 1.0
+                    )
+                for block in artifact.ir.blocks:
+                    if block.raw_text:
+                        locator_total += 1
+                        locator_valid += block.locator.points_to_source()
+        except (IngestError, ValueError) as exc:
+            states.append("FAILED")
+            error = str(exc)
+        finally:
+            durations.append(round((time.monotonic() - started) * 1000, 3))
+    return {
+        "path": str(path.relative_to(corpus)),
+        "expected_type": _classify(path, expected),
+        "size_bytes": len(data),
+        "parse_states": states,
+        "state": states[0] if len(set(states)) == 1 else "FAILED",
+        "warnings": sorted(set(warnings)),
+        "canonical_hashes": hashes,
+        "canonical_hash_repeatable": bool(hashes) and len(set(hashes)) == 1,
+        "locator_coverage": {
+            "valid": locator_valid // 3,
+            "total": locator_total // 3,
+            "ratio": (locator_valid / locator_total) if locator_total else None,
+        },
+        "critical_anchor_recall": critical_anchor_recall,
+        "table_cell_f1": table_cell_f1,
+        "duration_ms": durations,
+        "p95_duration_ms": round(statistics.quantiles(durations, n=20, method="inclusive")[18], 3),
+        "error": error,
+        "expected": expected,
+    }
+
+
+def _gate(status: str, detail: str) -> dict[str, str]:
+    return {"status": status, "detail": detail}
+
+
+def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
+    corpus = corpus.resolve()
+    if not corpus.is_dir():
+        raise ValueError(f"corpus directory does not exist: {corpus}")
+    manifest = _manifest(manifest_path)
+    paths = _files(corpus, manifest)
+    records = []
+    started = time.monotonic()
+    registry = ParserRegistry()
+    for path in paths:
+        try:
+            records.append(
+                _record(path, corpus, manifest.get(str(path.relative_to(corpus)), {}), registry)
+            )
+        except OSError as exc:
+            records.append(
+                {"path": str(path.relative_to(corpus)), "state": "FAILED", "error": str(exc)}
+            )
+    elapsed = time.monotonic() - started
+    total_bytes = sum(int(record.get("size_bytes", 0)) for record in records)
+    complete = len(paths) >= TARGET_FILES
+    failed = sum(record.get("state") == "FAILED" for record in records)
+    composition = {
+        kind: sum(record.get("expected_type") == kind for record in records)
+        for kind in TARGET_COMPOSITION
+    }
+    supported_records = [
+        record for record in records if record.get("expected_type") in {"hwp", "hwpx", "pdf"}
+    ]
+    golden_records = [
+        record for record in records if record.get("critical_anchor_recall") is not None
+    ]
+    table_records = [record for record in records if record.get("table_cell_f1") is not None]
+    hash_repeatable_count = sum(
+        bool(record.get("canonical_hash_repeatable")) for record in supported_records
+    )
+    locator_ok = all(
+        record.get("state") == "PARSED"
+        and (record.get("locator_coverage") or {}).get("ratio") == 1.0
+        for record in supported_records
+    )
+    hash_ok = all(record.get("canonical_hash_repeatable") for record in supported_records)
+    durations = [item for record in records for item in record.get("duration_ms", [])]
+    p95 = (
+        round(
+            statistics.quantiles(durations, n=20, method="inclusive")[18],
+            3,
+        )
+        if durations
+        else None
+    )
+    gates = {
+        "corpus_45_files": _gate(
+            "MEASURED" if complete else "UNMEASURED", f"{len(paths)}/{TARGET_FILES} files"
+        ),
+        "corpus_size_2gb": _gate(
+            "PASS"
+            if complete and total_bytes <= MAX_CORPUS_BYTES
+            else ("UNMEASURED" if not complete else "FAILED"),
+            f"{total_bytes} bytes / {MAX_CORPUS_BYTES} maximum",
+        ),
+        "corpus_composition": _gate(
+            "MEASURED" if composition == TARGET_COMPOSITION else "UNMEASURED",
+            f"{composition} / target {TARGET_COMPOSITION}",
+        ),
+        "run_time_120s": _gate(
+            "PASS"
+            if complete and elapsed <= MAX_RUN_SECONDS
+            else ("UNMEASURED" if not complete else "FAILED"),
+            f"{elapsed:.3f}s / {MAX_RUN_SECONDS:.0f}s maximum",
+        ),
+        "parse_failures": _gate(
+            "PASS" if complete and failed == 0 else ("UNMEASURED" if not complete else "FAILED"),
+            f"{failed} failed records",
+        ),
+        "canonical_hash_3x": _gate(
+            "PASS" if complete and hash_ok else ("UNMEASURED" if not complete else "FAILED"),
+            (f"{hash_repeatable_count} / {len(supported_records)} supported records"),
+        ),
+        "locator_reverse_resolution": _gate(
+            "PASS" if complete and locator_ok else ("UNMEASURED" if not complete else "FAILED"),
+            "all parsed supported records must have 100% locator coverage",
+        ),
+        "critical_text_recall": _gate(
+            "MEASURED"
+            if complete and len(golden_records) == len(supported_records)
+            else "UNMEASURED",
+            "requires critical_anchors in every supported manifest entry",
+        ),
+        "table_cell_f1": _gate(
+            "MEASURED" if complete and len(table_records) else "UNMEASURED",
+            "requires table_cells golden references",
+        ),
+        "malicious_warning_coverage": _gate(
+            "PASS"
+            if complete
+            and all(
+                record.get("state") == "FAILED" or record.get("warnings")
+                for record in records
+                if record.get("expected_type") == "malicious"
+            )
+            else ("UNMEASURED" if not complete else "FAILED"),
+            "malicious/corrupt inputs must fail or emit a warning",
+        ),
+        "p95_duration": _gate(
+            "MEASURED" if complete else "UNMEASURED",
+            "reported per record and across the run" if complete else "requires the 45-file corpus",
+        ),
+    }
+    return {
+        "benchmark": "ksecproof-parser-technical-alpha",
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "corpus": {
+            "directory": str(corpus),
+            "manifest": str(manifest_path) if manifest_path else None,
+            "file_count": len(paths),
+            "total_bytes": total_bytes,
+            "target_files": TARGET_FILES,
+            "target_composition": TARGET_COMPOSITION,
+            "composition": composition,
+        },
+        "records": records,
+        "summary": {
+            "elapsed_seconds": round(elapsed, 3),
+            "p95_duration_ms": p95,
+            "failed_records": failed,
+        },
+        "gates": gates,
+        "overall": "MEASURED" if complete else "UNMEASURED",
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("corpus", type=Path, help="directory containing benchmark inputs")
+    parser.add_argument("--manifest", type=Path, help="optional JSON manifest with a files list")
+    parser.add_argument("--output", type=Path, help="write the JSON result to this file")
+    args = parser.parse_args()
+    try:
+        result = run(args.corpus, args.manifest)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        parser.error(str(exc))
+    output = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+    if args.output:
+        args.output.write_text(output, encoding="utf-8")
+    print(output, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

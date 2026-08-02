@@ -1,0 +1,369 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import sys
+import zipfile
+from uuid import uuid4
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from fastapi.testclient import TestClient
+
+from ksecproof.api import create_app
+from ksecproof.audit import AuditLog
+from ksecproof.canonical import canonical_bytes
+from ksecproof.parsers import ParserRegistry
+from ksecproof.safety import IngestError, detect_bytes
+from ksecproof.service import KSecProofService
+
+from .helpers import hwpx_bytes, pdf_bytes
+
+
+def _client(tmp_path) -> TestClient:
+    app = create_app(KSecProofService())
+    app.state.service.store.objects.root = tmp_path / "objects"
+    app.state.service.store.objects.root.mkdir()
+    return TestClient(app)
+
+
+def _project(client: TestClient, *, user: str = "owner", key: str | None = None) -> str:
+    headers = {"X-KSecProof-User": user}
+    if key:
+        headers["Idempotency-Key"] = key
+    response = client.post(
+        "/api/v1/projects",
+        headers=headers,
+        json={
+            "name": "security regression",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["project_id"]
+
+
+def _run(client: TestClient, project_id: str, *, user: str = "owner") -> str:
+    response = client.post(
+        f"/api/v1/projects/{project_id}/runs",
+        headers={"X-KSecProof-User": user},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["run_id"]
+
+
+def _zip_bytes(*entries: tuple[str, str]) -> bytes:
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, content in entries:
+            archive.writestr(name, content)
+    return output.getvalue()
+
+
+def test_service_rejects_zip_path_traversal() -> None:
+    data = _zip_bytes(
+        ("../escape.xml", "<root/>"),
+        ("Contents/content.hpf", "<opf:package xmlns:opf='urn:opf'/>"),
+        ("Contents/section0.xml", "<hp:section xmlns:hp='urn:hancom:hwpx'/>"),
+    )
+
+    with pytest.raises(IngestError) as error:
+        detect_bytes(data)
+
+    assert error.value.code == "PATH_TRAVERSAL"
+
+
+@pytest.mark.parametrize("declaration", ["<!DOCTYPE x><x/>", "<!ENTITY x 'value'><x/>"])
+def test_service_rejects_xml_dtd_or_entity(declaration: str) -> None:
+    data = _zip_bytes(
+        ("Contents/content.hpf", declaration),
+        ("Contents/section0.xml", "<hp:section xmlns:hp='urn:hancom:hwpx'/>"),
+    )
+
+    with pytest.raises(IngestError) as error:
+        detect_bytes(data)
+
+    assert error.value.code == "XML_DTD_BLOCKED"
+
+
+def test_scanned_pdf_is_persisted_as_ocr_required_after_run(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    upload = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        headers={"X-KSecProof-User": "owner"},
+        files={"file": ("scan.pdf", pdf_bytes())},
+        data={"evidence_type": "result"},
+    )
+    assert upload.status_code == 201, upload.text
+    evidence_id = upload.json()["evidence_version_id"]
+
+    _run(client, project_id)
+    viewer = client.get(
+        f"/api/v1/evidence-versions/{evidence_id}/viewer",
+        headers={"X-KSecProof-User": "owner"},
+    )
+
+    assert viewer.status_code == 200, viewer.text
+    assert viewer.json()["parse_state"] == "OCR_REQUIRED"
+
+
+def test_invalid_review_role_is_blocked_without_creating_decision(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    _run(client, project_id)
+    controls = client.get(
+        f"/api/v1/projects/{project_id}/controls",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    assessment_id = controls.json()["items"][0]["assessment_id"]
+
+    response = client.post(
+        f"/api/v1/control-assessments/{assessment_id}/review-decisions",
+        headers={"X-KSecProof-User": "operator", "X-KSecProof-Role": "operator"},
+        json={"action": "APPROVE", "final_verdict": "COMPLIANT", "reason": "not allowed"},
+    )
+
+    assert response.status_code == 403
+    assert not client.app.state.service.store.reviews
+
+
+def test_project_idempotency_key_returns_same_project(tmp_path) -> None:
+    client = _client(tmp_path)
+    first = _project(client, key="project-once")
+    second = _project(client, key="project-once")
+
+    assert second == first
+    projects = client.get("/api/v1/projects", headers={"X-KSecProof-User": "owner"}).json()["items"]
+    assert len(projects) == 1
+
+
+def test_project_acl_blocks_unrelated_evidence_upload(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+
+    response = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        headers={"X-KSecProof-User": " stranger "},
+        files={"file": ("policy.hwpx", hwpx_bytes("policy"))},
+        data={"evidence_type": "policy"},
+    )
+
+    assert response.status_code == 403
+
+
+def test_project_acl_role_blocks_operator_from_reviewing(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    membership = client.post(
+        f"/api/v1/projects/{project_id}/members",
+        headers={"X-KSecProof-User": "owner"},
+        json={"user_id": "operator", "role": "operator"},
+    )
+    assert membership.status_code == 201, membership.text
+    run_id = _run(client, project_id)
+    controls = client.get(
+        f"/api/v1/projects/{project_id}/controls", headers={"X-KSecProof-User": "owner"}
+    )
+    assessment_id = controls.json()["items"][0]["assessment_id"]
+
+    response = client.post(
+        f"/api/v1/control-assessments/{assessment_id}/review-decisions",
+        headers={"X-KSecProof-User": "operator", "X-KSecProof-Role": "reviewer"},
+        json={"action": "APPROVE", "final_verdict": "COMPLIANT", "reason": "not allowed"},
+    )
+
+    assert run_id
+    assert response.status_code == 403
+
+
+def test_compliant_review_requires_evidence_locator(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    _run(client, project_id)
+    controls = client.get(
+        f"/api/v1/projects/{project_id}/controls", headers={"X-KSecProof-User": "owner"}
+    )
+    assessment_id = controls.json()["items"][0]["assessment_id"]
+
+    response = client.post(
+        f"/api/v1/control-assessments/{assessment_id}/review-decisions",
+        headers={"X-KSecProof-User": "owner", "X-KSecProof-Role": "reviewer"},
+        json={"action": "OVERRIDE", "final_verdict": "COMPLIANT", "reason": "manual"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "COMPLIANT_EVIDENCE_REQUIRED"
+
+
+def test_parser_output_is_bound_to_source_bytes(monkeypatch) -> None:
+    service = KSecProofService()
+    data = hwpx_bytes("bound")
+    original = ParserRegistry().parse(data, evidence_version_id=uuid4(), file_name="sample.hwpx")
+    assert original.ir
+    original.ir.source.sha256 = "0" * 64
+    monkeypatch.setattr(service.parsers, "parse", lambda *args, **kwargs: original)
+
+    artifact = service._parse_evidence(data, original.evidence_version_id, "sample.hwpx")
+
+    assert artifact.state.value == "FAILED"
+    assert artifact.error_code == "PARSER_SOURCE_BINDING_FAILED"
+
+
+def test_duplicate_upload_requires_logical_version_link(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    data = hwpx_bytes("duplicate")
+    first = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        headers={"X-KSecProof-User": "owner"},
+        files={"file": ("policy.hwpx", data)},
+        data={"evidence_type": "policy"},
+    )
+    second = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        headers={"X-KSecProof-User": "owner"},
+        files={"file": ("policy-copy.hwpx", data)},
+        data={"evidence_type": "policy"},
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 409
+
+
+def test_report_contains_verifiable_snapshot_signature_and_pdf(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    run_id = _run(client, project_id)
+    response = client.post(
+        f"/api/v1/projects/{project_id}/reports?run_id={run_id}",
+        headers={"X-KSecProof-User": "owner", "X-KSecProof-Role": "reviewer"},
+    )
+    assert response.status_code == 201, response.text
+    metadata = response.json()
+
+    public_key = Ed25519PublicKey.from_public_bytes(base64.b64decode(metadata["public_key"]))
+    public_key.verify(
+        base64.b64decode(metadata["signature"]),
+        canonical_bytes(
+            {
+                "snapshot_hash": metadata["snapshot_hash"],
+                "payload": metadata["json_content"],
+                "artifact_hashes": metadata["artifact_hashes"],
+            }
+        ),
+    )
+    pdf = client.get(
+        f"/api/v1/reports/{metadata['report_id']}/download?format=pdf",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    html_report = client.get(
+        f"/api/v1/reports/{metadata['report_id']}/download?format=html",
+        headers={"X-KSecProof-User": "owner"},
+    )
+
+    assert metadata["revision"] == 1
+    assert len(metadata["snapshot_hash"]) == 64
+    assert set(metadata["artifact_hashes"]) == {"json", "html", "pdf"}
+    assert metadata["artifact_hashes"]["json"] == metadata["snapshot_hash"]
+    assert metadata["artifact_hashes"]["html"] == hashlib.sha256(
+        html_report.content
+    ).hexdigest()
+    assert metadata["artifact_hashes"]["pdf"] == hashlib.sha256(pdf.content).hexdigest()
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF-")
+    assert html_report.status_code == 200
+    assert "Findings" in html_report.text
+    assert "Execution manifest" in html_report.text
+    assert "Technical Alpha" in html_report.text
+
+
+def test_audit_hash_chain_detects_event_payload_tampering() -> None:
+    log = AuditLog()
+    log.append("UPLOAD", "owner", {"sha256": "a" * 64})
+    log.append("RUN", "owner", {"state": "SUCCEEDED"})
+    assert log.verify()
+
+    log.events[0].payload["sha256"] = "b" * 64
+
+    assert not log.verify()
+
+
+def test_local_session_login_requires_password_and_csrf(monkeypatch, tmp_path) -> None:
+    salt = b"test-salt"
+    digest = hashlib.pbkdf2_hmac("sha256", b"correct", salt, 100_000)
+    encoded = "$".join(
+        [
+            "pbkdf2_sha256",
+            "100000",
+            base64.b64encode(salt).decode(),
+            base64.b64encode(digest).decode(),
+        ]
+    )
+    monkeypatch.setenv("KSECPROOF_ENV", "production")
+    monkeypatch.setenv("KSECPROOF_SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv(
+        "KSECPROOF_AUTH_USERS_JSON",
+        json.dumps({"owner": {"password_hash": encoded, "roles": ["operator"]}}),
+    )
+    app = create_app(KSecProofService())
+    app.state.service.store.objects.root = tmp_path / "objects"
+    app.state.service.store.objects.root.mkdir()
+    client = TestClient(app, base_url="https://testserver")
+
+    denied = client.post(
+        "/api/v1/auth/login", json={"user_id": "owner", "role": "operator", "password": "bad"}
+    )
+    assert denied.status_code == 401
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"user_id": "owner", "role": "operator", "password": "correct"},
+    )
+    assert login.status_code == 200
+    csrf = client.cookies.get("ksecproof_csrf")
+    missing_csrf = client.post(
+        "/api/v1/projects",
+        json={
+            "name": "csrf",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+    assert missing_csrf.status_code == 403
+    accepted = client.post(
+        "/api/v1/projects",
+        headers={"X-CSRF-Token": csrf},
+        json={
+            "name": "csrf",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+    assert accepted.status_code == 201, accepted.text
+
+
+def test_isolated_parser_worker_contract(monkeypatch) -> None:
+    monkeypatch.setenv("KSECPROOF_PARSER_MODE", "isolated")
+    monkeypatch.setenv("KSECPROOF_PARSER_COMMAND", f"{sys.executable} -m ksecproof.parser_worker")
+    service = KSecProofService()
+    artifact = service._parse_evidence(hwpx_bytes("격리 worker"), uuid4(), "sample.hwpx")
+    assert artifact.state.value == "PARSED"
+
+
+def test_audit_api_requires_audit_role_and_exposes_checkpoint(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    denied = client.get("/api/v1/audit-events", headers={"X-KSecProof-User": "owner"})
+    assert denied.status_code == 403
+    headers = {"X-KSecProof-User": "owner", "X-KSecProof-Role": "admin"}
+    events = client.get("/api/v1/audit-events", headers=headers)
+    assert events.status_code == 200
+    checkpoint = client.post("/api/v1/audit/checkpoints", headers=headers)
+    assert checkpoint.status_code == 201
+    verified = client.get("/api/v1/audit/verify", headers=headers)
+    assert verified.status_code == 200
+    assert verified.json()["chain_valid"] is True
+    assert verified.json()["checkpoints"][0]["valid"] is True
+    assert project_id
