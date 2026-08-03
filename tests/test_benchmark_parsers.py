@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from scripts.benchmark_parsers import _exit_code, _overall, run
@@ -20,6 +21,17 @@ def test_failed_gate_cannot_be_reported_as_measured(tmp_path: Path) -> None:
     assert result["overall"] == "FAILED"
     assert result["gates"]["corpus_composition"]["status"] == "FAIL"
     assert _exit_code(result["overall"]) == 1
+
+
+def test_empty_manifest_is_not_silently_replaced_by_directory_scan(tmp_path: Path) -> None:
+    (tmp_path / "fixture.pdf").write_bytes(b"not used")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"fixture_mode": "synthetic", "files": []}), encoding="utf-8")
+
+    result = run(tmp_path, manifest)
+
+    assert result["corpus"]["file_count"] == 0
+    assert result["overall"] == "UNMEASURED"
 
 
 def test_overall_status_is_fail_closed() -> None:

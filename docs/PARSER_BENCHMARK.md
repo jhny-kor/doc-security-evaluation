@@ -26,6 +26,49 @@ This corpus contains synthetic HWP 5.x, HWPX, text-PDF, and malformed inputs.
 Its PASS proves the parser contract and gate wiring only; it is not evidence
 for Rules MVP accuracy on institution documents.
 
+For the Rules MVP 0B gate, use a human-curated manifest and an approved source
+directory for each supported format. The manifest must contain exactly 12
+entries, relative non-symlink paths, and non-empty `critical_anchors`; add
+`table_cells` when a table golden is available. The generator copies bytes into
+the benchmark directory and records the source manifest/file hashes:
+
+```bash
+uv run python scripts/generate_benchmark_corpus.py \
+  --output /rehearsal/parser-corpus \
+  --hwp-source-dir /approved-corpus/hwp \
+  --hwp-manifest /approved-corpus/hwp-manifest.json \
+  --hwpx-source-dir /approved-corpus/hwpx \
+  --hwpx-manifest /approved-corpus/hwpx-manifest.json \
+  --pdf-source-dir /approved-corpus/pdf \
+  --pdf-manifest /approved-corpus/pdf-manifest.json
+uv run python scripts/benchmark_parsers.py \
+  /rehearsal/parser-corpus \
+  --manifest /rehearsal/parser-corpus/manifest.json \
+  --output /rehearsal/0b-benchmark.json
+```
+
+Each per-format manifest is either a JSON array or an object with `files`:
+
+```json
+{
+  "files": [
+    {
+      "path": "approved-001.hwp",
+      "critical_anchors": ["문서 제목", "시행일"],
+      "table_cells": ["승인", "완료"]
+    }
+  ]
+}
+```
+
+The 12-entry count is enforced separately for HWP, HWPX, and PDF. The source
+directory and manifest must be supplied together; absolute paths, traversal,
+symlinks, missing files, and missing golden anchors are rejected.
+
+The synthetic HWP writer is intentionally retained for parser-contract tests;
+it is not a substitute for valid HWP 5.x files accepted by the pinned shadow
+parser. An operator-supplied corpus is therefore required for 0B admission.
+
 The manifest may be a JSON list or `{"files": [...]}`. Each entry requires
 `path`; use `expected_type` (or `type`) with `hwp`, `hwpx`, `pdf`, or
 `malicious`. Optional fields such as `expected_state` and
@@ -117,15 +160,24 @@ hashing the synthetic result. The lock remains `PENDING_0B_BENCHMARK` until
 the real 0B corpus, shadow adapters, and independent license/NOTICE review
 are completed; this command never changes the lock status.
 
+Admission also checks evidence content: the license notice must name every
+locked parser package, the SBOM must contain each locked package and version,
+and the vulnerability report must be JSON with `PASS`/`CLEAN`/`OK`, a complete
+`scanned_adapters` list, and a findings list. A hash of an empty or placeholder
+file is not admission evidence.
+
 The pinned sidecar commands are:
 
 ```bash
-KSECPROOF_RHWP_SHADOW_COMMAND="python scripts/rhwp_shadow.py"
-KSECPROOF_KORDOC_PDF_SHADOW_COMMAND="node scripts/kordoc_shadow.mjs"
+KSECPROOF_RHWP_SHADOW_COMMAND="/opt/ksecproof/venv/bin/python /opt/ksecproof/scripts/rhwp_shadow.py"
+KSECPROOF_KORDOC_PDF_SHADOW_COMMAND="/usr/bin/node /opt/ksecproof/scripts/kordoc_shadow.mjs"
 KSECPROOF_KORDOC_PACKAGE=/opt/kordoc-4.5.0
 # x86_64 Linux only, when the pinned rhwp wheel needs the bundled freetype ABI:
 KSECPROOF_SHADOW_LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libfreetype.so.6
 ```
+
+The command prefix must use absolute paths because the application runs each
+shadow parser from a temporary isolated working directory.
 
 `rhwp_shadow.py` maps rhwp-python's `HwpDocument` IR and
 `kordoc_shadow.mjs` maps kordoc's `ParseResult` to DocumentIR 1.1. They are

@@ -1,9 +1,18 @@
 from __future__ import annotations
 
 import json
+from email.message import Message
 from pathlib import Path
+from types import SimpleNamespace
 
-from scripts.generate_supply_chain import write_outputs
+from scripts.generate_supply_chain import _license, write_outputs
+
+
+def test_supply_chain_prefers_spdx_license_expression() -> None:
+    metadata = Message()
+    metadata["License-Expression"] = "MIT"
+
+    assert _license(SimpleNamespace(metadata=metadata)) == "MIT"
 
 
 def test_supply_chain_writes_cyclonedx_spdx_and_deterministic_notices(tmp_path: Path) -> None:

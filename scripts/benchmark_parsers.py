@@ -23,23 +23,39 @@ SUPPORTED_TYPES = {"hwp", "hwpx", "pdf", "malicious"}
 TABLE_F1_THRESHOLDS = {"hwp": 0.98, "hwpx": 0.98, "pdf": 0.95}
 
 
-def _manifest(path: Path | None) -> dict[str, dict[str, object]]:
+def _manifest(path: Path | None) -> dict[str, dict[str, object]] | None:
     if path is None:
-        return {}
+        return None
     payload = json.loads(path.read_text(encoding="utf-8"))
     entries = payload.get("files", payload) if isinstance(payload, dict) else payload
     if not isinstance(entries, list):
         raise ValueError("manifest must be a JSON list or an object with a files list")
-    result = {}
+    result: dict[str, dict[str, object]] = {}
     for entry in entries:
         if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
             raise ValueError("each manifest file needs a string path")
+        relative = Path(entry["path"])
+        if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
+            raise ValueError(f"manifest path must be relative and normalized: {entry['path']}")
+        if entry["path"] in result:
+            raise ValueError(f"duplicate manifest path: {entry['path']}")
         expected = dict(entry)
         kind = expected.get("expected_type", expected.get("type"))
         if kind is not None and kind not in SUPPORTED_TYPES:
             raise ValueError(f"unsupported expected_type: {kind}")
         result[entry["path"]] = expected
     return result
+
+
+def _fixture_mode(path: Path | None) -> str:
+    if path is None:
+        return "unspecified"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return (
+        str(payload.get("fixture_mode", "unspecified"))
+        if isinstance(payload, dict)
+        else "unspecified"
+    )
 
 
 def _classify(path: Path, expected: dict[str, object]) -> str:
@@ -50,12 +66,14 @@ def _classify(path: Path, expected: dict[str, object]) -> str:
     return suffix if suffix in SUPPORTED_TYPES - {"malicious"} else "unknown"
 
 
-def _files(corpus: Path, manifest: dict[str, dict[str, object]]) -> list[Path]:
-    if manifest:
+def _files(corpus: Path, manifest: dict[str, dict[str, object]] | None) -> list[Path]:
+    if manifest is not None:
         paths = []
         for relative in manifest:
             raw_candidate = corpus / relative
-            if raw_candidate.is_symlink():
+            if raw_candidate.is_symlink() or any(
+                part.is_symlink() for part in raw_candidate.parents if part != corpus
+            ):
                 raise ValueError(f"manifest path is symlinked: {relative}")
             candidate = raw_candidate.resolve()
             if corpus.resolve() not in candidate.parents:
@@ -175,7 +193,12 @@ def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
     for path in paths:
         try:
             records.append(
-                _record(path, corpus, manifest.get(str(path.relative_to(corpus)), {}), registry)
+                _record(
+                    path,
+                    corpus,
+                    (manifest or {}).get(str(path.relative_to(corpus)), {}),
+                    registry,
+                )
             )
         except OSError as exc:
             records.append(
@@ -316,6 +339,7 @@ def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
         "corpus": {
             "directory": str(corpus),
             "manifest": str(manifest_path) if manifest_path else None,
+            "fixture_mode": _fixture_mode(manifest_path),
             "file_count": len(paths),
             "total_bytes": total_bytes,
             "target_files": TARGET_FILES,

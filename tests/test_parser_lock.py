@@ -26,9 +26,21 @@ def _admission_fixture(
     files = {}
     evidence = {}
     for kind, content in {
-        "license_notice": b"MIT NOTICE",
-        "sbom": b"{}",
-        "vulnerability_scan": b"clean",
+        "license_notice": b"DanMeon/rhwp-python 0.8.1 MIT NOTICE",
+        "sbom": json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "components": [{"name": "rhwp-python", "version": "0.8.1"}],
+            }
+        ).encode(),
+        "vulnerability_scan": json.dumps(
+            {
+                "format": "ksecproof-vulnerability-scan-v1",
+                "status": "PASS",
+                "scanned_adapters": ["rhwp"],
+                "findings": [],
+            }
+        ).encode(),
     }.items():
         path = tmp_path / f"{kind}.json"
         path.write_bytes(content)
@@ -45,6 +57,7 @@ def _admission_fixture(
                 "benchmark": "ksecproof-parser-technical-alpha",
                 "overall": "PASS",
                 "corpus": {
+                    "fixture_mode": "operator-supplied",
                     "file_count": 45,
                     "composition": {"hwp": 12, "hwpx": 12, "pdf": 12, "malicious": 9},
                 },
@@ -57,7 +70,15 @@ def _admission_fixture(
     evidence["benchmark_result"] = benchmark_path
     lock = {
         "status": "PENDING_0B_BENCHMARK",
-        "candidates": [{"adapter_id": "rhwp", "source_commit": "abc", "wheel_sha256": None}],
+        "candidates": [
+            {
+                "adapter_id": "rhwp",
+                "upstream": "DanMeon/rhwp-python",
+                "candidate_version": "0.8.1",
+                "source_commit": "abc",
+                "wheel_sha256": None,
+            }
+        ],
         "admission": {
             "required_evidence": list(evidence),
             "shadow_adapters": ["rhwp"],
@@ -150,3 +171,54 @@ def test_parser_admission_passes_only_after_artifact_and_evidence_match(tmp_path
     )
     assert result["overall"] == "PASS"
     assert result["admission"]["overall"] == "PASS"
+
+
+def test_parser_admission_rejects_hash_matched_placeholder_content(tmp_path: Path) -> None:
+    lock, artifacts, admission_path = _admission_fixture(tmp_path)
+    artifact = artifacts["rhwp"]
+    lock["candidates"][0]["wheel_sha256"] = _digest(artifact)
+    evidence = {
+        kind: (
+            tmp_path / "benchmark.json" if kind == "benchmark_result" else tmp_path / f"{kind}.json"
+        )
+        for kind in lock["admission"]["required_evidence"]
+    }
+    evidence["license_notice"].write_text("placeholder", encoding="utf-8")
+    admission = json.loads(admission_path.read_text(encoding="utf-8"))
+    admission["evidence"]["license_notice"]["sha256"] = _digest(evidence["license_notice"])
+    admission_path.write_text(json.dumps(admission), encoding="utf-8")
+    result = verify_lock(
+        lock, artifacts, require_pinned=True, admission=admission_path, evidence=evidence
+    )
+    assert result["overall"] == "FAILED"
+    assert any(
+        item["kind"] == "license_notice_content" and item["status"] == "FAILED"
+        for item in result["admission"]["results"]
+    )
+
+
+def test_parser_admission_rejects_synthetic_benchmark(tmp_path: Path) -> None:
+    lock, artifacts, admission_path = _admission_fixture(tmp_path)
+    artifact = artifacts["rhwp"]
+    lock["candidates"][0]["wheel_sha256"] = _digest(artifact)
+    benchmark_path = tmp_path / "benchmark.json"
+    benchmark = json.loads(benchmark_path.read_text(encoding="utf-8"))
+    benchmark["corpus"]["fixture_mode"] = "synthetic"
+    benchmark_path.write_text(json.dumps(benchmark), encoding="utf-8")
+    admission = json.loads(admission_path.read_text(encoding="utf-8"))
+    admission["evidence"]["benchmark_result"]["sha256"] = _digest(benchmark_path)
+    admission_path.write_text(json.dumps(admission), encoding="utf-8")
+    evidence = {
+        kind: (
+            benchmark_path if kind == "benchmark_result" else tmp_path / f"{kind}.json"
+        )
+        for kind in lock["admission"]["required_evidence"]
+    }
+    result = verify_lock(
+        lock, artifacts, require_pinned=True, admission=admission_path, evidence=evidence
+    )
+    assert result["overall"] == "FAILED"
+    assert any(
+        item["kind"] == "benchmark_result_content" and item["status"] == "FAILED"
+        for item in result["admission"]["results"]
+    )

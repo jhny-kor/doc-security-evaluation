@@ -22,6 +22,118 @@ def _regular_file(path: Path) -> bool:
     return not path.is_symlink() and path.is_file()
 
 
+def _locked_package_tokens(lock: dict[str, Any]) -> list[tuple[str, str, str]]:
+    result = []
+    for candidate in lock.get("candidates", []):
+        if not isinstance(candidate, dict):
+            continue
+        adapter_id = str(candidate.get("adapter_id", ""))
+        upstream = str(candidate.get("upstream", ""))
+        version = str(candidate.get("candidate_version", ""))
+        token = upstream.rsplit("/", 1)[-1].casefold()
+        if adapter_id and token and version:
+            result.append((adapter_id, token, version))
+    return result
+
+
+def _evidence_content_failures(
+    lock: dict[str, Any], kind: str, path: Path
+) -> list[dict[str, str]]:
+    """Reject hash-matched placeholder evidence before parser admission."""
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        return [{"kind": f"{kind}_content", "status": "FAILED", "detail": str(exc)}]
+    if not raw.strip():
+        return [{"kind": f"{kind}_content", "status": "FAILED", "detail": "evidence is empty"}]
+    packages = _locked_package_tokens(lock)
+    if kind == "license_notice":
+        text = raw.decode("utf-8", errors="replace").casefold()
+        missing = [token for _, token, _ in packages if token not in text]
+        if missing:
+            return [
+                {
+                    "kind": "license_notice_content",
+                    "status": "FAILED",
+                    "detail": "missing locked package names: " + ", ".join(missing),
+                }
+            ]
+        return [
+            {
+                "kind": "license_notice_content",
+                "status": "PASS",
+                "detail": "package names present",
+            }
+        ]
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return [{"kind": f"{kind}_content", "status": "FAILED", "detail": f"invalid JSON: {exc}"}]
+    if not isinstance(payload, dict):
+        return [{"kind": f"{kind}_content", "status": "FAILED", "detail": "JSON object required"}]
+    if kind == "sbom":
+        rows = (
+            payload.get("components")
+            if payload.get("bomFormat") == "CycloneDX"
+            else payload.get("packages")
+        )
+        if not isinstance(rows, list) or not rows:
+            return [
+                {
+                    "kind": "sbom_content",
+                    "status": "FAILED",
+                    "detail": "SBOM components/packages are required",
+                }
+            ]
+        encoded_rows = json.dumps(rows, ensure_ascii=False, sort_keys=True).casefold()
+        missing = [
+            f"{token}@{version}"
+            for _, token, version in packages
+            if token not in encoded_rows or version not in encoded_rows
+        ]
+        if missing:
+            return [
+                {
+                    "kind": "sbom_content",
+                    "status": "FAILED",
+                    "detail": "missing locked packages: " + ", ".join(missing),
+                }
+            ]
+        return [{"kind": "sbom_content", "status": "PASS", "detail": "locked packages present"}]
+    if kind == "vulnerability_scan":
+        status = payload.get("status", payload.get("overall"))
+        adapters = payload.get("scanned_adapters")
+        if status not in {"PASS", "CLEAN", "OK"} or not isinstance(adapters, list):
+            return [
+                {
+                    "kind": "vulnerability_scan_content",
+                    "status": "FAILED",
+                    "detail": "PASS status and scanned_adapters are required",
+                }
+            ]
+        missing = [
+            adapter_id
+            for adapter_id, _, _ in packages
+            if adapter_id not in {str(item) for item in adapters}
+        ]
+        if missing:
+            return [
+                {
+                    "kind": "vulnerability_scan_content",
+                    "status": "FAILED",
+                    "detail": "unscanned locked adapters: " + ", ".join(missing),
+                }
+            ]
+        return [
+            {
+                "kind": "vulnerability_scan_content",
+                "status": "PASS",
+                "detail": "all locked adapters scanned",
+            }
+        ]
+    return []
+
+
 def _evidence_result(
     lock: dict[str, Any],
     admission_path: Path | None,
@@ -129,6 +241,9 @@ def _evidence_result(
         )
         checks.append({"kind": str(kind), "status": status, "detail": detail})
 
+        if status == "PASS" and kind in {"license_notice", "sbom", "vulnerability_scan"}:
+            checks.extend(_evidence_content_failures(lock, str(kind), path))
+
         if kind == "benchmark_result" and status == "PASS":
             try:
                 benchmark = json.loads(path.read_text(encoding="utf-8"))
@@ -153,6 +268,18 @@ def _evidence_result(
                         "kind": "benchmark_result_content",
                         "status": "FAILED",
                         "detail": "benchmark must be the complete 45-file 12/12/12/9 result",
+                    }
+                )
+                continue
+            if corpus.get("fixture_mode") != "operator-supplied":
+                checks.append(
+                    {
+                        "kind": "benchmark_result_content",
+                        "status": "FAILED",
+                        "detail": (
+                            "Rules MVP admission requires an operator-supplied "
+                            "45-file corpus"
+                        ),
                     }
                 )
                 continue
@@ -193,6 +320,27 @@ def _evidence_result(
                     }
                 )
             else:
+                provenance_missing = [
+                    str(record.get("path"))
+                    for record in benchmark.get("records", [])
+                    if record.get("expected_type") in {"hwp", "hwpx", "pdf"}
+                    and not {
+                        "source_manifest_sha256",
+                        "source_bytes_sha256",
+                    }.issubset(record.get("expected", {}))
+                ]
+                if provenance_missing:
+                    checks.append(
+                        {
+                            "kind": "benchmark_result_content",
+                            "status": "FAILED",
+                            "detail": (
+                                "missing source provenance for "
+                                f"{len(provenance_missing)} records"
+                            ),
+                        }
+                    )
+                    continue
                 checks.append(
                     {
                         "kind": "benchmark_result_content",

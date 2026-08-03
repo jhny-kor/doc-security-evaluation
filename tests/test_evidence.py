@@ -99,6 +99,25 @@ def test_symlinked_artifact_inside_root_is_rejected(tmp_path: Path) -> None:
     assert any("symlinked" in item for item in result["failures"])
 
 
+def test_path_traversal_artifact_is_rejected_even_when_it_resolves_inside_root(
+    tmp_path: Path,
+) -> None:
+    evidence = _signed_evidence(tmp_path)
+    for artifact in evidence["evidence_artifacts"]:
+        if artifact["kind"] == "metrics":
+            artifact["path"] = "sub/../metrics.json"
+    evidence = sign_manifest(
+        {key: value for key, value in evidence.items() if key != "signature"},
+        Ed25519PrivateKey.generate(),
+        key_id="traversal-test",
+    )
+
+    result = verify_evidence_manifest(evidence, root=tmp_path, stage="rules-mvp")
+
+    assert result["status"] == "FAIL"
+    assert any("relative and normalized" in item for item in result["failures"])
+
+
 def _public_key(evidence: dict):
     return Ed25519PublicKey.from_public_bytes(
         b64decode(evidence["signature"]["public_key"], validate=True)

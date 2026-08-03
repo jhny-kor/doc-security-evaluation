@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
+import shutil
 import struct
 import zipfile
 from pathlib import Path
@@ -268,12 +270,141 @@ def _malicious_bytes(index: int) -> bytes:
     return payloads[index]
 
 
-def build_corpus(output: Path) -> Path:
-    entries: list[dict[str, object]] = []
-    for kind, count, builder in (
-        ("hwp", 12, _hwp_bytes),
-        ("hwpx", 12, _hwpx_bytes),
+def _source_entries(
+    source_dir: Path,
+    manifest_path: Path,
+    *,
+    kind: str,
+    count: int,
+) -> list[dict[str, object]]:
+    """Load a human-curated fixture manifest without trusting its paths."""
+    if source_dir.is_symlink() or not source_dir.is_dir():
+        raise ValueError(f"{kind} source directory must be a regular directory: {source_dir}")
+    if (
+        manifest_path.is_symlink()
+        or not manifest_path.is_file()
+        or any(part.is_symlink() for part in manifest_path.parents)
     ):
+        raise ValueError(f"{kind} source manifest must be a regular non-symlink file")
+    root = source_dir.resolve()
+    try:
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"invalid {kind} source manifest: {exc}") from exc
+    raw_entries = payload.get("files", payload) if isinstance(payload, dict) else payload
+    if not isinstance(raw_entries, list) or len(raw_entries) != count:
+        raise ValueError(f"{kind} source manifest must contain exactly {count} files")
+    manifest_hash = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    result: list[dict[str, object]] = []
+    seen: set[str] = set()
+    for entry in raw_entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            raise ValueError(f"{kind} source manifest entries require a path")
+        relative = Path(entry["path"])
+        if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
+            raise ValueError(f"unsafe {kind} source path: {entry['path']}")
+        raw_path = source_dir / relative
+        candidate = raw_path.resolve()
+        try:
+            candidate.relative_to(root)
+        except ValueError as exc:
+            raise ValueError(
+                f"{kind} source path escapes source directory: {entry['path']}"
+            ) from exc
+        if (
+            raw_path.is_symlink()
+            or not candidate.is_file()
+            or any(part.is_symlink() for part in [source_dir, *raw_path.parents])
+        ):
+            raise ValueError(
+                f"{kind} source path must be a regular non-symlink file: {entry['path']}"
+            )
+        expected_type = entry.get("expected_type", kind)
+        if expected_type != kind:
+            raise ValueError(f"{entry['path']} is not declared as {kind}")
+        if str(relative) in seen:
+            raise ValueError(f"duplicate {kind} source path: {entry['path']}")
+        seen.add(str(relative))
+        anchors = entry.get("critical_anchors")
+        if not isinstance(anchors, list) or not anchors or not all(
+            isinstance(value, str) and value.strip() for value in anchors
+        ):
+            raise ValueError(
+                f"{kind} source entry {entry['path']} requires non-empty critical_anchors"
+            )
+        copied = {
+            "critical_anchors": [str(value) for value in anchors],
+            "source_manifest_sha256": manifest_hash,
+            "source_path": str(relative).replace("\\", "/"),
+            "source_bytes_sha256": hashlib.sha256(candidate.read_bytes()).hexdigest(),
+        }
+        table_cells = entry.get("table_cells")
+        if table_cells is not None:
+            if not isinstance(table_cells, list) or not all(
+                isinstance(value, str) for value in table_cells
+            ):
+                raise ValueError(f"{kind} source entry {entry['path']} has invalid table_cells")
+            copied["table_cells"] = list(table_cells)
+        result.append({"_path": candidate, **copied})
+    return result
+
+
+def _copy_sources(
+    output: Path,
+    *,
+    kind: str,
+    extension: str,
+    source_dir: Path,
+    source_manifest: Path,
+    count: int,
+) -> list[dict[str, object]]:
+    entries = _source_entries(source_dir, source_manifest, kind=kind, count=count)
+    result: list[dict[str, object]] = []
+    directory = output / kind
+    directory.mkdir(parents=True, exist_ok=True)
+    for index, entry in enumerate(entries):
+        relative = Path(kind) / f"fixture-{index:02d}.{extension}"
+        destination = output / relative
+        if destination.is_symlink():
+            raise ValueError(f"benchmark output path is symlinked: {destination}")
+        shutil.copyfile(entry.pop("_path"), destination)
+        result.append({"path": relative.as_posix(), "expected_type": kind, **entry})
+    return result
+
+
+def build_corpus(
+    output: Path,
+    *,
+    hwp_source_dir: Path | None = None,
+    hwp_manifest: Path | None = None,
+    hwpx_source_dir: Path | None = None,
+    hwpx_manifest: Path | None = None,
+    pdf_source_dir: Path | None = None,
+    pdf_manifest: Path | None = None,
+) -> Path:
+    if output.is_symlink():
+        raise ValueError(f"benchmark output must not be a symlink: {output}")
+    entries: list[dict[str, object]] = []
+    source_options = {
+        "hwp": (hwp_source_dir, hwp_manifest, "hwp", _hwp_bytes),
+        "hwpx": (hwpx_source_dir, hwpx_manifest, "hwpx", _hwpx_bytes),
+    }
+    for kind, count in (("hwp", 12), ("hwpx", 12)):
+        source_dir, source_manifest, extension, builder = source_options[kind]
+        if (source_dir is None) != (source_manifest is None):
+            raise ValueError(f"{kind} source directory and manifest must be supplied together")
+        if source_dir is not None and source_manifest is not None:
+            entries.extend(
+                _copy_sources(
+                    output,
+                    kind=kind,
+                    extension=extension,
+                    source_dir=source_dir,
+                    source_manifest=source_manifest,
+                    count=count,
+                )
+            )
+            continue
         directory = output / kind
         directory.mkdir(parents=True, exist_ok=True)
         for index in range(count):
@@ -287,20 +418,34 @@ def build_corpus(output: Path) -> Path:
                     "table_cells": [f"TYPE-{index:02d}", f"PASS-{index:02d}"],
                 }
             )
-    pdf_directory = output / "pdf"
-    pdf_directory.mkdir(parents=True, exist_ok=True)
-    for index in range(12):
-        relative = Path("pdf") / f"fixture-{index:02d}.pdf"
-        (output / relative).write_bytes(
-            _minimal_pdf([f"DOC-{index:02d}", f"SECURITY-{index:02d}"])
+    if (pdf_source_dir is None) != (pdf_manifest is None):
+        raise ValueError("pdf source directory and manifest must be supplied together")
+    if pdf_source_dir is not None and pdf_manifest is not None:
+        entries.extend(
+            _copy_sources(
+                output,
+                kind="pdf",
+                extension="pdf",
+                source_dir=pdf_source_dir,
+                source_manifest=pdf_manifest,
+                count=12,
+            )
         )
-        entries.append(
-            {
-                "path": relative.as_posix(),
-                "expected_type": "pdf",
-                "critical_anchors": [f"DOC-{index:02d}", f"SECURITY-{index:02d}"],
-            }
-        )
+    else:
+        pdf_directory = output / "pdf"
+        pdf_directory.mkdir(parents=True, exist_ok=True)
+        for index in range(12):
+            relative = Path("pdf") / f"fixture-{index:02d}.pdf"
+            (output / relative).write_bytes(
+                _minimal_pdf([f"DOC-{index:02d}", f"SECURITY-{index:02d}"])
+            )
+            entries.append(
+                {
+                    "path": relative.as_posix(),
+                    "expected_type": "pdf",
+                    "critical_anchors": [f"DOC-{index:02d}", f"SECURITY-{index:02d}"],
+                }
+            )
     malicious_directory = output / "malicious"
     malicious_directory.mkdir(parents=True, exist_ok=True)
     for index in range(9):
@@ -308,12 +453,28 @@ def build_corpus(output: Path) -> Path:
         (output / relative).write_bytes(_malicious_bytes(index))
         entries.append({"path": relative.as_posix(), "expected_type": "malicious"})
     manifest = output / "manifest.json"
+    supplied_formats = sum(
+        value is not None
+        for value in (hwp_source_dir, hwpx_source_dir, pdf_source_dir)
+    )
+    fixture_mode = (
+        "operator-supplied"
+        if supplied_formats == 3
+        else "mixed"
+        if supplied_formats
+        else "synthetic"
+    )
     manifest.write_text(
         json.dumps(
             {
-                "format": "ksecproof-synthetic-parser-corpus-v1",
+                "format": "ksecproof-parser-corpus-v2",
                 "purpose": "Technical Alpha parser and locator gate only",
-                "rights": "synthetic fixtures generated by K-SecProof",
+                "fixture_mode": fixture_mode,
+                "rights": (
+                    "operator-supplied; see each source manifest"
+                    if supplied_formats
+                    else "synthetic fixtures generated by K-SecProof"
+                ),
                 "files": sorted(entries, key=lambda item: str(item["path"])),
             },
             ensure_ascii=False,
@@ -328,8 +489,25 @@ def build_corpus(output: Path) -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--hwp-source-dir", type=Path)
+    parser.add_argument("--hwp-manifest", type=Path)
+    parser.add_argument("--hwpx-source-dir", type=Path)
+    parser.add_argument("--hwpx-manifest", type=Path)
+    parser.add_argument("--pdf-source-dir", type=Path)
+    parser.add_argument("--pdf-manifest", type=Path)
     args = parser.parse_args()
-    manifest = build_corpus(args.output)
+    try:
+        manifest = build_corpus(
+            args.output,
+            hwp_source_dir=args.hwp_source_dir,
+            hwp_manifest=args.hwp_manifest,
+            hwpx_source_dir=args.hwpx_source_dir,
+            hwpx_manifest=args.hwpx_manifest,
+            pdf_source_dir=args.pdf_source_dir,
+            pdf_manifest=args.pdf_manifest,
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        parser.error(str(exc))
     print(json.dumps({"output": str(args.output), "manifest": str(manifest), "files": 45}))
     return 0
 

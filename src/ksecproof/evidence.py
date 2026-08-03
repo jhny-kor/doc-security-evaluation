@@ -130,6 +130,12 @@ def verify_evidence_manifest(
         if not isinstance(relative, str) or not relative or not kind:
             failures.append(f"invalid artifact metadata: {artifact_id}")
             continue
+        relative_path = Path(relative)
+        if relative_path.is_absolute() or any(
+            part in {"", ".", ".."} for part in relative_path.parts
+        ):
+            failures.append(f"artifact path must be relative and normalized: {relative}")
+            continue
         raw_candidate = raw_root / relative
         candidate = raw_candidate.resolve()
         if not _inside(root_path, candidate) or _has_symlink_between(raw_root, raw_candidate):

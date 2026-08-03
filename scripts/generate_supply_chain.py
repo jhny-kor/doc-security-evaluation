@@ -16,6 +16,9 @@ def distributions() -> list[metadata.Distribution]:
 
 
 def _license(distribution: metadata.Distribution) -> str:
+    expression = str(distribution.metadata.get("License-Expression", "") or "").strip()
+    if expression:
+        return expression
     declared = str(distribution.metadata.get("License", "") or "").strip()
     classifiers = {
         str(value).rsplit("::", 1)[-1].strip()
@@ -25,6 +28,7 @@ def _license(distribution: metadata.Distribution) -> str:
     classifier_map = {
         "Apache Software License": "Apache-2.0",
         "Apache Software License (Apache 2.0)": "Apache-2.0",
+        "BSD License": "BSD-3-Clause",
         "MIT License": "MIT",
         "Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0",
         "Python Software Foundation License": "Python-2.0",
@@ -44,6 +48,7 @@ def _license(distribution: metadata.Distribution) -> str:
         "pythonsoftwarefoundationlicense": "Python-2.0",
         "psfl": "Python-2.0",
         "bsd-3-clause": "BSD-3-Clause",
+        "bsd": "BSD-3-Clause",
         "bsd3-clause": "BSD-3-Clause",
         "isc": "ISC",
         "unlicense": "Unlicense",
