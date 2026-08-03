@@ -25,6 +25,7 @@ from .criteria_registry import (
     trusted_public_keys_from_env,
 )
 from .domain import (
+    AssessmentPeriod,
     AssessmentRun,
     ControlAssessment,
     EvidenceLink,
@@ -34,6 +35,7 @@ from .domain import (
     ParseArtifact,
     ParseState,
     Project,
+    RemediationRequest,
     ReviewDecision,
     ReviewState,
     Verdict,
@@ -218,28 +220,34 @@ class KSecProofService:
                 trusted_public_keys=trusted,
                 require_trusted_signature=production,
             )
+            lifecycle_state = self.store.criteria_pack_lifecycle.get(
+                f"{status.pack_id}@{status.version}",
+                "ACTIVE"
+                if self.criteria_registry.is_active(status.pack_id, status.version)
+                else status.status,
+            )
+            governance = {
+                "valid": status.valid,
+                "signature_valid": status.signature_valid,
+                "rights_valid": status.rights_valid,
+                "approval_valid": status.approval_valid,
+                "compatibility_valid": status.compatibility_valid,
+                "activation_allowed": status.activation_allowed
+                and lifecycle_state not in {"REVOKED", "ARCHIVED"},
+                "errors": list(status.errors),
+            }
+            if lifecycle_state in {"REVOKED", "ARCHIVED"}:
+                governance["valid"] = False
+                governance["errors"].append(f"lifecycle: pack is {lifecycle_state.lower()}")
             items.append(
                 {
                     "pack_id": status.pack_id,
                     "version": status.version,
                     "status": status.status,
                     "active": self.criteria_registry.is_active(status.pack_id, status.version),
-                    "lifecycle_state": self.store.criteria_pack_lifecycle.get(
-                        f"{status.pack_id}@{status.version}",
-                        "ACTIVE"
-                        if self.criteria_registry.is_active(status.pack_id, status.version)
-                        else status.status,
-                    ),
+                    "lifecycle_state": lifecycle_state,
                     "manifest_sha256": manifest_hash(manifest),
-                    "governance": {
-                        "valid": status.valid,
-                        "signature_valid": status.signature_valid,
-                        "rights_valid": status.rights_valid,
-                        "approval_valid": status.approval_valid,
-                        "compatibility_valid": status.compatibility_valid,
-                        "activation_allowed": status.activation_allowed,
-                        "errors": list(status.errors),
-                    },
+                    "governance": governance,
                     "control_count": len(manifest.get("controls", [])),
                     "rule_count": len(manifest.get("rules", [])),
                 }
@@ -310,7 +318,7 @@ class KSecProofService:
         try:
             key = f"{pack_id}@{version}"
             lifecycle_state = self.store.criteria_pack_lifecycle.get(key, "REGISTERED")
-            if lifecycle_state == "RETIRED":
+            if lifecycle_state in {"RETIRED", "REVOKED", "ARCHIVED"}:
                 raise CriteriaRegistryError("retired criteria pack cannot be activated")
             if production and lifecycle_state != "APPROVED":
                 raise ServiceError(
@@ -345,6 +353,13 @@ class KSecProofService:
     ) -> dict[str, Any]:
         if role != "admin":
             raise ServiceError("FORBIDDEN", "기준팩 폐기는 관리자만 수행할 수 있습니다.", 403)
+        lifecycle_state = self.store.criteria_pack_lifecycle.get(f"{pack_id}@{version}")
+        if lifecycle_state in {"REVOKED", "ARCHIVED"}:
+            raise ServiceError(
+                "CRITERIA_LIFECYCLE_LOCKED",
+                "철회·보관된 기준팩은 폐기 상태로 바꿀 수 없습니다.",
+                409,
+            )
         try:
             self.criteria_registry.retire(pack_id, version)
         except CriteriaRegistryError as exc:
@@ -360,12 +375,84 @@ class KSecProofService:
         self._flush()
         return self.validate_criteria_pack(pack_id, version)
 
+    def _set_criteria_lifecycle(
+        self,
+        pack_id: str,
+        version: str,
+        actor_id: str,
+        *,
+        role: str,
+        state: str,
+        event_type: str,
+    ) -> dict[str, Any]:
+        if role != "admin":
+            raise ServiceError(
+                "FORBIDDEN", "기준팩 생명주기 변경은 관리자만 수행할 수 있습니다.", 403
+            )
+        key = f"{pack_id}@{version}"
+        if key not in self.store.criteria_packs:
+            raise ServiceError("OBJECT_NOT_FOUND", "기준팩을 찾을 수 없습니다.", 404)
+        current = self.store.criteria_pack_lifecycle.get(key, "REGISTERED")
+        if current == "ARCHIVED" and state != "ARCHIVED":
+            raise ServiceError(
+                "CRITERIA_ARCHIVED", "보관된 기준팩은 다시 활성화할 수 없습니다.", 409
+            )
+        if state == "REVOKED" and current == "ACTIVE":
+            self.criteria_registry.active = None
+            self.store.criteria_pack_active = None
+        if state == "ARCHIVED" and current == "ACTIVE":
+            self.criteria_registry.active = None
+            self.store.criteria_pack_active = None
+        self.store.criteria_pack_lifecycle[key] = state
+        if state in {"REVOKED", "ARCHIVED"}:
+            self.criteria_registry.retired.add(key)
+        self.store.audit.append(
+            event_type,
+            actor_id,
+            {"pack_id": pack_id, "version": version, "from": current, "to": state},
+            None,
+        )
+        self._flush()
+        return next(
+            item
+            for item in self.criteria_pack_catalog()
+            if item["pack_id"] == pack_id and item["version"] == version
+        )
+
+    def revoke_criteria_pack(
+        self, pack_id: str, version: str, actor_id: str, *, role: str
+    ) -> dict[str, Any]:
+        return self._set_criteria_lifecycle(
+            pack_id,
+            version,
+            actor_id,
+            role=role,
+            state="REVOKED",
+            event_type="CRITERIA_PACK_REVOKED",
+        )
+
+    def archive_criteria_pack(
+        self, pack_id: str, version: str, actor_id: str, *, role: str
+    ) -> dict[str, Any]:
+        return self._set_criteria_lifecycle(
+            pack_id,
+            version,
+            actor_id,
+            role=role,
+            state="ARCHIVED",
+            event_type="CRITERIA_PACK_ARCHIVED",
+        )
+
     def submit_criteria_pack_review(
         self, pack_id: str, version: str, actor_id: str, *, role: str
     ) -> dict[str, Any]:
         if role not in {"admin", "reviewer"}:
             raise ServiceError("FORBIDDEN", "기준팩 검토 제출은 검토자만 수행할 수 있습니다.", 403)
-        if self.store.criteria_pack_lifecycle.get(f"{pack_id}@{version}") == "RETIRED":
+        if self.store.criteria_pack_lifecycle.get(f"{pack_id}@{version}") in {
+            "RETIRED",
+            "REVOKED",
+            "ARCHIVED",
+        }:
             raise ServiceError("CRITERIA_RETIRED", "폐기된 기준팩은 다시 검토할 수 없습니다.", 409)
         result = self.validate_criteria_pack(pack_id, version)
         self.store.criteria_pack_lifecycle[f"{pack_id}@{version}"] = "IN_REVIEW"
@@ -386,7 +473,7 @@ class KSecProofService:
         result = self.validate_criteria_pack(pack_id, version)
         key = f"{pack_id}@{version}"
         lifecycle_state = self.store.criteria_pack_lifecycle.get(key, "REGISTERED")
-        if lifecycle_state == "RETIRED":
+        if lifecycle_state in {"RETIRED", "REVOKED", "ARCHIVED"}:
             raise ServiceError("CRITERIA_RETIRED", "폐기된 기준팩은 승인할 수 없습니다.", 409)
         if lifecycle_state != "IN_REVIEW":
             raise ServiceError(
@@ -476,6 +563,52 @@ class KSecProofService:
                 )
             result.append(item)
         return result
+
+    def parser_catalog(self) -> dict[str, Any]:
+        lock_path = Path(
+            os.getenv(
+                "KSECPROOF_PARSER_LOCK_PATH",
+                str(Path(__file__).resolve().parents[2] / "docs" / "parser-lock.json"),
+            )
+        )
+        lock: dict[str, Any] = {}
+        try:
+            candidate = json.loads(lock_path.read_text(encoding="utf-8"))
+            if isinstance(candidate, dict):
+                lock = candidate
+        except (OSError, json.JSONDecodeError):
+            lock = {}
+        locked = {
+            str(item.get("adapter_id")): item
+            for item in lock.get("candidates", [])
+            if isinstance(item, dict) and item.get("adapter_id")
+        }
+        file_types = ("hwp", "hwpx", "pdf")
+        adapters = []
+        for adapter in self.parsers.adapters:
+            candidate = locked.get(adapter.adapter_id, {})
+            adapters.append(
+                {
+                    "adapter_id": adapter.adapter_id,
+                    "runtime_version": adapter.adapter_version,
+                    "supported_file_types": [
+                        file_type for file_type in file_types if adapter.supports(file_type)
+                    ],
+                    "locked_version": candidate.get("candidate_version"),
+                    "upstream": candidate.get("upstream"),
+                    "source_commit": candidate.get("source_commit"),
+                    "artifact_sha256": candidate.get("wheel_sha256")
+                    or candidate.get("npm_tarball_sha256"),
+                    "license": candidate.get("license"),
+                    "status": candidate.get("status", "RUNTIME_ONLY"),
+                }
+            )
+        return {
+            "format": "ksecproof-parser-registry-v1",
+            "lock_status": lock.get("status", "UNMEASURED"),
+            "admission": lock.get("admission", {}),
+            "adapters": adapters,
+        }
 
     @staticmethod
     def _verdict_counts(items: list[dict[str, Any]]) -> dict[str, int]:
@@ -637,6 +770,17 @@ class KSecProofService:
         selected = list(dict.fromkeys(project.framework_ids or DEFAULT_FRAMEWORK_IDS))
         if any(framework_definition(item) is None for item in selected):
             raise ServiceError("INVALID_FRAMEWORK", "지원하지 않는 평가 기준입니다.", 400)
+        reviewers = list(dict.fromkeys(item.strip() for item in project.reviewer_user_ids))
+        if any(not item or len(item) > 100 for item in reviewers):
+            raise ServiceError("INVALID_USER_ID", "검토자 사용자 ID가 올바르지 않습니다.", 400)
+        if any(
+            any(ord(char) < 32 or ord(char) == 127 for char in item) for item in reviewers
+        ):
+            raise ServiceError("INVALID_USER_ID", "검토자 사용자 ID가 올바르지 않습니다.", 400)
+        if any(not item.strip() or len(item) > 500 for item in project.assets):
+            raise ServiceError("INVALID_ASSET", "자산 목록 항목이 올바르지 않습니다.", 400)
+        project.reviewer_user_ids = reviewers
+        project.assets = list(dict.fromkeys(item.strip() for item in project.assets))
         project.framework_ids = selected
         project.criteria_pack_versions = [
             f"{self.criteria_pack.pack_id}@{self.criteria_pack.version}",
@@ -648,8 +792,107 @@ class KSecProofService:
         ]
         project.owner_user_id = actor_id
         self.store.add_project(project)
+        for reviewer_id in project.reviewer_user_ids:
+            self.store.project_acl[project.project_id][reviewer_id] = "reviewer"
         self.store.audit.append(
             "PROJECT_CREATED", actor_id, {"project_id": str(project.project_id)}, project.project_id
+        )
+        self._flush()
+        return project
+
+    def update_project(
+        self,
+        project_id: UUID,
+        actor_id: str,
+        *,
+        role: str = "operator",
+        name: str | None = None,
+        scope_statement: str | None = None,
+        assessment_period_start: Any | None = None,
+        assessment_period_end: Any | None = None,
+        framework_ids: list[str] | None = None,
+        assets: list[str] | None = None,
+        data_classification: str | None = None,
+        retention_policy_id: str | None = None,
+        reviewer_user_ids: list[str] | None = None,
+    ) -> Project:
+        project = self.assert_access(project_id, actor_id, role=role)
+        if role not in {"operator", "reviewer", "admin"} and actor_id != project.owner_user_id:
+            raise ServiceError("FORBIDDEN", "프로젝트 수정 권한이 없습니다.", 403)
+        has_runs = any(run.project_id == project_id for run in self.store.runs.values())
+        period_changed = (
+            assessment_period_start is not None
+            and assessment_period_start != project.assessment_period.start
+        ) or (
+            assessment_period_end is not None
+            and assessment_period_end != project.assessment_period.end
+        )
+        frameworks_changed = (
+            framework_ids is not None and list(framework_ids) != project.framework_ids
+        )
+        if has_runs and (period_changed or frameworks_changed):
+            raise ServiceError(
+                "PROJECT_SNAPSHOT_LOCKED",
+                "실행이 시작된 프로젝트의 평가기간·기준팩은 수정할 수 없습니다. "
+                "새 프로젝트를 만드십시오.",
+                409,
+            )
+        if name is not None:
+            project.name = name
+        if scope_statement is not None:
+            project.scope_statement = scope_statement
+        if period_changed:
+            project.assessment_period = AssessmentPeriod(
+                start=assessment_period_start or project.assessment_period.start,
+                end=assessment_period_end or project.assessment_period.end,
+            )
+        if framework_ids is not None:
+            selected = list(dict.fromkeys(framework_ids))
+            if any(framework_definition(item) is None for item in selected):
+                raise ServiceError("INVALID_FRAMEWORK", "지원하지 않는 평가 기준입니다.", 400)
+            project.framework_ids = selected
+        if assets is not None:
+            normalized_assets = list(dict.fromkeys(item.strip() for item in assets))
+            if any(not item or len(item) > 500 for item in normalized_assets):
+                raise ServiceError("INVALID_ASSET", "자산 목록 항목이 올바르지 않습니다.", 400)
+            project.assets = normalized_assets
+        if data_classification is not None:
+            if data_classification not in {"GENERAL", "INTERNAL", "SENSITIVE", "ORG_DEFINED"}:
+                raise ServiceError(
+                    "INVALID_CLASSIFICATION", "지원하지 않는 데이터 분류입니다.", 400
+                )
+            project.data_classification = data_classification  # type: ignore[assignment]
+        if retention_policy_id is not None:
+            project.retention_policy_id = retention_policy_id.strip() or None
+        if reviewer_user_ids is not None:
+            reviewers = list(dict.fromkeys(item.strip() for item in reviewer_user_ids))
+            if any(not item or len(item) > 100 for item in reviewers):
+                raise ServiceError("INVALID_USER_ID", "검토자 사용자 ID가 올바르지 않습니다.", 400)
+            project.reviewer_user_ids = reviewers
+            acl = self.store.project_acl.setdefault(project_id, {})
+            for reviewer_id in project.reviewer_user_ids:
+                if reviewer_id:
+                    acl[reviewer_id] = "reviewer"
+        self.store.audit.append(
+            "PROJECT_UPDATED",
+            actor_id,
+            {"project_id": str(project_id), "snapshot_locked": has_runs},
+            project_id,
+        )
+        self._flush()
+        return project
+
+    def archive_project(
+        self, project_id: UUID, actor_id: str, *, role: str = "operator"
+    ) -> Project:
+        project = self.assert_access(project_id, actor_id, role=role)
+        if role not in {"operator", "admin"} and actor_id != project.owner_user_id:
+            raise ServiceError("FORBIDDEN", "프로젝트 보관 권한이 없습니다.", 403)
+        if project.status == "ARCHIVED":
+            return project
+        project.status = "ARCHIVED"
+        self.store.audit.append(
+            "PROJECT_ARCHIVED", actor_id, {"project_id": str(project_id)}, project_id
         )
         self._flush()
         return project
@@ -676,6 +919,8 @@ class KSecProofService:
         is_admin: bool = False,
     ) -> dict[str, str]:
         project = self.assert_access(project_id, actor_id, role="admin" if is_admin else "operator")
+        if project.status == "ARCHIVED":
+            raise ServiceError("PROJECT_ARCHIVED", "보관된 프로젝트는 변경할 수 없습니다.", 409)
         if actor_id != project.owner_user_id and not is_admin:
             raise ServiceError(
                 "FORBIDDEN", "프로젝트 소유자 또는 관리자만 ACL을 변경할 수 있습니다.", 403
@@ -709,6 +954,8 @@ class KSecProofService:
         supersedes_version_id: UUID | None = None,
     ) -> EvidenceVersion:
         project = self.assert_access(project_id, actor_id, role=role)
+        if project.status == "ARCHIVED":
+            raise ServiceError("PROJECT_ARCHIVED", "보관된 프로젝트는 변경할 수 없습니다.", 409)
         from .safety import MAX_FILE_BYTES, antivirus_scan, quarantine_bytes
 
         if len(data) > MAX_FILE_BYTES:
@@ -794,6 +1041,261 @@ class KSecProofService:
         self._flush()
         return version
 
+    def _assessment_project(self, assessment_id: UUID) -> Project:
+        assessment = self.store.assessments.get(assessment_id)
+        if not assessment:
+            raise ServiceError("NOT_FOUND", "평가를 찾을 수 없습니다.", 404)
+        run = self.store.runs.get(assessment.run_id)
+        if not run:
+            raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
+        return self.store.get_project(run.project_id)
+
+    def add_user_evidence_link(
+        self,
+        assessment_id: UUID,
+        actor_id: str,
+        *,
+        evidence_version_id: UUID,
+        locator: Any,
+        quote: str,
+        relation: str = "SUPPORTS",
+        score: float | None = None,
+        role: str = "reviewer",
+    ) -> EvidenceLink:
+        project = self._assessment_project(assessment_id)
+        self.assert_access(project.project_id, actor_id, role=role)
+        if role not in {"reviewer", "admin"}:
+            raise ServiceError("FORBIDDEN", "근거 링크 변경은 검토자만 수행할 수 있습니다.", 403)
+        evidence = self.store.evidence.get(evidence_version_id)
+        if not evidence or evidence.project_id != project.project_id:
+            raise ServiceError("NOT_FOUND", "같은 프로젝트의 증적 버전이 아닙니다.", 404)
+        if relation not in {"SUPPORTS", "CONTRADICTS", "CONTEXT"}:
+            raise ServiceError("INVALID_EVIDENCE_RELATION", "지원하지 않는 근거 관계입니다.", 400)
+        if not quote.strip() or len(quote) > 5000:
+            raise ServiceError("INVALID_QUOTE", "근거 인용은 1~5000자여야 합니다.", 400)
+        if not locator.points_to_source():
+            raise ServiceError("INVALID_LOCATOR", "근거 링크에는 원본 위치가 필요합니다.", 400)
+        artifact = self.store.artifacts.get(evidence_version_id)
+        if not artifact or not artifact.ir or not any(
+            block.locator == locator for block in artifact.ir.blocks
+        ):
+            raise ServiceError(
+                "INVALID_LOCATOR", "근거 위치를 원본 IR에서 재생할 수 없습니다.", 409
+            )
+        link = EvidenceLink(
+            control_id=self.store.assessments[assessment_id].control_id,
+            evidence_version_id=evidence_version_id,
+            locator=locator,
+            quote=quote,
+            relation=relation,  # type: ignore[arg-type]
+            score=score,
+            origin="USER",
+            created_by=actor_id,
+        )
+        self.store.links[link.link_id] = link
+        self.store.assessments[assessment_id].evidence_link_ids.append(link.link_id)
+        self.store.audit.append(
+            "EVIDENCE_LINK_ADDED",
+            actor_id,
+            {"assessment_id": str(assessment_id), "link_id": str(link.link_id)},
+            project.project_id,
+        )
+        self._flush()
+        return link
+
+    def update_evidence_link(
+        self,
+        link_id: UUID,
+        actor_id: str,
+        *,
+        role: str = "reviewer",
+        quote: str | None = None,
+        relation: str | None = None,
+        score: float | None = None,
+        locked: bool | None = None,
+        excluded: bool | None = None,
+    ) -> EvidenceLink:
+        link = self.store.links.get(link_id)
+        if not link:
+            raise ServiceError("NOT_FOUND", "근거 링크를 찾을 수 없습니다.", 404)
+        assessment = next(
+            (item for item in self.store.assessments.values() if link_id in item.evidence_link_ids),
+            None,
+        )
+        if not assessment:
+            raise ServiceError("NOT_FOUND", "근거 링크의 평가를 찾을 수 없습니다.", 404)
+        project = self._assessment_project(assessment.assessment_id)
+        self.assert_access(project.project_id, actor_id, role=role)
+        if role not in {"reviewer", "admin"}:
+            raise ServiceError("FORBIDDEN", "근거 링크 변경은 검토자만 수행할 수 있습니다.", 403)
+        if link.locked and role != "admin":
+            raise ServiceError(
+                "EVIDENCE_LINK_LOCKED", "잠금된 근거 링크는 변경할 수 없습니다.", 409
+            )
+        if quote is not None:
+            if not quote.strip() or len(quote) > 5000:
+                raise ServiceError("INVALID_QUOTE", "근거 인용은 1~5000자여야 합니다.", 400)
+            link.quote = quote
+        if relation is not None:
+            if relation not in {"SUPPORTS", "CONTRADICTS", "CONTEXT"}:
+                raise ServiceError(
+                    "INVALID_EVIDENCE_RELATION", "지원하지 않는 근거 관계입니다.", 400
+                )
+            link.relation = relation  # type: ignore[assignment]
+        if score is not None:
+            link.score = score
+        if locked is not None:
+            if locked is False and role != "admin":
+                raise ServiceError(
+                    "EVIDENCE_LINK_UNLOCK_FORBIDDEN",
+                    "잠금 해제는 관리자만 수행할 수 있습니다.",
+                    403,
+                )
+            link.locked = locked
+        if excluded is not None:
+            link.excluded = excluded
+        self.store.audit.append(
+            "EVIDENCE_LINK_UPDATED",
+            actor_id,
+            {"link_id": str(link_id), "locked": link.locked},
+            project.project_id,
+        )
+        self._flush()
+        return link
+
+    def create_remediation(
+        self,
+        finding_id: UUID,
+        actor_id: str,
+        *,
+        assignee_id: str,
+        due_date: Any | None,
+        request_text: str,
+        required_evidence_type: str | None = None,
+        role: str = "reviewer",
+    ) -> RemediationRequest:
+        finding = self.store.findings.get(finding_id)
+        if not finding:
+            raise ServiceError("NOT_FOUND", "Finding을 찾을 수 없습니다.", 404)
+        assessment = next(
+            (item for item in self.store.assessments.values() if finding_id in item.finding_ids),
+            None,
+        )
+        if not assessment:
+            raise ServiceError("NOT_FOUND", "Finding의 평가를 찾을 수 없습니다.", 404)
+        project = self._assessment_project(assessment.assessment_id)
+        self.assert_access(project.project_id, actor_id, role=role)
+        if role not in {"reviewer", "admin"}:
+            raise ServiceError("FORBIDDEN", "보완요청은 검토자만 생성할 수 있습니다.", 403)
+        remediation = RemediationRequest(
+            project_id=project.project_id,
+            finding_id=finding_id,
+            assignee_id=assignee_id,
+            due_date=due_date,
+            request_text=request_text,
+            required_evidence_type=required_evidence_type,
+            created_by=actor_id,
+        )
+        self.store.remediations[remediation.remediation_id] = remediation
+        self.store.audit.append(
+            "REMEDIATION_REQUESTED",
+            actor_id,
+            {"finding_id": str(finding_id), "remediation_id": str(remediation.remediation_id)},
+            project.project_id,
+        )
+        self._flush()
+        return remediation
+
+    def update_remediation(
+        self,
+        remediation_id: UUID,
+        actor_id: str,
+        *,
+        role: str,
+        response_text: str | None = None,
+        response_evidence_version_ids: list[UUID] | None = None,
+        state: str | None = None,
+        resolution_reason: str | None = None,
+    ) -> RemediationRequest:
+        remediation = self.store.remediations.get(remediation_id)
+        if not remediation:
+            raise ServiceError("NOT_FOUND", "보완요청을 찾을 수 없습니다.", 404)
+        self.assert_access(remediation.project_id, actor_id, role=role)
+        if response_text is not None or response_evidence_version_ids is not None:
+            if actor_id != remediation.assignee_id and role not in {"reviewer", "admin"}:
+                raise ServiceError("FORBIDDEN", "보완요청 답변 권한이 없습니다.", 403)
+            if response_text is not None:
+                remediation.response_text = response_text
+            if response_evidence_version_ids is not None:
+                for version_id in response_evidence_version_ids:
+                    evidence = self.store.evidence.get(version_id)
+                    if not evidence or evidence.project_id != remediation.project_id:
+                        raise ServiceError(
+                            "INVALID_VERSION_LINK",
+                            "같은 프로젝트의 증적만 답변에 연결할 수 있습니다.",
+                            400,
+                        )
+                remediation.response_evidence_version_ids = response_evidence_version_ids
+            if state is None:
+                state = "RESPONDED"
+        if state is not None and state == "RESPONDED":
+            if not (remediation.response_text or remediation.response_evidence_version_ids):
+                raise ServiceError(
+                    "REMEDIATION_RESPONSE_REQUIRED",
+                    "답변 상태에는 답변 또는 답변 증적이 필요합니다.",
+                    409,
+                )
+            if actor_id != remediation.assignee_id and role not in {"reviewer", "admin"}:
+                raise ServiceError("FORBIDDEN", "보완요청 답변 권한이 없습니다.", 403)
+            remediation.state = "RESPONDED"
+        elif state is not None:
+            if state not in {"RESOLVED", "PARTIALLY_RESOLVED", "UNRESOLVED", "CANCELLED"}:
+                raise ServiceError(
+                    "INVALID_REMEDIATION_STATE", "지원하지 않는 보완요청 상태입니다.", 400
+                )
+            if role not in {"reviewer", "admin"}:
+                raise ServiceError("FORBIDDEN", "보완요청 종결은 검토자만 수행할 수 있습니다.", 403)
+            if state != "CANCELLED" and not (resolution_reason or "").strip():
+                raise ServiceError(
+                    "REMEDIATION_REASON_REQUIRED", "보완요청 종결 사유가 필요합니다.", 409
+                )
+            remediation.state = state  # type: ignore[assignment]
+            remediation.resolution_reason = resolution_reason
+        remediation.updated_at = utcnow()
+        self.store.audit.append(
+            "REMEDIATION_UPDATED",
+            actor_id,
+            {"remediation_id": str(remediation_id), "state": remediation.state},
+            remediation.project_id,
+        )
+        self._flush()
+        return remediation
+
+    def _loaded_packs(self, project: Project) -> list[tuple[str, Any]]:
+        packs: list[tuple[str, Any]] = []
+        if self.criteria_pack is not None:
+            packs.append((COMMON_QUALITY_FRAMEWORK_ID, self.criteria_pack))
+        packs.extend(
+            (framework_id, self.framework_packs[framework_id])
+            for framework_id in project.framework_ids
+            if framework_id in self.framework_packs
+        )
+        return packs
+
+    def _assert_criteria_executable(self, project: Project) -> None:
+        blocked = {
+            key: self.store.criteria_pack_lifecycle.get(key, "REGISTERED")
+            for key in project.criteria_pack_versions
+            if self.store.criteria_pack_lifecycle.get(key) in {"REVOKED", "ARCHIVED"}
+        }
+        if blocked:
+            raise ServiceError(
+                "CRITERIA_NOT_EXECUTABLE",
+                "철회·보관된 기준팩이 포함된 프로젝트는 실행할 수 없습니다.",
+                409,
+                details={"criteria_pack_lifecycle": blocked},
+            )
+
     def run_project(
         self,
         project_id: UUID,
@@ -801,9 +1303,62 @@ class KSecProofService:
         idempotency_key: str | None = None,
         *,
         role: str = "operator",
+        selected_control_ids: list[str] | None = None,
+        parent_run_id: UUID | None = None,
     ) -> AssessmentRun:
         project = self.assert_access(project_id, actor_id, role=role)
-        idem = f"run:{project_id}:{actor_id}:{idempotency_key}" if idempotency_key else None
+        if project.status == "ARCHIVED":
+            raise ServiceError("PROJECT_ARCHIVED", "보관된 프로젝트는 실행할 수 없습니다.", 409)
+        self._assert_criteria_executable(project)
+        report_stage = self.report_stage()
+        if report_stage in {"RULES_MVP", "PILOT"}:
+            if not project.reviewer_user_ids:
+                raise ServiceError(
+                    "PROJECT_REVIEWER_REQUIRED",
+                    "Rules MVP/Pilot 실행에는 검토자가 필요합니다.",
+                    409,
+                )
+            if not project.retention_policy_id:
+                raise ServiceError(
+                    "PROJECT_RETENTION_POLICY_REQUIRED",
+                    "Rules MVP/Pilot 실행에는 보존정책이 필요합니다.",
+                    409,
+                )
+        selected = list(dict.fromkeys(item.strip() for item in (selected_control_ids or [])))
+        if any(not item for item in selected):
+            raise ServiceError("INVALID_CONTROL_SELECTION", "통제 ID가 올바르지 않습니다.", 400)
+        available = {
+            str(control.get("control_id"))
+            for _framework_id, pack in self._loaded_packs(project)
+            for control in pack.controls
+        }
+        unknown = sorted(set(selected) - available)
+        if unknown:
+            raise ServiceError(
+                "INVALID_CONTROL_SELECTION",
+                "프로젝트 기준팩에 없는 통제가 선택되었습니다.",
+                400,
+                details={"unknown_control_ids": unknown},
+            )
+        if parent_run_id is not None:
+            parent = self.store.runs.get(parent_run_id)
+            if not parent or parent.project_id != project.project_id:
+                raise ServiceError(
+                    "INVALID_PARENT_RUN", "같은 프로젝트의 부모 실행이 필요합니다.", 400
+                )
+            if parent.state != "SUCCEEDED":
+                raise ServiceError(
+                    "INVALID_PARENT_RUN",
+                    "완료된 실행만 재평가 기준으로 사용할 수 있습니다.",
+                    409,
+                )
+        selection_key = ",".join(sorted(selected))
+        parent_key = str(parent_run_id) if parent_run_id else ""
+        idem = (
+            f"run:{project_id}:{actor_id}:{idempotency_key}:{selection_key}:{parent_key}"
+            if idempotency_key
+            else None
+        )
         if idem and idem in self.store.idempotency:
             return self.store.idempotency[idem]
         if getattr(self.store, "queue_runs", False):
@@ -812,6 +1367,8 @@ class KSecProofService:
                 idempotency_key=idempotency_key,
                 state="PENDING",
                 framework_ids=list(project.framework_ids),
+                selected_control_ids=selected,
+                parent_run_id=parent_run_id,
             )
             self.store.add_run(run)
             self.store.audit.append(
@@ -840,6 +1397,8 @@ class KSecProofService:
             idempotency_key=idempotency_key,
             state="RUNNING",
             framework_ids=list(project.framework_ids),
+            selected_control_ids=selected,
+            parent_run_id=parent_run_id,
         )
         self.store.add_run(run)
         return self._execute_run(run, actor_id, idem)
@@ -1162,25 +1721,26 @@ class KSecProofService:
             artifacts=artifacts,
             facts=facts,
         )
-        loaded_packs = [(COMMON_QUALITY_FRAMEWORK_ID, self.criteria_pack)]
-        loaded_packs.extend(
-            (framework_id, self.framework_packs[framework_id])
-            for framework_id in project.framework_ids
-            if framework_id in self.framework_packs
-        )
+        loaded_packs = self._loaded_packs(project)
+        selected_control_ids = set(run.selected_control_ids)
         assessments: list[ControlAssessment] = []
         findings = []
         links = []
+        rule_results = []
         try:
             for framework_id, pack in loaded_packs:
                 pack_rule_ids = list(
                     dict.fromkeys(
                         str(rule_id)
                         for control in pack.controls
+                        if not selected_control_ids
+                        or str(control.get("control_id", "")) in selected_control_ids
                         for rule_id in control.get("rule_ids", [])
                     )
                 )
-                pack_assessments, pack_findings, pack_links, _results = assess_rules(
+                if selected_control_ids and not pack_rule_ids:
+                    continue
+                pack_assessments, pack_findings, pack_links, pack_results = assess_rules(
                     context,
                     rule_ids=pack_rule_ids,
                     aggregation=pack.aggregation,
@@ -1191,6 +1751,7 @@ class KSecProofService:
                 assessments.extend(pack_assessments)
                 findings.extend(pack_findings)
                 links.extend(pack_links)
+                rule_results.extend(pack_results)
         except (KeyError, ValueError) as exc:
             raise ServiceError(
                 "CRITERIA_RULE_UNSUPPORTED", "기준팩의 규칙을 실행할 수 없습니다.", 503
@@ -1204,6 +1765,18 @@ class KSecProofService:
             ),
             None,
         )
+        if run.parent_run_id:
+            locked_links_by_control: dict[str, list[UUID]] = {}
+            for parent_assessment in self.store.project_assessments(run.parent_run_id):
+                locked_links_by_control[parent_assessment.control_id] = [
+                    link_id
+                    for link_id in parent_assessment.evidence_link_ids
+                    if link_id in self.store.links and self.store.links[link_id].locked
+                ]
+            for assessment in assessments:
+                for link_id in locked_links_by_control.get(assessment.control_id, []):
+                    if link_id not in assessment.evidence_link_ids:
+                        assessment.evidence_link_ids.append(link_id)
         if common_quality and common_quality.verdict != Verdict.COMPLIANT:
             quality_finding = next(
                 (item for item in findings if item.finding_id in common_quality.finding_ids),
@@ -1230,6 +1803,7 @@ class KSecProofService:
             self.store.findings[item.finding_id] = item
         for item in links:
             self.store.links[item.link_id] = item
+        run.rule_trace = rule_results
         finished = utcnow()
         schema_root = Path(
             os.getenv("KSECPROOF_SCHEMA_ROOT", str(Path.cwd() / "migrations"))
@@ -1263,7 +1837,7 @@ class KSecProofService:
                 if item["framework_id"] in project.framework_ids
             ],
             application_hash=_file_set_hash(Path(__file__).resolve().parent, (".py",)),
-            db_schema_version=getattr(self.store, "schema_version", "004"),
+            db_schema_version=getattr(self.store, "schema_version", "007"),
             db_schema_hash=_file_set_hash(schema_root, (".sql",)),
             parsers=parser_meta,
             fact_extractors=[
@@ -1280,6 +1854,9 @@ class KSecProofService:
                     {"framework_id": framework_id, "rules": pack.rules}
                     for framework_id, pack in loaded_packs
                 ]
+            ),
+            rule_trace_hash=canonical_hash(
+                [item.model_dump(mode="json") for item in rule_results]
             ),
             started_at=run.created_at,
             finished_at=finished,
@@ -1311,6 +1888,7 @@ class KSecProofService:
         *,
         role: str = "reviewer",
         final_applicability: str | None = None,
+        reason_code: str = "OTHER",
     ) -> ReviewDecision:
         if assessment_id not in self.store.assessments:
             raise ServiceError("NOT_FOUND", "평가를 찾을 수 없습니다.", 404)
@@ -1325,7 +1903,7 @@ class KSecProofService:
         related_links = [
             self.store.links[link_id]
             for link_id in assessment.evidence_link_ids
-            if link_id in self.store.links
+            if link_id in self.store.links and not self.store.links[link_id].excluded
         ]
         if final_verdict == "COMPLIANT" and (
             not related_links or any(not self._locator_replays(link) for link in related_links)
@@ -1367,14 +1945,18 @@ class KSecProofService:
             raise ServiceError(
                 "APPLICABILITY_SCOPE_REQUIRED", "범위 밖 판정을 확인할 수 없습니다.", 409
             )
+        if not reason_code.strip() or len(reason_code) > 100:
+            raise ServiceError("REVIEW_REASON_CODE_REQUIRED", "검토 사유 코드가 필요합니다.", 400)
         decision = ReviewDecision(
             assessment_id=assessment_id,
             reviewer_id=reviewer_id,
             action=action,
             final_verdict=final_verdict,
             reason=reason,
+            reason_code=reason_code,
             final_applicability=final_applicability,  # type: ignore[arg-type]
         )  # type: ignore[arg-type]
+        assessment.reason_code = reason_code
         self.store.reviews[decision.decision_id] = decision
         self.store.audit.append(
             "REVIEW_DECISION_ADDED",
@@ -1490,7 +2072,7 @@ class KSecProofService:
                 related_links = [
                     self.store.links[link_id]
                     for link_id in assessment.evidence_link_ids
-                    if link_id in self.store.links
+                    if link_id in self.store.links and not self.store.links[link_id].excluded
                 ]
                 if assessment.verdict == Verdict.COMPLIANT and (
                     not related_links
@@ -1524,6 +2106,19 @@ class KSecProofService:
                 "ASSESSMENT_INVARIANT_FAILED", "보고서에 포함할 판정 불변식이 깨졌습니다.", 409
             ) from exc
         report_stage = self.report_stage()
+        if report_stage in {"RULES_MVP", "PILOT"} and report_state == "FINAL_INTERNAL":
+            if not project.reviewer_user_ids:
+                raise ServiceError(
+                    "PROJECT_REVIEWER_REQUIRED",
+                    "Rules MVP/Pilot 최종 보고서에는 검토자가 필요합니다.",
+                    409,
+                )
+            if not project.retention_policy_id:
+                raise ServiceError(
+                    "PROJECT_RETENTION_POLICY_REQUIRED",
+                    "Rules MVP/Pilot 최종 보고서에는 보존정책이 필요합니다.",
+                    409,
+                )
         revision = (
             max(
                 (
@@ -1549,7 +2144,7 @@ class KSecProofService:
                 self.store.links[link_id]
                 for assessment in assessments
                 for link_id in assessment.evidence_link_ids
-                if link_id in self.store.links
+                if link_id in self.store.links and not self.store.links[link_id].excluded
             ],
         )
         self.store.reports[report.report_id] = report

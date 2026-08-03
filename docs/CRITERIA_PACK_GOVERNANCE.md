@@ -37,11 +37,25 @@ requested stage, and separately requires the institution's rights ledger,
 independent labels, parser/security/offline evidence, and measured metrics.
 
 The application registry persists each immutable `pack_id@version` and its
-workflow state in SQLite or PostgreSQL. The allowed transitions are
-`REGISTERED → IN_REVIEW → APPROVED → ACTIVE → RETIRED`; activation changes only
-the active pointer, while retirement prevents reactivation. The API exposes
-registration, validation, review, approval, activation, retirement, and
-version-diff endpoints under `/api/v1/criteria-packs`.
+workflow state in SQLite or PostgreSQL. The normal transitions are
+`REGISTERED → IN_REVIEW → APPROVED → ACTIVE → RETIRED`; governance may also
+move a pack to `REVOKED` or `ARCHIVED`, and both states block execution and
+reactivation. Activation changes only the active pointer, while retirement and
+later terminal states preserve historical reproducibility. The API exposes
+registration, validation, review, approval, activation, retirement, revocation,
+archival, and version-diff endpoints under `/api/v1/criteria-packs`.
+
+Every registered rule must provide non-empty `positive`, `negative`,
+`boundary`, `ambiguous`, `parser-warning`, and `regression` fixture IDs. The
+offline fixture runner executes all six categories for both the ten built-in
+document-quality rules and document-evidence rules:
+
+```sh
+uv run python scripts/test_criteria_packs.py \
+  criteria-packs/org.ksecproof.dev-document-control/manifest.json \
+  criteria-packs/org.ksecproof.nis-cybersecurity-2026/manifest.json \
+  criteria-packs/org.ksecproof.isms-p-latest/manifest.json
+```
 
 ## CLI
 

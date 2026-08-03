@@ -12,7 +12,7 @@
 - 국정원 2026 사이버보안 실태평가 100개·ISMS-P 세부점검항목 101개를 source-register와 함께 DRAFT Technical Alpha 기준팩으로 등록
 - 두 트랙의 각 기준을 deterministic document-evidence 규칙으로 실행하고, 근거 locator·상태·수동검토 필요 여부를 화면·보고서에 표시
 - DRAFT 기준팩은 개발·Technical Alpha에서만 활성화하며, 승인 기준팩이 없는 운영 환경은 `UNMEASURED`로 종료
-- 담당자는 `DRAFT` 보고서를 생성할 수 있고, `FINAL_INTERNAL`은 검토자 또는 관리자의 전체 통제 검토 후에만 생성
+- Technical Alpha에서는 담당자가 `DRAFT` 보고서를 생성할 수 있고, Rules MVP/Pilot에서는 실행·`FINAL_INTERNAL` 생성 모두 검토자와 보존정책을 요구
 - 제목/유형, 시행일/기간, 승인, 버전, 표지/개정이력, 필수 증적, 수행 결과, 증적 기간, 주기 정합, 품질 게이트의 10개 결정적 규칙
 - 업로드 격리·SHA-256·magic/ZIP/XML 제한·UUID 객체키·구조화 오류
 - FastAPI 최소 API, 프로젝트 ACL 헤더, Idempotency-Key, cursor 목록, 검토 결정 append-only 모델
@@ -23,6 +23,9 @@
 - AES-GCM 객체 암호화, HMAC 세션·PBKDF2 local auth·CSRF, ACL·metrics·감사 checkpoint API
 - rootless/no-network parser worker profile와 암호화 객체 read path
 - criteria-pack Ed25519 서명·권리·maker-checker·호환성 admission gate
+- 기준팩 lifecycle 실행 차단, 규칙별 input/output/result hash·trace, 파서 레지스트리 조회
+- signed offline update manifest의 버전·artifact hash·신뢰키 검증
+- 등록된 모든 규칙의 positive/negative/boundary/ambiguous/parser-warning/regression fixture 실행
 - 오프라인 bundle, SBOM/license inventory, parser-lock, backup/restore·RPO/RTO·release gate 도구
 - Rules MVP/Pilot readiness 도구: 독립 이중 라벨링 metric 계산과 승인·보안·오프라인·복구·UAT 증거의 fail-closed 판정
 

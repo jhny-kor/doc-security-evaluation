@@ -91,6 +91,14 @@ def test_registry_rejects_unbound_controls_and_incomplete_aggregation() -> None:
     assert any(error.startswith("aggregation:") for error in status.errors)
 
 
+def test_registry_requires_all_six_rule_fixture_categories() -> None:
+    pack = json.loads(json.dumps(PACK))
+    pack["rules"][0]["tests"].pop("regression")
+    status = assess_pack(pack, development=True)
+    assert not status.valid
+    assert any("tests.regression" in error for error in status.errors)
+
+
 def test_registry_status_and_activation_are_explicit() -> None:
     registry = CriteriaPackRegistry()
     pack = sign_manifest(_approved_pack(), Ed25519PrivateKey.generate(), key_id="test-key")

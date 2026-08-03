@@ -23,6 +23,7 @@ from .domain import (
     Finding,
     ParseArtifact,
     Project,
+    RemediationRequest,
     ReportSnapshot,
     ReviewDecision,
     ReviewState,
@@ -80,6 +81,7 @@ class MemoryStore:
         self.findings: dict[UUID, Finding] = {}
         self.links: dict[UUID, EvidenceLink] = {}
         self.reviews: dict[UUID, ReviewDecision] = {}
+        self.remediations: dict[UUID, RemediationRequest] = {}
         self.reports: dict[UUID, ReportSnapshot] = {}
         # Criteria manifests are immutable by pack_id@version.  Governance
         # actions only move the active pointer; they never rewrite a signed

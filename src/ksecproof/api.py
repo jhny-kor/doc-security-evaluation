@@ -10,7 +10,7 @@ import os
 import re
 import secrets
 import time
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 
 from .auth import verify_password
 from .criteria_registry import manifest_hash
-from .domain import Applicability, AssessmentPeriod, Project, Verdict
+from .domain import Applicability, AssessmentPeriod, Locator, Project, Verdict
 from .frameworks import DEFAULT_FRAMEWORK_IDS
 from .safety import MAX_FILE_BYTES
 from .service import KSecProofService, ServiceError
@@ -38,6 +38,21 @@ class ProjectRequest(BaseModel):
     assessment_period_end: date
     data_classification: Literal["GENERAL", "INTERNAL", "SENSITIVE", "ORG_DEFINED"] = "INTERNAL"
     framework_ids: list[str] = Field(default_factory=lambda: list(DEFAULT_FRAMEWORK_IDS))
+    reviewer_user_ids: list[str] = Field(default_factory=list, max_length=100)
+    assets: list[str] = Field(default_factory=list, max_length=500)
+    retention_policy_id: str | None = Field(default=None, max_length=100)
+
+
+class ProjectPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    scope_statement: str | None = Field(default=None, max_length=5_000)
+    assessment_period_start: date | None = None
+    assessment_period_end: date | None = None
+    framework_ids: list[str] | None = Field(default=None, max_length=20)
+    reviewer_user_ids: list[str] | None = Field(default=None, max_length=100)
+    assets: list[str] | None = Field(default=None, max_length=500)
+    data_classification: Literal["GENERAL", "INTERNAL", "SENSITIVE", "ORG_DEFINED"] | None = None
+    retention_policy_id: str | None = Field(default=None, max_length=100)
 
 
 class LoginRequest(BaseModel):
@@ -50,12 +65,14 @@ class ReviewRequest(BaseModel):
     action: Literal["APPROVE", "OVERRIDE"]
     final_verdict: Verdict
     reason: str = Field(min_length=1, max_length=2_000)
+    reason_code: str = Field(default="OTHER", min_length=1, max_length=100)
     applicability: Applicability | None = None
 
 
 class ApplicabilityRequest(BaseModel):
     applicability: Applicability
     reason: str = Field(min_length=1, max_length=2_000)
+    reason_code: str = Field(default="APPLICABILITY_CHANGE", min_length=1, max_length=100)
 
 
 class MemberRequest(BaseModel):
@@ -65,6 +82,36 @@ class MemberRequest(BaseModel):
 
 class CriteriaPackImportRequest(BaseModel):
     manifest: dict[str, Any] = Field(min_length=1)
+
+
+class EvidenceLinkRequest(BaseModel):
+    evidence_version_id: UUID
+    locator: Locator
+    quote: str = Field(min_length=1, max_length=5_000)
+    relation: Literal["SUPPORTS", "CONTRADICTS", "CONTEXT"] = "SUPPORTS"
+    score: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+class EvidenceLinkPatch(BaseModel):
+    quote: str | None = Field(default=None, min_length=1, max_length=5_000)
+    relation: Literal["SUPPORTS", "CONTRADICTS", "CONTEXT"] | None = None
+    score: float | None = Field(default=None, ge=0.0, le=1.0)
+    locked: bool | None = None
+    excluded: bool | None = None
+
+
+class RemediationCreateRequest(BaseModel):
+    assignee_id: str = Field(min_length=1, max_length=100)
+    due_date: date | None = None
+    request_text: str = Field(min_length=1, max_length=5_000)
+    required_evidence_type: str | None = Field(default=None, max_length=100)
+
+
+class RemediationPatch(BaseModel):
+    response_text: str | None = Field(default=None, max_length=5_000)
+    response_evidence_version_ids: list[UUID] | None = Field(default=None, max_length=100)
+    state: Literal["RESOLVED", "PARTIALLY_RESOLVED", "UNRESOLVED", "CANCELLED"] | None = None
+    resolution_reason: str | None = Field(default=None, max_length=2_000)
 
 
 SESSION_MAX_AGE_SECONDS = 8 * 60 * 60
@@ -288,7 +335,7 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
                 app.state.service.criteria_registry.retired = {
                     key
                     for key, state in store.criteria_pack_lifecycle.items()
-                    if state == "RETIRED"
+                    if state in {"RETIRED", "REVOKED", "ARCHIVED"}
                 }
             except Exception as exc:
                 raise ServiceError(
@@ -348,6 +395,18 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         )
         return response
 
+    @app.get("/api/v1/auth/me")
+    async def me(request: Request) -> dict[str, str]:
+        user_id, role = current(request)
+        return {"user_id": user_id, "role": role}
+
+    @app.post("/api/v1/auth/logout")
+    async def logout() -> JSONResponse:
+        response = JSONResponse({"logged_out": True})
+        response.delete_cookie("ksecproof_session")
+        response.delete_cookie("ksecproof_csrf")
+        return response
+
     @app.get("/metrics", response_class=PlainTextResponse)
     async def metrics(request: Request) -> PlainTextResponse:
         configured = os.getenv("KSECPROOF_METRICS_TOKEN")
@@ -398,6 +457,12 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
     @app.get("/api/v1/frameworks")
     async def frameworks() -> dict[str, Any]:
         return {"items": app.state.service.framework_catalog()}
+
+    @app.get("/api/v1/parsers")
+    async def parsers(request: Request, response: Response) -> dict[str, Any]:
+        _no_store(response)
+        current(request)
+        return app.state.service.parser_catalog()
 
     @app.get("/api/v1/criteria-packs")
     async def criteria_packs(request: Request, response: Response) -> dict[str, Any]:
@@ -476,6 +541,20 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         user_id, role = current(request)
         return app.state.service.retire_criteria_pack(pack_id, version, user_id, role=role)
 
+    @app.post("/api/v1/criteria-packs/{pack_id}/revoke")
+    async def revoke_criteria_pack(
+        request: Request, pack_id: str, version: str
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        return app.state.service.revoke_criteria_pack(pack_id, version, user_id, role=role)
+
+    @app.post("/api/v1/criteria-packs/{pack_id}/archive")
+    async def archive_criteria_pack(
+        request: Request, pack_id: str, version: str
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        return app.state.service.archive_criteria_pack(pack_id, version, user_id, role=role)
+
     @app.get("/api/v1/criteria-packs/{pack_id}/diff")
     async def criteria_pack_diff(
         request: Request,
@@ -529,12 +608,35 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             ),
             framework_ids=body.framework_ids,
             data_classification=body.data_classification,  # type: ignore[arg-type]
+            reviewer_user_ids=body.reviewer_user_ids,
+            assets=body.assets,
+            retention_policy_id=body.retention_policy_id,
         )
         saved = app.state.service.create_project(project, user_id)
         if key:
             app.state.service.store.idempotency[key] = saved
             persist()
         return _public_project(saved)
+
+    @app.patch("/api/v1/projects/{project_id}")
+    async def update_project(
+        request: Request, project_id: UUID, body: ProjectPatch
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        updated = app.state.service.update_project(
+            project_id,
+            user_id,
+            role=role,
+            **body.model_dump(exclude_unset=True),
+        )
+        return _public_project(updated)
+
+    @app.post("/api/v1/projects/{project_id}/archive")
+    async def archive_project(request: Request, project_id: UUID) -> dict[str, Any]:
+        user_id, role = current(request)
+        return _public_project(
+            app.state.service.archive_project(project_id, user_id, role=role)
+        )
 
     @app.post("/api/v1/projects/{project_id}/evidence", status_code=201)
     async def add_evidence(
@@ -595,10 +697,22 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         request: Request,
         project_id: UUID,
         idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+        control_ids: str | None = None,
+        parent_run_id: UUID | None = None,
     ) -> dict[str, Any]:
         user_id, role = current(request)
+        selected_control_ids = (
+            [item.strip() for item in control_ids.split(",") if item.strip()]
+            if control_ids is not None
+            else None
+        )
         return app.state.service.run_project(
-            project_id, user_id, idempotency_key, role=role
+            project_id,
+            user_id,
+            idempotency_key,
+            role=role,
+            selected_control_ids=selected_control_ids,
+            parent_run_id=parent_run_id,
         ).model_dump(mode="json")
 
     @app.get("/api/v1/runs/{run_id}")
@@ -638,13 +752,24 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             raise ServiceError("NOT_READY", "실행 매니페스트가 아직 생성되지 않았습니다.", 409)
         return run.manifest.model_dump(mode="json")
 
-    @app.get("/api/v1/audit-events")
-    async def audit_events(
-        request: Request,
-        project_id: UUID | None = None,
-        cursor: str | None = None,
-        limit: int = 100,
-    ) -> dict[str, Any]:
+    def _audit_filter(
+        project_id: UUID | None,
+        actor_id: str | None,
+        event_type: str | None,
+        since: datetime | None,
+        until: datetime | None,
+    ) -> list[Any]:
+        return [
+            item
+            for item in app.state.service.store.audit.events
+            if (project_id is None or item.project_id == project_id)
+            and (actor_id is None or item.actor_id == actor_id)
+            and (event_type is None or item.event_type == event_type)
+            and (since is None or item.created_at >= since)
+            and (until is None or item.created_at <= until)
+        ]
+
+    def _assert_audit_access(request: Request, project_id: UUID | None) -> tuple[str, str]:
         user_id, role = current(request)
         if role == "auditor" and project_id is None:
             raise ServiceError("PROJECT_REQUIRED", "감사자 조회에는 프로젝트가 필요합니다.", 400)
@@ -652,15 +777,45 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             raise ServiceError("FORBIDDEN", "관리자 또는 감사자 역할이 필요합니다.", 403)
         if project_id is not None and role != "admin":
             app.state.service.assert_access(project_id, user_id, role="auditor")
-        events = [
-            item
-            for item in app.state.service.store.audit.events
-            if project_id is None or item.project_id == project_id
-        ]
+        return user_id, role
+
+    @app.get("/api/v1/audit-events")
+    async def audit_events(
+        request: Request,
+        response: Response,
+        project_id: UUID | None = None,
+        actor_id: str | None = None,
+        event_type: str | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        cursor: str | None = None,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        _no_store(response)
+        _assert_audit_access(request, project_id)
+        events = _audit_filter(project_id, actor_id, event_type, since, until)
         selected, next_cursor = _paginate(events, cursor, limit)
         return {
             "items": [item.model_dump(mode="json") for item in selected],
             "next_cursor": next_cursor,
+        }
+
+    @app.get("/api/v1/audit-events/export")
+    async def export_audit_events(
+        request: Request,
+        response: Response,
+        project_id: UUID | None = None,
+        actor_id: str | None = None,
+        event_type: str | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+    ) -> dict[str, Any]:
+        _no_store(response)
+        _assert_audit_access(request, project_id)
+        events = _audit_filter(project_id, actor_id, event_type, since, until)
+        return {
+            "format": "ksecproof-audit-export-v1",
+            "items": [item.model_dump(mode="json") for item in events],
         }
 
     @app.post("/api/v1/audit/checkpoints", status_code=201)
@@ -764,6 +919,54 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             ],
         }
 
+    @app.post("/api/v1/findings/{finding_id}/remediation-requests", status_code=201)
+    async def create_remediation_request(
+        request: Request, finding_id: UUID, body: RemediationCreateRequest
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        remediation = app.state.service.create_remediation(
+            finding_id,
+            user_id,
+            assignee_id=body.assignee_id,
+            due_date=body.due_date,
+            request_text=body.request_text,
+            required_evidence_type=body.required_evidence_type,
+            role=role,
+        )
+        return remediation.model_dump(mode="json")
+
+    @app.get("/api/v1/projects/{project_id}/remediations")
+    async def list_remediations(
+        request: Request, project_id: UUID, cursor: str | None = None, limit: int = 100
+    ) -> dict[str, Any]:
+        access(request, project_id)
+        items, next_cursor = _paginate(
+            [
+                item
+                for item in app.state.service.store.remediations.values()
+                if item.project_id == project_id
+            ],
+            cursor,
+            limit,
+        )
+        return {
+            "items": [item.model_dump(mode="json") for item in items],
+            "next_cursor": next_cursor,
+        }
+
+    @app.patch("/api/v1/remediations/{remediation_id}")
+    async def update_remediation(
+        request: Request, remediation_id: UUID, body: RemediationPatch
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        remediation = app.state.service.update_remediation(
+            remediation_id,
+            user_id,
+            role=role,
+            **body.model_dump(exclude_unset=True),
+        )
+        return remediation.model_dump(mode="json")
+
     @app.get("/api/v1/projects/{project_id}/framework-results")
     async def framework_results(
         request: Request, project_id: UUID, run_id: UUID | None = None
@@ -772,6 +975,31 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         return app.state.service.framework_results(
             project_id, user_id, role=role, run_id=run_id
         )
+
+    @app.get("/api/v1/projects/{project_id}/reports")
+    async def list_reports(
+        request: Request, project_id: UUID, cursor: str | None = None, limit: int = 50
+    ) -> dict[str, Any]:
+        access(request, project_id)
+        reports = sorted(
+            (
+                item
+                for item in app.state.service.store.reports.values()
+                if item.project_id == project_id
+            ),
+            key=lambda item: item.revision,
+            reverse=True,
+        )
+        selected, next_cursor = _paginate(reports, cursor, limit)
+        return {
+            "items": [
+                item.model_dump(
+                    mode="json", exclude={"pdf_content", "html_content", "json_content"}
+                )
+                for item in selected
+            ],
+            "next_cursor": next_cursor,
+        }
 
     @app.get("/api/v1/evidence-versions/{version_id}/viewer")
     async def viewer(request: Request, version_id: UUID, response: Response) -> dict[str, Any]:
@@ -811,6 +1039,52 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         app.state.service.assert_access(run.project_id, user_id, role=role)
         return app.state.service.store.effective_assessment(assessment_id).model_dump(mode="json")
 
+    @app.get("/api/v1/control-assessments/{assessment_id}/evidence-links")
+    async def assessment_evidence_links(
+        request: Request, assessment_id: UUID
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        project = app.state.service._assessment_project(assessment_id)
+        app.state.service.assert_access(project.project_id, user_id, role=role)
+        assessment_item = app.state.service.store.assessments[assessment_id]
+        return {
+            "items": [
+                app.state.service.store.links[link_id].model_dump(mode="json")
+                for link_id in assessment_item.evidence_link_ids
+                if link_id in app.state.service.store.links
+            ]
+        }
+
+    @app.post("/api/v1/control-assessments/{assessment_id}/evidence-links", status_code=201)
+    async def add_assessment_evidence_link(
+        request: Request, assessment_id: UUID, body: EvidenceLinkRequest
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        link = app.state.service.add_user_evidence_link(
+            assessment_id,
+            user_id,
+            evidence_version_id=body.evidence_version_id,
+            locator=body.locator,
+            quote=body.quote,
+            relation=body.relation,
+            score=body.score,
+            role=role,
+        )
+        return link.model_dump(mode="json")
+
+    @app.patch("/api/v1/evidence-links/{link_id}")
+    async def update_evidence_link(
+        request: Request, link_id: UUID, body: EvidenceLinkPatch
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        link = app.state.service.update_evidence_link(
+            link_id,
+            user_id,
+            role=role,
+            **body.model_dump(exclude_unset=True),
+        )
+        return link.model_dump(mode="json")
+
     @app.post("/api/v1/control-assessments/{assessment_id}/review-decisions", status_code=201)
     async def review(
         request: Request,
@@ -839,6 +1113,7 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             body.reason,
             role=role,
             final_applicability=body.applicability.value if body.applicability else None,
+            reason_code=body.reason_code,
         )
         if key:
             app.state.service.store.idempotency[key] = decision
@@ -877,6 +1152,7 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             body.reason,
             role=role,
             final_applicability=body.applicability.value,
+            reason_code=body.reason_code,
         )
         if key:
             app.state.service.store.idempotency[key] = decision

@@ -49,6 +49,24 @@ The output reports seconds and `PASS`/`FAILED` gates. The PRD defaults are RPO â
 24 hours and RTO â‰¤ 8 hours; the rehearsal record must also include the measured backup-set identity,
 operator, environment, and restore verification result.
 
+Offline application updates use a signed, monotonic manifest. The public key is
+supplied out-of-band and is never trusted merely because it is embedded in the
+manifest:
+
+```bash
+uv run python scripts/offline_update.py sign update.json \
+  --key release-ed25519.key --key-id release-key-01 \
+  --output signed-update.json
+uv run python scripts/offline_update.py verify signed-update.json \
+  --key-id release-key-01 --public-key release-ed25519.pub \
+  --current-version 0.1.0
+```
+
+The verifier rejects an unsigned or untrusted manifest, path traversal,
+duplicate artifacts, invalid SHA-256 values, and updates that are not strictly
+newer than the installed version. Rollback is a separate signed manifest whose
+`previous_version` matches the currently installed version.
+
 Verify the database runtime role separately in the disposable PostgreSQL
 environment. The command checks `has_table_privilege()` and fails if the app
 role can update or delete audit rows:

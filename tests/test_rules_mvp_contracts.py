@@ -41,6 +41,158 @@ def test_api_errors_follow_prd_contract() -> None:
     assert response.headers["X-Correlation-ID"] == error["correlation_id"]
 
 
+def test_parser_registry_and_report_revision_endpoints(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    headers = {"X-KSecProof-User": "owner"}
+    parsers = client.get("/api/v1/parsers", headers=headers)
+    assert parsers.status_code == 200, parsers.text
+    assert parsers.json()["format"] == "ksecproof-parser-registry-v1"
+    assert {item["adapter_id"] for item in parsers.json()["adapters"]} >= {
+        "native-hwp5-ole",
+        "native-hwpx-xml",
+        "pypdf-text",
+    }
+    project = client.post(
+        "/api/v1/projects",
+        headers=headers,
+        json={
+            "name": "revision-list",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+    assert project.status_code == 201, project.text
+    project_id = project.json()["project_id"]
+    upload = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        headers=headers,
+        files={"file": ("policy.hwpx", hwpx_bytes("문서 유형: policy", "버전 1.0"))},
+    )
+    assert upload.status_code == 201, upload.text
+    run = client.post(f"/api/v1/projects/{project_id}/runs", headers=headers)
+    assert run.status_code == 201, run.text
+    report = client.post(
+        f"/api/v1/projects/{project_id}/reports?run_id={run.json()['run_id']}",
+        headers=headers,
+    )
+    assert report.status_code == 201, report.text
+    reports = client.get(f"/api/v1/projects/{project_id}/reports", headers=headers)
+    assert reports.status_code == 200, reports.text
+    assert reports.json()["items"][0]["revision"] == 1
+
+
+def test_mvp_workflow_links_remediation_selected_rerun_and_archive(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    owner = {"X-KSecProof-User": "owner"}
+    reviewer = {"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"}
+    project = client.post(
+        "/api/v1/projects",
+        headers=owner,
+        json={
+            "name": "workflow",
+            "reviewer_user_ids": ["reviewer"],
+            "retention_policy_id": "institution-policy-2026",
+            "assets": ["문서관리시스템"],
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+    assert project.status_code == 201, project.text
+    project_id = project.json()["project_id"]
+    upload = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        headers=owner,
+        files={"file": ("policy.hwpx", hwpx_bytes("문서 유형: policy", "버전 1.0"))},
+    )
+    assert upload.status_code == 201, upload.text
+    version_id = upload.json()["evidence_version_id"]
+    first_run = client.post(f"/api/v1/projects/{project_id}/runs", headers=owner)
+    assert first_run.status_code == 201, first_run.text
+    first_payload = first_run.json()
+    assert first_payload["rule_trace"]
+    assessment_id = first_payload["assessment_ids"][0]
+    assessment = client.get(f"/api/v1/control-assessments/{assessment_id}", headers=owner)
+    assert assessment.status_code == 200, assessment.text
+    viewer = client.get(f"/api/v1/evidence-versions/{version_id}/viewer", headers=owner)
+    assert viewer.status_code == 200, viewer.text
+    block = next(item for item in viewer.json()["blocks"] if item["raw_text"])
+    link = client.post(
+        f"/api/v1/control-assessments/{assessment_id}/evidence-links",
+        headers=reviewer,
+        json={
+            "evidence_version_id": version_id,
+            "locator": block["locator"],
+            "quote": block["raw_text"],
+        },
+    )
+    assert link.status_code == 201, link.text
+    link_id = link.json()["link_id"]
+    locked = client.patch(
+        f"/api/v1/evidence-links/{link_id}", headers=reviewer, json={"locked": True}
+    )
+    assert locked.status_code == 200, locked.text
+    blocked = client.patch(
+        f"/api/v1/evidence-links/{link_id}", headers=reviewer, json={"quote": "변경"}
+    )
+    assert blocked.status_code == 409
+    finding_id = next(item for item in assessment.json()["finding_ids"])
+    remediation = client.post(
+        f"/api/v1/findings/{finding_id}/remediation-requests",
+        headers=reviewer,
+        json={"assignee_id": "owner", "request_text": "보완 증적을 제출하세요."},
+    )
+    assert remediation.status_code == 201, remediation.text
+    remediation_id = remediation.json()["remediation_id"]
+    response = client.patch(
+        f"/api/v1/remediations/{remediation_id}",
+        headers=owner,
+        json={"response_text": "보완 증적을 제출했습니다."},
+    )
+    assert response.status_code == 200, response.text
+    resolved = client.patch(
+        f"/api/v1/remediations/{remediation_id}",
+        headers=reviewer,
+        json={"state": "RESOLVED", "resolution_reason": "검토 완료"},
+    )
+    assert resolved.status_code == 200, resolved.text
+    control_id = assessment.json()["control_id"]
+    rerun = client.post(
+        f"/api/v1/projects/{project_id}/runs?control_ids={control_id}&parent_run_id={first_payload['run_id']}",
+        headers=owner,
+    )
+    assert rerun.status_code == 201, rerun.text
+    assert rerun.json()["selected_control_ids"] == [control_id]
+    archived = client.post(f"/api/v1/projects/{project_id}/archive", headers=owner)
+    assert archived.status_code == 200, archived.text
+    blocked_run = client.post(f"/api/v1/projects/{project_id}/runs", headers=owner)
+    assert blocked_run.status_code == 409
+    assert blocked_run.json()["error"]["code"] == "PROJECT_ARCHIVED"
+
+
+def test_rules_mvp_execution_requires_reviewer_and_retention(tmp_path: Path, monkeypatch) -> None:
+    app = create_app()
+    app.state.service.store.objects.root = tmp_path / "objects"
+    app.state.service.store.objects.root.mkdir()
+    monkeypatch.setattr(app.state.service, "report_stage", lambda: "RULES_MVP")
+    client = TestClient(app)
+    project = client.post(
+        "/api/v1/projects",
+        headers={"X-KSecProof-User": "owner"},
+        json={
+            "name": "release-gated-project",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+    assert project.status_code == 201, project.text
+    run = client.post(
+        f"/api/v1/projects/{project.json()['project_id']}/runs",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    assert run.status_code == 409
+    assert run.json()["error"]["code"] == "PROJECT_REVIEWER_REQUIRED"
+
+
 def test_criteria_pack_lifecycle_is_registered_and_immutable(tmp_path: Path) -> None:
     client = _client(tmp_path)
     headers = {"X-KSecProof-User": "admin", "X-KSecProof-Role": "admin"}

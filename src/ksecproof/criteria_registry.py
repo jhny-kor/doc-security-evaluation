@@ -225,6 +225,128 @@ def _approval_valid(pack: Mapping[str, Any], rights: Mapping[str, Any]) -> bool:
     return not _approval_errors(pack, rights)
 
 
+def _schema_errors(manifest: Mapping[str, Any]) -> list[str]:
+    """Validate the checked-in schema's structural contract without a runtime dependency."""
+    errors: list[str] = []
+    required = {
+        "pack_id",
+        "version",
+        "status",
+        "rights",
+        "controls",
+        "rules",
+        "aggregation",
+        "fixtures",
+        "compatibility",
+    }
+    missing = sorted(required - set(manifest))
+    if missing:
+        errors.append("schema: missing required fields: " + ", ".join(missing))
+    if not isinstance(manifest.get("pack_id"), str) or not manifest.get("pack_id", "").strip():
+        errors.append("schema: pack_id must be a non-empty string")
+    if not isinstance(manifest.get("version"), str) or not manifest.get("version", "").strip():
+        errors.append("schema: version must be a non-empty string")
+    if manifest.get("status") not in {"DEVELOPMENT_ONLY", "DRAFT", "APPROVED", "RETIRED"}:
+        errors.append("schema: unsupported status")
+    rights = manifest.get("rights")
+    if not isinstance(rights, Mapping):
+        errors.append("schema: rights must be an object")
+    else:
+        for field_name in ("basis", "owner", "approved_for_execution"):
+            if field_name not in rights:
+                errors.append(f"schema: rights.{field_name} is required")
+        if not isinstance(rights.get("approved_for_execution"), bool):
+            errors.append("schema: rights.approved_for_execution must be boolean")
+    rules = manifest.get("rules")
+    rule_ids: set[str] = set()
+    if not isinstance(rules, list) or not rules:
+        errors.append("schema: rules must be a non-empty array")
+    else:
+        for index, rule in enumerate(rules):
+            if not isinstance(rule, Mapping):
+                errors.append(f"schema: rules[{index}] must be an object")
+                continue
+            rule_id = rule.get("rule_id")
+            if not isinstance(rule_id, str) or not rule_id.strip() or rule_id in rule_ids:
+                errors.append(f"schema: rules[{index}].rule_id must be unique and non-empty")
+            rule_ids.add(str(rule_id))
+            for field_name in ("version", "category", "operator", "provenance", "tests"):
+                if field_name not in rule:
+                    errors.append(f"schema: rules[{index}].{field_name} is required")
+            if not isinstance(rule.get("provenance"), Mapping):
+                errors.append(f"schema: rules[{index}].provenance must be an object")
+            tests = rule.get("tests")
+            if not isinstance(tests, Mapping):
+                errors.append(f"schema: rules[{index}].tests must be an object")
+            else:
+                for fixture_kind in (
+                    "positive",
+                    "negative",
+                    "boundary",
+                    "ambiguous",
+                    "parser-warning",
+                    "regression",
+                ):
+                    if not isinstance(tests.get(fixture_kind), list):
+                        errors.append(
+                            f"schema: rules[{index}].tests.{fixture_kind} must be an array"
+                        )
+                    elif not tests[fixture_kind]:
+                        errors.append(
+                            f"schema: rules[{index}].tests.{fixture_kind} must not be empty"
+                        )
+    controls = manifest.get("controls")
+    if not isinstance(controls, list) or not controls:
+        errors.append("schema: controls must be a non-empty array")
+    else:
+        control_ids: set[str] = set()
+        for index, control in enumerate(controls):
+            if not isinstance(control, Mapping):
+                errors.append(f"schema: controls[{index}] must be an object")
+                continue
+            control_id = control.get("control_id")
+            if (
+                not isinstance(control_id, str)
+                or not control_id.strip()
+                or control_id in control_ids
+            ):
+                errors.append(f"schema: controls[{index}].control_id must be unique and non-empty")
+            control_ids.add(str(control_id))
+            if not isinstance(control.get("name"), str) or not control.get("name", "").strip():
+                errors.append(f"schema: controls[{index}].name must be a non-empty string")
+            referenced = control.get("rule_ids")
+            if not isinstance(referenced, list) or not referenced or any(
+                not isinstance(item, str) or item not in rule_ids for item in referenced
+            ):
+                errors.append(f"schema: controls[{index}].rule_ids has an invalid reference")
+    aggregation = manifest.get("aggregation")
+    if not isinstance(aggregation, Mapping) or set(aggregation) != {
+        "all_required_pass",
+        "evidence_missing",
+        "partial",
+        "quality_error",
+    }:
+        errors.append("schema: aggregation must define all four verdict policies")
+    fixtures = manifest.get("fixtures")
+    if not isinstance(fixtures, Mapping):
+        errors.append("schema: fixtures must be an object")
+    else:
+        for fixture_kind in (
+            "positive",
+            "negative",
+            "boundary",
+            "ambiguous",
+            "parser-warning",
+            "regression",
+        ):
+            if not isinstance(fixtures.get(fixture_kind), list) or not fixtures[fixture_kind]:
+                errors.append(f"schema: fixtures.{fixture_kind} must be a non-empty array")
+    compatibility = manifest.get("compatibility")
+    if not isinstance(compatibility, Mapping):
+        errors.append("schema: compatibility must be an object")
+    return errors
+
+
 def assess_pack(
     manifest: Mapping[str, Any],
     *,
@@ -240,6 +362,7 @@ def assess_pack(
     pack_id = str(manifest.get("pack_id", ""))
     version = str(manifest.get("version", ""))
     status = str(manifest.get("status", ""))
+    errors.extend(_schema_errors(manifest))
     try:
         candidate = dict(manifest)
         signature = candidate.get("signature")

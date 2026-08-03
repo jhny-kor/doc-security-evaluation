@@ -164,6 +164,11 @@
               <label>평가 종료일<input id="period-end" type="date" required></label>
             </div>
             <label class="field-wide">평가 범위<textarea id="scope">보안 정책·절차와 수행 증적의 문서 품질 및 기간 정합성</textarea></label>
+            <div class="grid field-wide">
+              <label>검토자 ID<small class="muted">Rules MVP/Pilot에서 필수</small><input id="reviewer-id" value="reviewer-user" maxlength="100"></label>
+              <label>보존 정책 ID<small class="muted">기관 승인 정책 식별자</small><input id="retention-policy" placeholder="예: 기관-보존정책-2026" maxlength="100"></label>
+              <label>대상 자산<small class="muted">쉼표로 구분</small><input id="assets" placeholder="예: 전자결재, 문서관리시스템"></label>
+            </div>
             <fieldset>
               <legend>평가 기준 선택</legend>
               <p class="muted">프로젝트 생성 시 기준이 고정됩니다. 기준팩이 등록되지 않은 트랙은 미측정으로 남습니다.</p>
@@ -475,7 +480,7 @@
         const frameworkIds = selectedFrameworkIds();
         if (!frameworkIds.length) return setStatus('project-status', '평가 기준을 하나 이상 선택하세요.', 'error');
         try {
-          const project = await api('/api/v1/projects', jsonOptions('POST', { name: $('project-name').value, assessment_period_start: $('period-start').value, assessment_period_end: $('period-end').value, scope_statement: $('scope').value, framework_ids: frameworkIds }));
+          const project = await api('/api/v1/projects', jsonOptions('POST', { name: $('project-name').value, assessment_period_start: $('period-start').value, assessment_period_end: $('period-end').value, scope_statement: $('scope').value, framework_ids: frameworkIds, reviewer_user_ids: $('reviewer-id').value.trim() ? [$('reviewer-id').value.trim()] : [], retention_policy_id: $('retention-policy').value.trim() || null, assets: $('assets').value.split(',').map((value) => value.trim()).filter(Boolean) }));
           await showProject(project); await loadEvidence();
         } catch (error) { setStatus('project-status', error.message, 'error'); }
       });

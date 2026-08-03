@@ -252,6 +252,12 @@ class EvidenceLink(StrictModel):
     locator: Locator
     quote: str
     relation: Literal["SUPPORTS", "CONTRADICTS", "CONTEXT"] = "SUPPORTS"
+    score: float | None = Field(default=None, ge=0.0, le=1.0)
+    origin: Literal["SYSTEM", "USER"] = "SYSTEM"
+    locked: bool = False
+    excluded: bool = False
+    created_by: str = "system"
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class Finding(StrictModel):
@@ -277,6 +283,10 @@ class RuleResult(StrictModel):
     message: str
     confidence_basis: Literal["DETERMINISTIC", "PARSER_WARNING", "AMBIGUOUS"]
     execution_ms: int = Field(default=0, ge=0)
+    input_hash: str = ""
+    output_hash: str = ""
+    result_hash: str = ""
+    trace: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ControlAssessment(StrictModel):
@@ -297,7 +307,9 @@ class ControlAssessment(StrictModel):
     def assert_invariants(self, findings: list[Finding], links: list[EvidenceLink]) -> None:
         related_findings = [item for item in findings if item.finding_id in self.finding_ids]
         related_links = [item for item in links if item.link_id in self.evidence_link_ids]
-        valid_links = [item for item in related_links if item.locator.points_to_source()]
+        valid_links = [
+            item for item in related_links if not item.excluded and item.locator.points_to_source()
+        ]
         supporting_links = [item for item in valid_links if item.relation == "SUPPORTS"]
         if self.verdict == Verdict.COMPLIANT and not supporting_links:
             raise ValueError("COMPLIANT requires a valid EvidenceLink locator")
@@ -345,6 +357,7 @@ class ReviewDecision(StrictModel):
     action: Literal["APPROVE", "OVERRIDE"]
     final_verdict: Verdict
     reason: str = Field(min_length=1)
+    reason_code: str = Field(default="OTHER", min_length=1, max_length=100)
     final_applicability: Applicability | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
@@ -379,7 +392,10 @@ class Project(StrictModel):
         ]
     )
     owner_user_id: str = Field(default="local-user", min_length=1, max_length=100)
+    reviewer_user_ids: list[str] = Field(default_factory=list)
+    assets: list[str] = Field(default_factory=list, max_length=500)
     data_classification: Literal["GENERAL", "INTERNAL", "SENSITIVE", "ORG_DEFINED"] = "INTERNAL"
+    retention_policy_id: str | None = Field(default=None, max_length=100)
     status: str = "COLLECTING"
     created_at: datetime = Field(default_factory=utcnow)
 
@@ -413,6 +429,7 @@ class ExecutionManifest(StrictModel):
     parsers: list[dict[str, str | None]] = Field(default_factory=list)
     fact_extractors: list[dict[str, str]] = Field(default_factory=list)
     rule_bundle_hash: str
+    rule_trace_hash: str = ""
     started_at: datetime
     finished_at: datetime | None = None
     manifest_hash: str = ""
@@ -426,6 +443,9 @@ class AssessmentRun(StrictModel):
     idempotency_key: str | None = None
     manifest: ExecutionManifest | None = None
     framework_ids: list[str] = Field(default_factory=list)
+    selected_control_ids: list[str] = Field(default_factory=list)
+    parent_run_id: UUID | None = None
+    rule_trace: list[RuleResult] = Field(default_factory=list)
     assessment_ids: list[UUID] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=utcnow)
     finished_at: datetime | None = None
@@ -449,6 +469,30 @@ class ReportSnapshot(StrictModel):
     html_content: str
     pdf_content: bytes
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class RemediationRequest(StrictModel):
+    remediation_id: UUID = Field(default_factory=uuid4)
+    project_id: UUID
+    finding_id: UUID
+    assignee_id: str = Field(min_length=1, max_length=100)
+    due_date: date | None = None
+    request_text: str = Field(min_length=1, max_length=5_000)
+    required_evidence_type: str | None = Field(default=None, max_length=100)
+    response_text: str | None = Field(default=None, max_length=5_000)
+    response_evidence_version_ids: list[UUID] = Field(default_factory=list)
+    state: Literal[
+        "OPEN",
+        "RESPONDED",
+        "RESOLVED",
+        "PARTIALLY_RESOLVED",
+        "UNRESOLVED",
+        "CANCELLED",
+    ] = "OPEN"
+    resolution_reason: str | None = Field(default=None, max_length=2_000)
+    created_by: str = Field(min_length=1, max_length=100)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class CriteriaPack(StrictModel):

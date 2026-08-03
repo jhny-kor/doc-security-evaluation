@@ -9,6 +9,7 @@ from datetime import date
 from time import monotonic
 from uuid import UUID
 
+from .canonical import canonical_hash
 from .domain import (
     Applicability,
     AssessmentPeriod,
@@ -112,6 +113,96 @@ def _result(
         message=message,
         confidence_basis=confidence_basis,  # type: ignore[arg-type]
         execution_ms=max(0, int((monotonic() - started) * 1000)),
+    )
+
+
+def _attach_trace(
+    context: RuleContext,
+    result: RuleResult,
+    *,
+    operator: str,
+) -> RuleResult:
+    facts = sorted(
+        (
+            fact.model_dump(mode="json", exclude={"fact_id"})
+            for bundle in context.facts.values()
+            for fact in bundle.facts
+        ),
+        key=lambda item: (
+            str(item.get("document_ir_hash", "")),
+            str(item.get("fact_type", "")),
+            str(item.get("raw_value", "")),
+        ),
+    )
+    artifacts = sorted(
+        (
+            {
+                "evidence_version_id": str(version_id),
+                "state": artifact.state.value,
+                "adapter_id": artifact.adapter_id,
+                "adapter_version": artifact.adapter_version,
+                "canonical_hash": artifact.ir.canonical_hash if artifact.ir else None,
+                "warning_codes": sorted(item.code for item in artifact.warnings),
+            }
+            for version_id, artifact in context.artifacts.items()
+        ),
+        key=lambda item: item["evidence_version_id"],
+    )
+    input_hash = canonical_hash(
+        {
+            "rule_id": result.rule_id,
+            "rule_version": result.rule_version,
+            "assessment_period": context.assessment_period.model_dump(mode="json"),
+            "evidence_versions": [
+                {"id": str(item.evidence_version_id), "sha256": item.sha256}
+                for item in sorted(
+                    context.evidence_versions, key=lambda item: str(item.evidence_version_id)
+                )
+            ],
+            "artifacts": artifacts,
+            "facts": facts,
+        }
+    )
+    finding = (
+        result.finding.model_dump(
+            mode="json", exclude={"finding_id", "source_fact_ids", "evidence_link_ids"}
+        )
+        if result.finding
+        else None
+    )
+    output_hash = canonical_hash(
+        {
+            "status": result.status,
+            "requirement_status": result.requirement_status,
+            "message": result.message,
+            "confidence_basis": result.confidence_basis,
+            "source_span_ids": result.source_span_ids,
+            "finding": finding,
+        }
+    )
+    trace = [
+        {
+            "operator": operator,
+            "input_hash": input_hash,
+            "output_hash": output_hash,
+            "status": result.status,
+            "source_span_ids": list(result.source_span_ids),
+        }
+    ]
+    return result.model_copy(
+        update={
+            "input_hash": input_hash,
+            "output_hash": output_hash,
+            "result_hash": canonical_hash(
+                {
+                    "rule_id": result.rule_id,
+                    "rule_version": result.rule_version,
+                    "input_hash": input_hash,
+                    "output_hash": output_hash,
+                }
+            ),
+            "trace": trace,
+        }
     )
 
 
@@ -614,6 +705,7 @@ def rule_quality(context: RuleContext) -> RuleResult:
             ParseState.FAILED,
             ParseState.MANUAL_EXTRACTION_REQUIRED,
             ParseState.PASSWORD_REQUIRED,
+            ParseState.DRM_BLOCKED,
         }:
             finding_type = (
                 FindingType.OCR_REQUIRED
@@ -715,9 +807,12 @@ def assess_rules(
     for rule_id in selected_rule_ids:
         if rule_id in RULES:
             result = RULES[rule_id](context)
+            operator = "builtin"
         else:
             definition = definitions[rule_id]
-            result = operator_rules[str(definition["operator"])](context, rule_id, definition)
+            operator = str(definition["operator"])
+            result = operator_rules[operator](context, rule_id, definition)
+        result = _attach_trace(context, result, operator=operator)
         results.append(result)
         if result.finding:
             findings.append(result.finding)

@@ -7,9 +7,10 @@
 | Criteria rights | Development-only pack, no official text | Rights basis, approval, signature, compatibility checks |
 | Parser artifacts | x86_64-Linux wheel/npm digests and shadow source commits are recorded; 0B shadow benchmark is pending | rhwp/kordoc benchmark, license/NOTICE review, and immutable artifact admission |
 | Supported formats | Native HWP 5.x, HWPX XML alpha, text PDF alpha | 100% fixture parse, recall/F1/locator/silent-omission gates |
+| Criteria execution | 10 built-in rules plus 100 NIS/101 ISMS-P draft mappings; six fixture categories execute locally | Institution-approved rule semantics and independently labelled real documents |
 | Security boundary | Magic/ZIP/XML limits, encrypted UUID object keys, CSRF/auth, rootless parser profile | 기관 ClamAV/AV fail-closed, pinned OCI/egress proof |
 | Reports | JSON/HTML/PDF snapshot, hash and Ed25519 signature; Windows EXE uses the Technical Alpha PDF fallback unless Chromium is configured | Pinned Chromium + Noto Sans KR on x86_64 Linux |
-| Persistence | PostgreSQL runtime snapshot/queue, privilege verifier, and Windows SQLite restart-recovery smoke-tested locally | 기관 PostgreSQL roles, backup/restore, RPO/RTO rehearsal |
+| Persistence | PostgreSQL runtime snapshot/queue, privilege verifier, and Windows SQLite restart-recovery smoke-tested locally | 기관 PostgreSQL roles, backup/restore, RPO/RTO rehearsal; project retention policy required before Rules MVP/Pilot execution |
 | Accuracy/time | M-01~M-11 `UNMEASURED` | kappa ≥0.7, then accuracy/false-compliant/time gates |
 
 The executable readiness check is:

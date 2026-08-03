@@ -81,7 +81,11 @@ def _minimal_pdf(lines: list[str]) -> bytes:
     # pinned Chromium bundle is not installed. Production mode rejects it.
     content = (
         "BT /F1 9 Tf 48 760 Td "
-        + " ".join(f"({_pdf_escape(line)}) Tj 0 -14 Td" for line in lines[:45])
+        # Keep every verdict and finding in the fallback artifact.  The
+        # Technical Alpha renderer may overflow a page, but it must not
+        # silently omit report content before the pinned Chromium profile is
+        # installed.
+        + " ".join(f"({_pdf_escape(line)}) Tj 0 -14 Td" for line in lines)
         + " ET"
     )
     objects = [

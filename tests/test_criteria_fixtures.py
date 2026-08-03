@@ -25,4 +25,4 @@ def test_common_operator_pack_satisfies_fixture_contract() -> None:
 
     assert result["status"] == "PASS", result["failures"]
     assert result["cases"] == 60
-    assert result["contract_only_rules"] == 10
+    assert result["contract_only_rules"] == 0

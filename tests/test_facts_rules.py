@@ -77,6 +77,12 @@ def test_facts_and_ten_rule_assessments() -> None:
     assessments, findings, links, results = assess_rules(context)
     assert len(assessments) == 10
     assert len(results) == 10
+    assert all(item.input_hash and item.output_hash and item.result_hash for item in results)
+    assert all(item.trace and item.trace[0]["input_hash"] == item.input_hash for item in results)
+    _, _, _, replayed = assess_rules(context)
+    assert [(item.rule_id, item.result_hash, item.trace) for item in replayed] == [
+        (item.rule_id, item.result_hash, item.trace) for item in results
+    ]
     assert not any(item.verdict == Verdict.COMPLIANT for item in assessments)
     assert links
     quality = next(item for item in assessments if item.control_id == "R-QLT-001")

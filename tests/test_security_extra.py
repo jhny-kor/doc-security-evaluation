@@ -412,14 +412,12 @@ def test_sensitive_report_contains_export_warning(tmp_path) -> None:
     assert "Technical Alpha" in html_report.text
 
 
-def test_report_stage_requires_release_readiness(tmp_path, monkeypatch) -> None:
+def test_rules_mvp_execution_requires_release_readiness(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("KSECPROOF_REPORT_STAGE", "RULES_MVP")
     client = _client(tmp_path)
     project_id = _project(client)
-    run_id = _run(client, project_id)
-
     response = client.post(
-        f"/api/v1/projects/{project_id}/reports?run_id={run_id}",
+        f"/api/v1/projects/{project_id}/runs",
         headers={"X-KSecProof-User": "owner"},
     )
 

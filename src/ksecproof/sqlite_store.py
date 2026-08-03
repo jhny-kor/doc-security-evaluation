@@ -19,6 +19,7 @@ from .domain import (
     Finding,
     ParseArtifact,
     Project,
+    RemediationRequest,
     ReportSnapshot,
     ReviewDecision,
 )
@@ -153,6 +154,7 @@ class SQLiteStore(MemoryStore):
             ("finding", self.findings),
             ("link", self.links),
             ("review", self.reviews),
+            ("remediation", self.remediations),
             ("report", self.reports),
         )
         with self._lock, self._connect() as connection:
@@ -276,6 +278,7 @@ class SQLiteStore(MemoryStore):
             "finding": Finding,
             "link": EvidenceLink,
             "review": ReviewDecision,
+            "remediation": RemediationRequest,
             "report": ReportSnapshot,
         }
         for row in object_rows:
@@ -305,6 +308,8 @@ class SQLiteStore(MemoryStore):
                 self.links[object_id] = value
             elif row["kind"] == "review":
                 self.reviews[object_id] = value
+            elif row["kind"] == "remediation":
+                self.remediations[object_id] = value
             elif row["kind"] == "report":
                 self.reports[object_id] = value
         for row in acl_rows:

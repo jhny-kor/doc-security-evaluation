@@ -34,6 +34,7 @@ from .domain import (
     Finding,
     ParseArtifact,
     Project,
+    RemediationRequest,
     ReportSnapshot,
     ReviewDecision,
 )
@@ -96,7 +97,7 @@ def _encoded(value: Any) -> str:
 class PostgresStore(MemoryStore):
     """Durable store with an atomic PostgreSQL polling queue."""
 
-    schema_version = "005"
+    schema_version = "007"
 
     def __init__(
         self,
@@ -335,6 +336,7 @@ class PostgresStore(MemoryStore):
             ("finding", self.findings),
             ("link", self.links),
             ("review", self.reviews),
+            ("remediation", self.remediations),
             ("report", self.reports),
         ):
             for object_id, value in values.items():
@@ -436,6 +438,7 @@ class PostgresStore(MemoryStore):
         self.findings.clear()
         self.links.clear()
         self.reviews.clear()
+        self.remediations.clear()
         self.reports.clear()
         self.criteria_packs.clear()
         self.criteria_pack_active = None
@@ -471,6 +474,7 @@ class PostgresStore(MemoryStore):
             "finding": Finding,
             "link": EvidenceLink,
             "review": ReviewDecision,
+            "remediation": RemediationRequest,
             "report": ReportSnapshot,
         }
         for kind, object_id, raw_payload in rows:
@@ -501,6 +505,8 @@ class PostgresStore(MemoryStore):
                 self.links[key] = value
             elif kind == "review":
                 self.reviews[key] = value
+            elif kind == "remediation":
+                self.remediations[key] = value
             elif kind == "report":
                 self.reports[key] = value
         for project_id, user_id, role in acl_rows:

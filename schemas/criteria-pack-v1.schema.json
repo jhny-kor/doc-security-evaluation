@@ -3,16 +3,106 @@
   "$id": "https://ksecproof.local/schema/criteria-pack-v1.json",
   "title": "K-SecProof CriteriaPack v1",
   "type": "object",
-  "required": ["pack_id", "version", "status", "rights", "controls", "rules", "aggregation", "fixtures", "compatibility"],
+  "additionalProperties": false,
+  "required": [
+    "pack_id",
+    "version",
+    "status",
+    "rights",
+    "controls",
+    "rules",
+    "aggregation",
+    "fixtures",
+    "compatibility"
+  ],
   "properties": {
-    "pack_id": {"type": "string"},
-    "version": {"type": "string"},
+    "pack_id": {"type": "string", "minLength": 1},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
     "status": {"enum": ["DEVELOPMENT_ONLY", "DRAFT", "APPROVED", "RETIRED"]},
-    "rights": {"type": "object", "required": ["basis", "owner", "approved_for_execution"]},
-    "controls": {"type": "array"},
-    "rules": {"type": "array"},
-    "aggregation": {"type": "object", "additionalProperties": {"type": "string"}},
-    "fixtures": {"type": "object"},
+    "rights": {
+      "type": "object",
+      "required": ["basis", "owner", "approved_for_execution"],
+      "properties": {
+        "basis": {"type": "string", "minLength": 1},
+        "owner": {"type": "string", "minLength": 1},
+        "approved_for_execution": {"type": "boolean"},
+        "official_criteria_content": {"type": "boolean"},
+        "source_register": {"type": "array", "items": {"type": "object"}},
+        "approval": {"type": "object"}
+      },
+      "additionalProperties": false
+    },
+    "controls": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["control_id", "name", "required", "rule_ids"],
+        "properties": {
+          "control_id": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "required": {"type": "boolean"},
+          "rule_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+        },
+        "additionalProperties": true
+      }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "version", "category", "operator", "provenance", "tests"],
+        "properties": {
+          "rule_id": {"type": "string", "minLength": 1},
+          "version": {"type": "string", "minLength": 1},
+          "category": {"type": "string", "minLength": 1},
+          "severity": {"type": "string"},
+          "operator": {"type": "string", "minLength": 1},
+          "provenance": {"type": "object", "minProperties": 1},
+          "evidence_terms": {"type": "array", "items": {"type": "string"}},
+          "minimum_matches": {"type": "integer", "minimum": 1},
+          "tests": {
+            "type": "object",
+            "required": ["positive", "negative", "boundary", "ambiguous", "parser-warning", "regression"],
+            "properties": {
+              "positive": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+              "negative": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+              "boundary": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+              "ambiguous": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+              "parser-warning": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+              "regression": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "aggregation": {
+      "type": "object",
+      "required": ["all_required_pass", "evidence_missing", "partial", "quality_error"],
+      "properties": {
+        "all_required_pass": {"enum": ["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED"]},
+        "evidence_missing": {"enum": ["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED"]},
+        "partial": {"enum": ["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED"]},
+        "quality_error": {"enum": ["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED"]}
+      },
+      "additionalProperties": false
+    },
+    "fixtures": {
+      "type": "object",
+      "required": ["positive", "negative", "boundary", "ambiguous", "parser-warning", "regression"],
+      "properties": {
+        "positive": {"type": "array", "items": {"type": "string"}},
+        "negative": {"type": "array", "items": {"type": "string"}},
+        "boundary": {"type": "array", "items": {"type": "string"}},
+        "ambiguous": {"type": "array", "items": {"type": "string"}},
+        "parser-warning": {"type": "array", "items": {"type": "string"}},
+        "regression": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
     "signature": {
       "anyOf": [
         {"type": "null"},
@@ -22,16 +112,24 @@
           "required": ["algorithm", "key_id", "public_key", "value", "manifest_sha256"],
           "properties": {
             "algorithm": {"const": "ed25519"},
-            "key_id": {"type": "string"},
-            "public_key": {"type": "string"},
-            "value": {"type": "string"},
+            "key_id": {"type": "string", "minLength": 1},
+            "public_key": {"type": "string", "minLength": 1},
+            "value": {"type": "string", "minLength": 1},
             "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
           },
           "additionalProperties": false
         }
       ]
     },
-    "compatibility": {"type": "object"}
-  },
-  "additionalProperties": false
+    "compatibility": {
+      "type": "object",
+      "required": ["application", "document_ir", "python"],
+      "properties": {
+        "application": {"type": "string", "minLength": 1},
+        "document_ir": {"type": "string", "minLength": 1},
+        "python": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": true
+    }
+  }
 }
