@@ -99,6 +99,17 @@ def normalize_text(value: str) -> str:
     return " ".join(value.replace("\r\n", "\n").replace("\r", "\n").split())
 
 
+def _critical_texts(blocks: list[Block]) -> list[str]:
+    return [block.normalized_text for block in blocks if block.raw_text]
+
+
+def _shadow_text_matches(primary: list[Block], shadow: DocumentIR) -> bool:
+    """Compare text content while allowing a shadow parser to split paragraphs differently."""
+    return normalize_text(" ".join(_critical_texts(primary))) == normalize_text(
+        " ".join(_critical_texts(shadow.blocks))
+    )
+
+
 def canonical_ir_hash(ir: DocumentIR) -> str:
     payload = ir.model_dump(mode="json", exclude={"canonical_hash"})
     payload["source"].pop("ingested_at", None)
@@ -188,7 +199,8 @@ class HwpxAdapter:
                 )
             # A second parser is a release gate; until its exact artifact is pinned,
             # Technical Alpha records the missing shadow check instead of claiming parity.
-            if not os.getenv("KSECPROOF_RHWP_SHADOW_COMMAND"):
+            shadow_command = os.getenv("KSECPROOF_RHWP_SHADOW_COMMAND")
+            if not shadow_command:
                 warnings.append(
                     IRWarning(
                         code="SHADOW_PARSER_UNAVAILABLE",
@@ -203,12 +215,13 @@ class HwpxAdapter:
                 )
             else:
                 try:
-                    shadow = _run_shadow_parser(data, file_name)
-                    native_anchors = [block.normalized_text for block in blocks if block.raw_text]
-                    shadow_anchors = [
-                        block.normalized_text for block in shadow.blocks if block.raw_text
-                    ]
-                    if native_anchors != shadow_anchors:
+                    shadow = _run_shadow_parser(
+                        data,
+                        file_name,
+                        evidence_version_id=evidence_version_id,
+                        command=shadow_command,
+                    )
+                    if not _shadow_text_matches(blocks, shadow):
                         warnings.append(
                             IRWarning(
                                 code="PARSER_OUTPUT_DIVERGENCE",
@@ -514,6 +527,47 @@ class PdfTextAdapter:
                     warnings=warnings,
                     error_code="OCR_REQUIRED",
                 )
+            shadow_command = os.getenv("KSECPROOF_KORDOC_PDF_SHADOW_COMMAND") or os.getenv(
+                "KSECPROOF_PDF_SHADOW_COMMAND"
+            )
+            if not shadow_command:
+                warnings.append(
+                    IRWarning(
+                        code="SHADOW_PARSER_UNAVAILABLE",
+                        severity=WarningSeverity.WARN,
+                        message="PDF shadow parser가 설정되지 않아 교차검증이 실행되지 않았습니다.",
+                        recoverable=True,
+                        review_policy="CONTROL_REVIEW",
+                    )
+                )
+            else:
+                try:
+                    shadow = _run_shadow_parser(
+                        data,
+                        file_name,
+                        evidence_version_id=evidence_version_id,
+                        command=shadow_command,
+                    )
+                    if not _shadow_text_matches(blocks, shadow):
+                        warnings.append(
+                            IRWarning(
+                                code="PARSER_OUTPUT_DIVERGENCE",
+                                severity=WarningSeverity.ERROR,
+                                message="PDF 주 파서와 shadow parser의 텍스트가 다릅니다.",
+                                recoverable=False,
+                                review_policy="CONTROL_REVIEW",
+                            )
+                        )
+                except Exception:
+                    warnings.append(
+                        IRWarning(
+                            code="SHADOW_PARSER_FAILED",
+                            severity=WarningSeverity.ERROR,
+                            message="PDF shadow parser 실행에 실패했습니다.",
+                            recoverable=True,
+                            review_policy="RUN_BLOCK",
+                        )
+                    )
             ir = _make_ir(
                 data=data,
                 evidence_version_id=evidence_version_id,
@@ -523,7 +577,9 @@ class PdfTextAdapter:
                 parser=ParserInfo(
                     adapter_id=self.adapter_id,
                     package_version=self.adapter_version,
-                    options_hash=canonical_hash({"ocr": False, "strict": False}),
+                    options_hash=canonical_hash(
+                        {"ocr": False, "strict": False, "shadow": bool(shadow_command)}
+                    ),
                 ),
                 blocks=blocks,
                 warnings=warnings,
@@ -999,12 +1055,13 @@ class HwpAdapter:
                 )
             else:
                 try:
-                    shadow = _run_shadow_parser(data, file_name, command=shadow_command)
-                    primary = [block.normalized_text for block in blocks if block.raw_text]
-                    secondary = [
-                        block.normalized_text for block in shadow.blocks if block.raw_text
-                    ]
-                    if primary != secondary:
+                    shadow = _run_shadow_parser(
+                        data,
+                        file_name,
+                        evidence_version_id=evidence_version_id,
+                        command=shadow_command,
+                    )
+                    if not _shadow_text_matches(blocks, shadow):
                         warnings.append(
                             IRWarning(
                                 code="PARSER_OUTPUT_DIVERGENCE",
@@ -1089,7 +1146,11 @@ class HwpAdapter:
 
 
 def _run_shadow_parser(
-    data: bytes, file_name: str, *, command: str | None = None
+    data: bytes,
+    file_name: str,
+    *,
+    evidence_version_id: UUID | None = None,
+    command: str | None = None,
 ) -> DocumentIR:
     command = command or os.getenv("KSECPROOF_RHWP_SHADOW_COMMAND")
     if not command:
@@ -1097,13 +1158,29 @@ def _run_shadow_parser(
     with tempfile.TemporaryDirectory(prefix="ksecproof-shadow-") as directory:
         input_path = Path(directory) / Path(file_name).name
         input_path.write_bytes(data)
+        allowed_environment = {
+            "PATH",
+            "KSECPROOF_SHADOW_EVIDENCE_VERSION_ID",
+            "KSECPROOF_RHWP_UPSTREAM_COMMIT",
+            "KSECPROOF_RHWP_ARTIFACT_SHA256",
+            "KSECPROOF_KORDOC_PACKAGE",
+            "KSECPROOF_KORDOC_UPSTREAM_COMMIT",
+            "KSECPROOF_KORDOC_ARTIFACT_SHA256",
+        }
+        environment = {
+            key: value
+            for key, value in os.environ.items()
+            if key in allowed_environment
+        }
+        if evidence_version_id:
+            environment["KSECPROOF_SHADOW_EVIDENCE_VERSION_ID"] = str(evidence_version_id)
         result = subprocess.run(
             shlex.split(command) + [str(input_path)],
             capture_output=True,
             check=False,
             timeout=120,
             cwd=directory,
-            env={"PATH": os.getenv("PATH", "")},
+            env=environment,
         )
         if result.returncode != 0:
             raise RuntimeError("shadow parser returned non-zero")

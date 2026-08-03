@@ -26,6 +26,18 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _safe_relative(value: object) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    normalized = value.replace("\\", "/")
+    parts = normalized.split("/")
+    if normalized.startswith("/") or ":" in parts[0] or any(
+        part in {"", ".", ".."} for part in parts
+    ):
+        return None
+    return "/".join(parts)
+
+
 def verify(root: Path) -> dict[str, object]:
     failures: list[str] = []
     manifest_path = root / "bundle-manifest.json"
@@ -42,11 +54,46 @@ def verify(root: Path) -> dict[str, object]:
     if manifest.get("internet_required_at_runtime") is not False:
         failures.append("runtime internet requirement is not explicitly false")
     artifacts = manifest.get("artifacts", [])
-    by_path = {
-        str(item.get("path", "")).replace("\\", "/"): item
-        for item in artifacts
-        if isinstance(item, dict)
-    }
+    if not isinstance(artifacts, list):
+        failures.append("bundle manifest artifacts must be a list")
+        artifacts = []
+    by_path: dict[str, dict[str, object]] = {}
+    root = root.resolve()
+    for item in artifacts:
+        if not isinstance(item, dict):
+            failures.append("bundle manifest artifact is not an object")
+            continue
+        relative = _safe_relative(item.get("path"))
+        if relative is None:
+            failures.append(f"invalid artifact path: {item.get('path')}")
+            continue
+        if relative in by_path:
+            failures.append(f"duplicate artifact path: {relative}")
+            continue
+        by_path[relative] = item
+        raw_path = root / Path(relative)
+        path = raw_path.resolve()
+        if raw_path.is_symlink() or root not in path.parents or not path.is_file():
+            failures.append(f"artifact missing or symlinked: {relative}")
+            continue
+        if (
+            not isinstance(item.get("sha256"), str)
+            or len(item["sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in item["sha256"].lower())
+        ):
+            failures.append(f"invalid sha256: {relative}")
+        else:
+            try:
+                if _sha256(path) != item["sha256"]:
+                    failures.append(f"sha256 mismatch: {relative}")
+            except OSError:
+                failures.append(f"artifact unreadable: {relative}")
+        try:
+            expected_size = int(item.get("size", -1))
+        except (TypeError, ValueError):
+            expected_size = -1
+        if expected_size != path.stat().st_size:
+            failures.append(f"size mismatch: {relative}")
     required_paths = list(REQUIRED)
     for pack_id in CRITERIA_PACK_IDS:
         candidates = (

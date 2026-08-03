@@ -82,3 +82,17 @@ release artifact is not supplied (or its digest differs); supplying the exact
 four artifacts can prove the lock locally. The lock remains
 `PENDING_0B_BENCHMARK` until the shadow adapters pass the real 0B corpus and
 their license/NOTICE review.
+
+The pinned sidecar commands are:
+
+```bash
+KSECPROOF_RHWP_SHADOW_COMMAND="python scripts/rhwp_shadow.py"
+KSECPROOF_KORDOC_PDF_SHADOW_COMMAND="node scripts/kordoc_shadow.mjs"
+KSECPROOF_KORDOC_PACKAGE=/opt/kordoc-4.5.0
+```
+
+`rhwp_shadow.py` maps rhwp-python's `HwpDocument` IR and
+`kordoc_shadow.mjs` maps kordoc's `ParseResult` to DocumentIR 1.1. They are
+optional administrator-supplied commands; the application never imports or
+executes either package through a shell. The real 45-file/0B benchmark still
+must be run with the pinned artifacts before Rules MVP promotion.

@@ -10,7 +10,7 @@ places only an object UUID and evidence metadata in a shared file queue; the
 parser daemon reads the encrypted object and emits structured JSON. It never
 receives a host path or credentials.
 
-The default HWP adapter is an in-process OLE/record parser. `KSECPROOF_RHWP_COMMAND` and `KSECPROOF_RHWP_SHADOW_COMMAND` are optional administrator-configured argv prefixes for a shadow parser; they are never executed through a shell. They remain absent by default, so HWP/HWPX cross-parser parity is still a release gate.
+The default HWP adapter is an in-process OLE/record parser. `KSECPROOF_RHWP_COMMAND` and `KSECPROOF_RHWP_SHADOW_COMMAND` are optional administrator-configured argv prefixes for the `rhwp_shadow.py` adapter; `KSECPROOF_KORDOC_PDF_SHADOW_COMMAND` is the corresponding PDF adapter. They are never executed through a shell. They remain absent by default, so cross-parser parity is still a release gate.
 
 To run the isolated one-shot worker against an object already stored in the
 read-only object volume:

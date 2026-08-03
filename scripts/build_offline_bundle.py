@@ -19,18 +19,47 @@ def digest(path: Path) -> str:
     return hasher.hexdigest()
 
 
+def _has_symlink_ancestor(path: Path, *, stop: Path) -> bool:
+    current = path.parent
+    stop = stop.resolve()
+    while True:
+        if current.is_symlink():
+            return True
+        if current.resolve() == stop:
+            return False
+        if current.parent == current:
+            return False
+        current = current.parent
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--artifact", action="append", type=Path, default=[])
     parser.add_argument("--target-platform", default="x86_64-linux")
     args = parser.parse_args()
+    if args.output.is_symlink():
+        parser.error(f"output directory must not be a symlink: {args.output}")
     args.output.mkdir(parents=True, exist_ok=True)
+    output = args.output.resolve()
     entries: list[dict[str, str]] = []
+    seen_names: set[str] = set()
     for source in args.artifact:
         if source.is_symlink() or not source.is_file():
             parser.error(f"artifact must be a regular file: {source}")
-        target = args.output / source.name
+        if _has_symlink_ancestor(source, stop=Path(source.anchor or ".")):
+            parser.error(f"artifact path contains a symlinked directory: {source}")
+        source_resolved = source.resolve()
+        try:
+            source_resolved.relative_to(output)
+        except ValueError:
+            pass
+        else:
+            parser.error(f"artifact must not be inside output directory: {source}")
+        if source.name in seen_names:
+            parser.error(f"artifacts must have unique basenames: {source.name}")
+        seen_names.add(source.name)
+        target = output / source.name
         shutil.copy2(source, target)
         entries.append(
             {"name": target.name, "sha256": digest(target), "size": str(target.stat().st_size)}

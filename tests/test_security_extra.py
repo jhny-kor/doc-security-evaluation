@@ -12,6 +12,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi.testclient import TestClient
 
+import ksecproof.service as service_module
 from ksecproof.api import create_app
 from ksecproof.audit import AuditLog
 from ksecproof.canonical import canonical_bytes
@@ -426,6 +427,39 @@ def test_isolated_parser_worker_contract(monkeypatch) -> None:
     service = KSecProofService()
     artifact = service._parse_evidence(hwpx_bytes("격리 worker"), uuid4(), "sample.hwpx")
     assert artifact.state.value == "PARSED"
+
+
+def test_isolated_parser_worker_forwards_shadow_configuration(monkeypatch) -> None:
+    data = hwpx_bytes("shadow config")
+    evidence_version_id = uuid4()
+    expected = ParserRegistry().parse(
+        data, evidence_version_id=evidence_version_id, file_name="sample.hwpx"
+    )
+    captured: dict[str, str] = {}
+
+    class Result:
+        returncode = 0
+        stdout = expected.model_dump_json().encode("utf-8")
+
+    def fake_run(*args, **kwargs):
+        captured.update(kwargs["env"])
+        return Result()
+
+    monkeypatch.setenv("KSECPROOF_PARSER_MODE", "isolated")
+    monkeypatch.setenv("KSECPROOF_PARSER_COMMAND", "parser-worker")
+    monkeypatch.setenv("KSECPROOF_KORDOC_PDF_SHADOW_COMMAND", "node shadow.mjs")
+    monkeypatch.setenv("KSECPROOF_KORDOC_PACKAGE", "C:/K-SecProof/kordoc")
+    monkeypatch.setenv("KSECPROOF_KORDOC_ARTIFACT_SHA256", "a" * 64)
+    monkeypatch.setattr(service_module.subprocess, "run", fake_run)
+
+    artifact = service_module.KSecProofService()._parse_evidence(
+        data, evidence_version_id, "sample.hwpx"
+    )
+
+    assert artifact.state.value == "PARSED"
+    assert captured["KSECPROOF_KORDOC_PDF_SHADOW_COMMAND"] == "node shadow.mjs"
+    assert captured["KSECPROOF_KORDOC_PACKAGE"] == "C:/K-SecProof/kordoc"
+    assert captured["KSECPROOF_KORDOC_ARTIFACT_SHA256"] == "a" * 64
 
 
 def test_audit_api_requires_audit_role_and_exposes_checkpoint(tmp_path) -> None:

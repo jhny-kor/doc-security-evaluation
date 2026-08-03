@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 from scripts.backup_restore import measure_recovery, snapshot_metadata, verify_restore
+from scripts.build_offline_bundle import main as build_offline_bundle
 from scripts.generate_supply_chain import write_outputs
 from scripts.release_gates import GATES, check_bundle
 
@@ -100,4 +102,40 @@ def test_supply_chain_outputs_have_cyclonedx_and_license_inventory(tmp_path: Pat
     output = write_outputs(tmp_path)
     assert Path(output["sbom"]).is_file()
     assert Path(output["licenses"]).is_file()
+    assert check_bundle(tmp_path)["gates"]["LICENSES"]["status"] == "FAIL"
+    report = json.loads(Path(output["licenses"]).read_text(encoding="utf-8"))
+    report["unknown_license_count"] = 0
+    Path(output["licenses"]).write_text(json.dumps(report), encoding="utf-8")
     assert check_bundle(tmp_path)["gates"]["LICENSES"]["status"] == "PASS"
+
+
+def test_offline_bundle_rejects_duplicate_artifact_basenames(
+    tmp_path: Path, monkeypatch
+) -> None:
+    first = tmp_path / "first" / "same.bin"
+    second = tmp_path / "second" / "same.bin"
+    first.parent.mkdir()
+    second.parent.mkdir()
+    first.write_bytes(b"one")
+    second.write_bytes(b"two")
+    output = tmp_path / "bundle"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "build_offline_bundle",
+            "--output",
+            str(output),
+            "--artifact",
+            str(first),
+            "--artifact",
+            str(second),
+        ],
+    )
+
+    try:
+        build_offline_bundle()
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("duplicate artifact basenames must be rejected")

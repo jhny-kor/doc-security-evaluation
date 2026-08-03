@@ -78,6 +78,8 @@ Copy-Item "$env:PROGRAMDATA\K-SecProof\config.example.env" "$env:LOCALAPPDATA\K-
 - `KSECPROOF_AV_COMMAND`: 기관 AV 또는 ClamAV 명령. 미설정 시 Technical Alpha에서는 `NOT_CONFIGURED_DEV`로 기록된다.
 - `KSECPROOF_RHWP_COMMAND`: 선택적 HWP shadow parser argv 경로(레거시 이름). 기본 HWP 파싱에는 필요하지 않다.
 - `KSECPROOF_RHWP_SHADOW_COMMAND`: 선택적 HWP/HWPX 교차검증용 두 번째 parser 경로.
+- `KSECPROOF_KORDOC_PDF_SHADOW_COMMAND`: 선택적 텍스트 PDF 교차검증용 `scripts/kordoc_shadow.mjs` argv 경로.
+- `KSECPROOF_KORDOC_PACKAGE`: `kordoc` 4.5.x 압축 해제 디렉터리 또는 `dist/index.js` 경로.
 - `KSECPROOF_NIS_2026_CRITERIA_PACK`: 기본 번들 DRAFT를 기관 승인·서명 완료 기준팩으로 교체할 때의 manifest 경로.
 - `KSECPROOF_ISMS_P_CRITERIA_PACK`: 기본 번들 DRAFT를 기관 승인·서명 완료 기준팩으로 교체할 때의 manifest 경로.
 
@@ -86,7 +88,8 @@ Copy-Item "$env:PROGRAMDATA\K-SecProof\config.example.env" "$env:LOCALAPPDATA\K-
 ## 현재 실행 경계
 
 - HWPX와 텍스트 PDF는 내장 파서로 처리한다.
-- HWP 5.x는 내장 OLE/record 파서로 텍스트·표 셀을 추출한다. shadow parser가 없으면 `SHADOW_PARSER_UNAVAILABLE` 경고가 남고 품질 게이트가 자동 준수 판정을 막는다.
+- HWP 5.x는 내장 OLE/record 파서로 텍스트·표 셀을 추출한다. `scripts/rhwp_shadow.py`를 고정 sidecar로 등록하면 HWP/HWPX를 교차검증한다.
+- 텍스트 PDF는 `scripts/kordoc_shadow.mjs`를 등록하면 kordoc 결과와 텍스트를 교차검증한다. shadow parser가 없으면 `SHADOW_PARSER_UNAVAILABLE` 경고가 남고 품질 게이트가 자동 준수 판정을 막는다.
 - 스캔 PDF는 OCR을 실행하지 않고 `OCR_REQUIRED`로 종료한다.
 - 기본 기준팩은 `org.ksecproof.dev-document-control`과 두 source-derived DRAFT 트랙팩이며, 공식 ISMS-P·국정원·KISA 인증 또는 적합성 판정이 아니다.
 - 두 트랙은 Technical Alpha에서 100·101개 기준을 실행하고, 운영 환경에서 승인된 기준팩이 없으면 `UNMEASURED`로 표시된다. 공통 문서·증적 품질 게이트와 분리된다.

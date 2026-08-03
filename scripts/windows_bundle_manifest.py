@@ -34,6 +34,15 @@ def source_revision(root: Path) -> str | None:
         return None
 
 
+def _contains_symlink(root: Path) -> str | None:
+    if root.is_symlink():
+        return str(root)
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            return str(path)
+    return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
@@ -43,6 +52,15 @@ def main() -> int:
     output = args.output.resolve()
     if not root.is_dir():
         parser.error(f"built application folder does not exist: {root}")
+    symlink = _contains_symlink(root)
+    if symlink:
+        parser.error(f"built application folder contains a symlink: {symlink}")
+    try:
+        output.relative_to(root)
+    except ValueError:
+        pass
+    else:
+        parser.error("manifest output must not be inside the application folder")
     output.mkdir(parents=True, exist_ok=True)
     entries = []
     for path in sorted(root.rglob("*")):
@@ -69,6 +87,12 @@ def main() -> int:
             "KSECPROOF_AV_COMMAND",
             "KSECPROOF_RHWP_COMMAND",
             "KSECPROOF_RHWP_SHADOW_COMMAND",
+            "KSECPROOF_KORDOC_PDF_SHADOW_COMMAND",
+            "KSECPROOF_KORDOC_PACKAGE",
+            "KSECPROOF_RHWP_UPSTREAM_COMMIT",
+            "KSECPROOF_RHWP_ARTIFACT_SHA256",
+            "KSECPROOF_KORDOC_UPSTREAM_COMMIT",
+            "KSECPROOF_KORDOC_ARTIFACT_SHA256",
         ],
         "known_boundaries": [
             (

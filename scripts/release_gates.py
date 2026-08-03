@@ -89,6 +89,26 @@ def _verify_manifest_artifacts(root: Path, manifest: dict[str, object]) -> list[
     return failures
 
 
+def _license_report_failures(root: Path, paths: list[str]) -> list[str]:
+    failures: list[str] = []
+    for relative in paths:
+        path = root / relative
+        if path.suffix.lower() != ".json":
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if payload.get("format") != "ksecproof-license-report-v1":
+            continue
+        unknown = payload.get("unknown_license_count")
+        if isinstance(unknown, bool) or not isinstance(unknown, int):
+            failures.append(f"license report has invalid unknown_license_count: {relative}")
+        elif unknown > 0:
+            failures.append(f"license report has {unknown} unknown licenses: {relative}")
+    return failures
+
+
 def check_bundle(root: Path, explicit: dict[str, list[str]] | None = None) -> dict[str, object]:
     if root.is_symlink() or not root.is_dir():
         raise ValueError(f"bundle root must be a directory: {root}")
@@ -122,6 +142,11 @@ def check_bundle(root: Path, explicit: dict[str, list[str]] | None = None) -> di
                     paths.extend(f"! {failure}" for failure in manifest_failures)
             except (OSError, json.JSONDecodeError):
                 status = "FAIL"
+        if gate == "LICENSES" and paths:
+            license_failures = _license_report_failures(root, paths)
+            if license_failures:
+                status = "FAIL"
+                paths.extend(f"! {failure}" for failure in license_failures)
         gates[gate] = {"status": status, "artifacts": paths}
     return {
         "format": "ksecproof-release-gates-v1",

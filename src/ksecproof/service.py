@@ -648,6 +648,27 @@ class KSecProofService:
                             "KSECPROOF_RHWP_SHADOW_COMMAND": os.getenv(
                                 "KSECPROOF_RHWP_SHADOW_COMMAND", ""
                             ),
+                            "KSECPROOF_KORDOC_PDF_SHADOW_COMMAND": os.getenv(
+                                "KSECPROOF_KORDOC_PDF_SHADOW_COMMAND", ""
+                            ),
+                            "KSECPROOF_PDF_SHADOW_COMMAND": os.getenv(
+                                "KSECPROOF_PDF_SHADOW_COMMAND", ""
+                            ),
+                            "KSECPROOF_KORDOC_PACKAGE": os.getenv(
+                                "KSECPROOF_KORDOC_PACKAGE", ""
+                            ),
+                            "KSECPROOF_RHWP_UPSTREAM_COMMIT": os.getenv(
+                                "KSECPROOF_RHWP_UPSTREAM_COMMIT", ""
+                            ),
+                            "KSECPROOF_RHWP_ARTIFACT_SHA256": os.getenv(
+                                "KSECPROOF_RHWP_ARTIFACT_SHA256", ""
+                            ),
+                            "KSECPROOF_KORDOC_UPSTREAM_COMMIT": os.getenv(
+                                "KSECPROOF_KORDOC_UPSTREAM_COMMIT", ""
+                            ),
+                            "KSECPROOF_KORDOC_ARTIFACT_SHA256": os.getenv(
+                                "KSECPROOF_KORDOC_ARTIFACT_SHA256", ""
+                            ),
                         },
                     )
                 finally:
