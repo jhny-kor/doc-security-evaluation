@@ -29,6 +29,7 @@ from .canonical import canonical_hash
 from .domain import (
     AssessmentRun,
     ControlAssessment,
+    DestructionRequest,
     EvidenceLink,
     EvidenceVersion,
     Finding,
@@ -36,7 +37,9 @@ from .domain import (
     Project,
     RemediationRequest,
     ReportSnapshot,
+    RetentionPolicy,
     ReviewDecision,
+    UserAccount,
 )
 from .facts import DocumentFacts
 from .storage import MemoryStore
@@ -90,6 +93,10 @@ def _json_restore(value: Any) -> Any:
     return value
 
 
+def _restore_payload(value: Any) -> Any:
+    return _json_restore(value if not isinstance(value, str) else json.loads(value))
+
+
 def _encoded(value: Any) -> str:
     return json.dumps(_json_safe(value), separators=(",", ":"), ensure_ascii=False)
 
@@ -97,7 +104,7 @@ def _encoded(value: Any) -> str:
 class PostgresStore(MemoryStore):
     """Durable store with an atomic PostgreSQL polling queue."""
 
-    schema_version = "007"
+    schema_version = "008"
 
     def __init__(
         self,
@@ -338,6 +345,7 @@ class PostgresStore(MemoryStore):
             ("review", self.reviews),
             ("remediation", self.remediations),
             ("report", self.reports),
+            ("destruction_request", self.destruction_requests),
         ):
             for object_id, value in values.items():
                 self._upsert_object(cursor, kind, object_id, value)
@@ -374,6 +382,26 @@ class PostgresStore(MemoryStore):
                     """,
                     (project_id, user_id, role),
                 )
+        for user_id, user in self.users.items():
+            cursor.execute(
+                """
+                INSERT INTO runtime_users (user_id, payload)
+                VALUES (%s, %s::jsonb)
+                ON CONFLICT (user_id)
+                DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()
+                """,
+                (user_id, _encoded(user)),
+            )
+        for policy_id, policy in self.retention_policies.items():
+            cursor.execute(
+                """
+                INSERT INTO runtime_retention_policies (policy_id, payload)
+                VALUES (%s, %s::jsonb)
+                ON CONFLICT (policy_id)
+                DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()
+                """,
+                (policy_id, _encoded(policy)),
+            )
         for key, value in self.idempotency.items():
             self._upsert_idempotency(cursor, key, value)
         for event in self.audit.events:
@@ -440,6 +468,9 @@ class PostgresStore(MemoryStore):
         self.reviews.clear()
         self.remediations.clear()
         self.reports.clear()
+        self.destruction_requests.clear()
+        self.users.clear()
+        self.retention_policies.clear()
         self.criteria_packs.clear()
         self.criteria_pack_active = None
         self.criteria_pack_lifecycle.clear()
@@ -464,6 +495,10 @@ class PostgresStore(MemoryStore):
                     "SELECT payload FROM runtime_audit_checkpoints ORDER BY checkpoint_id"
                 )
                 checkpoint_rows = cursor.fetchall()
+                cursor.execute("SELECT user_id, payload FROM runtime_users")
+                user_rows = cursor.fetchall()
+                cursor.execute("SELECT policy_id, payload FROM runtime_retention_policies")
+                retention_rows = cursor.fetchall()
         models = {
             "project": Project,
             "evidence": EvidenceVersion,
@@ -476,6 +511,7 @@ class PostgresStore(MemoryStore):
             "review": ReviewDecision,
             "remediation": RemediationRequest,
             "report": ReportSnapshot,
+            "destruction_request": DestructionRequest,
         }
         for kind, object_id, raw_payload in rows:
             model_type = models.get(kind)
@@ -509,6 +545,16 @@ class PostgresStore(MemoryStore):
                 self.remediations[key] = value
             elif kind == "report":
                 self.reports[key] = value
+            elif kind == "destruction_request":
+                self.destruction_requests[key] = value
+        self.users = {
+            str(user_id): UserAccount.model_validate(_restore_payload(payload))
+            for user_id, payload in user_rows
+        }
+        self.retention_policies = {
+            str(policy_id): RetentionPolicy.model_validate(_restore_payload(payload))
+            for policy_id, payload in retention_rows
+        }
         for project_id, user_id, role in acl_rows:
             self.project_acl.setdefault(UUID(str(project_id)), {})[user_id] = role
         for _project_id, evidence_ids in self.evidence_by_project.items():

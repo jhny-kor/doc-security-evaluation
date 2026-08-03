@@ -1,13 +1,27 @@
 # K-SecProof operations and release evidence
 
-These utilities are deliberately offline and non-destructive. They inspect
-local exports and extracted release bundles; they do not run `pg_dump`, call an
-object store, contact a KMS, delete files, or contact any external service.
+These utilities are deliberately offline. Backup verification is
+non-destructive; bundle installation is limited to an explicit versioned
+directory and rollback only changes its `current`/`previous` pointers.
 
 ## Backup set and restore rehearsal
 
-Export PostgreSQL, the object volume, and the key/KMS recovery manifest using
-the institution's approved process, then record their local metadata:
+The default `snapshot` command records already-exported files. For a live
+PostgreSQL backup, use the explicit `live-snapshot` command on an approved
+operator host; it invokes only `pg_dump` with an argv list and gives the dump,
+objects, and key manifest one snapshot ID:
+
+```bash
+uv run python scripts/backup_restore.py live-snapshot \
+  --database-url "$DATABASE_URL" \
+  --objects /var/lib/ksecproof/objects \
+  --keys /recovery/key-recovery.json \
+  --output-dir /rehearsal \
+  --output /rehearsal/backup-set.json
+```
+
+The non-live form is useful when the institution's PostgreSQL and KMS export
+process is separate:
 
 ```bash
 uv run python scripts/backup_restore.py snapshot \
@@ -32,8 +46,17 @@ uv run python scripts/backup_restore.py restore-verify \
 
 Exit status 0 means every recorded file exists with matching size and hash.
 Any missing, changed, symlinked, or malformed entry returns 1. This verifies
-the restore artifact set, not a live PostgreSQL boot or application migration;
-those steps remain part of the institution's isolated rehearsal procedure.
+the restore artifact set. A live database restore is an explicit,
+operator-confirmed action:
+
+```bash
+uv run python scripts/backup_restore.py live-restore \
+  --database-url "$DATABASE_URL" --dump /rehearsal/postgres.dump --confirm
+```
+
+Add `--clean` only when the approved rehearsal explicitly permits dropping
+existing database objects. The command never uses a shell and does not print
+the database URL or PostgreSQL stderr.
 
 Measure RPO and RTO from recorded UTC timestamps:
 
@@ -66,6 +89,18 @@ The verifier rejects an unsigned or untrusted manifest, path traversal,
 duplicate artifacts, invalid SHA-256 values, and updates that are not strictly
 newer than the installed version. Rollback is a separate signed manifest whose
 `previous_version` matches the currently installed version.
+
+An x86_64 Linux bundle also contains `offline_bundle.py`. On the isolated host:
+
+```bash
+python offline_bundle.py preflight /media/ksecproof-bundle
+python offline_bundle.py install /media/ksecproof-bundle \
+  --install-root /opt/ksecproof --version 0.1.0
+python offline_bundle.py rollback --install-root /opt/ksecproof
+```
+
+The tool verifies every manifest hash before copying, refuses symlinks and
+path traversal, never invokes a shell, and does not delete an earlier version.
 
 Verify the database runtime role separately in the disposable PostgreSQL
 environment. The command checks `has_table_privilege()` and fails if the app

@@ -18,6 +18,7 @@ from .crypto import decrypt_object, encrypt_object, object_key
 from .domain import (
     AssessmentRun,
     ControlAssessment,
+    DestructionRequest,
     EvidenceLink,
     EvidenceVersion,
     Finding,
@@ -25,8 +26,10 @@ from .domain import (
     Project,
     RemediationRequest,
     ReportSnapshot,
+    RetentionPolicy,
     ReviewDecision,
     ReviewState,
+    UserAccount,
 )
 
 
@@ -64,6 +67,12 @@ class ObjectStore:
             raise FileNotFoundError("object not found")
         return decrypt_object(target.read_bytes(), self.key, required=self.require_encryption)
 
+    def delete(self, object_id: UUID) -> None:
+        target = self.root / str(object_id)
+        if target.is_symlink() or not target.is_file():
+            raise FileNotFoundError("object not found")
+        target.unlink()
+
 
 class MemoryStore:
     def __init__(
@@ -83,6 +92,9 @@ class MemoryStore:
         self.reviews: dict[UUID, ReviewDecision] = {}
         self.remediations: dict[UUID, RemediationRequest] = {}
         self.reports: dict[UUID, ReportSnapshot] = {}
+        self.users: dict[str, UserAccount] = {}
+        self.retention_policies: dict[str, RetentionPolicy] = {}
+        self.destruction_requests: dict[UUID, DestructionRequest] = {}
         # Criteria manifests are immutable by pack_id@version.  Governance
         # actions only move the active pointer; they never rewrite a signed
         # manifest.

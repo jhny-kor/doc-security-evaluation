@@ -179,6 +179,19 @@
               <span id="project-status" class="status" aria-live="polite">프로젝트를 생성하세요.</span>
             </div>
           </form>
+          <div class="subpanel">
+            <h3>보존 정책 등록</h3>
+            <p class="muted">Rules MVP/Pilot에서는 실행 전에 프로젝트 보존 정책이 필요합니다. 정책 등록은 관리자 세션에서 수행합니다.</p>
+            <form id="retention-policy-form">
+              <div class="grid">
+                <label>정책 ID<input id="policy-id" maxlength="100" placeholder="예: 기관-보존정책-2026" required></label>
+                <label>정책명<input id="policy-name" maxlength="200" value="기관 증적 보존 정책" required></label>
+                <label>보존일수<input id="policy-days" type="number" min="1" max="36500" value="365" required></label>
+              </div>
+              <label class="choice-card field-wide"><input id="policy-deletion" type="checkbox"> 보존기간 경과 후 승인된 객체 삭제 허용</label>
+              <div class="actions"><button type="submit" class="secondary">보존 정책 등록</button><span id="retention-status" class="status" aria-live="polite">정책 ID를 프로젝트에 연결하세요.</span></div>
+            </form>
+          </div>
         </section>
 
         <section class="panel" id="evidence-panel">
@@ -224,6 +237,8 @@
             <div class="run-state"><span id="run-status" class="status" aria-live="polite">업로드 후 실행할 수 있습니다.</span></div>
             <div class="actions">
               <button type="button" id="run-button" disabled>평가 실행</button>
+              <button type="button" id="cancel-button" class="secondary hidden" disabled>실행 취소</button>
+              <button type="button" id="retry-button" class="secondary hidden" disabled>실행 재시도</button>
               <button type="button" id="events-button" class="secondary" disabled>실행 이벤트</button>
             </div>
           </div>
@@ -253,7 +268,7 @@
     </div>
 
     <script>
-      const state = { projectId: null, runId: null, evidenceIds: [], selectedFiles: [], frameworks: [] };
+      const state = { projectId: null, runId: null, evidenceIds: [], selectedFiles: [], frameworks: [], runState: null };
       const $ = (id) => document.getElementById(id);
       const cookie = (name) => document.cookie.split('; ').find((item) => item.startsWith(name + '='))?.split('=').slice(1).join('=');
       const setStatus = (id, text, kind = '') => { const node = $(id); node.textContent = text; node.className = `status ${kind}`; };
@@ -283,6 +298,16 @@
         const ready = Boolean(state.runId) && $('run-status').textContent.includes('SUCCEEDED');
         $('report-button').disabled = !ready;
         $('final-report-button').disabled = !ready || !['reviewer', 'admin'].includes($('role').value);
+      }
+
+      function updateRunButtons(runState) {
+        state.runState = runState;
+        const active = ['PENDING', 'RUNNING', 'CANCEL_REQUESTED'].includes(runState);
+        const retryable = ['FAILED_PERMANENT', 'CANCELLED'].includes(runState);
+        $('cancel-button').classList.toggle('hidden', !active);
+        $('cancel-button').disabled = !active;
+        $('retry-button').classList.toggle('hidden', !retryable);
+        $('retry-button').disabled = !retryable;
       }
 
       function verdictLabel(value) {
@@ -340,6 +365,18 @@
         } catch (error) { setStatus('session-status', error.message, 'error'); }
       });
       $('role').addEventListener('change', updateReportButtons);
+
+      $('retention-policy-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        try {
+          const policy = await api('/api/v1/retention-policies', jsonOptions('POST', {
+            policy_id: $('policy-id').value.trim(), name: $('policy-name').value.trim(),
+            retention_days: Number($('policy-days').value), object_deletion_enabled: $('policy-deletion').checked,
+          }));
+          $('retention-policy').value = policy.policy_id;
+          setStatus('retention-status', `보존 정책 등록 완료: ${policy.policy_id}`, 'success');
+        } catch (error) { setStatus('retention-status', error.message, 'error'); }
+      });
 
       function renderSelectedFiles() {
         const root = $('file-list'); root.textContent = '';
@@ -470,6 +507,7 @@
       async function pollRun() {
         const run = await api(`/api/v1/runs/${state.runId}`);
         setStatus('run-status', `실행 상태: ${run.state}${run.error_code ? ` / ${run.error_code}` : ''}`, run.state === 'SUCCEEDED' ? 'success' : '');
+        updateRunButtons(run.state);
         if (run.state === 'PENDING' || run.state === 'RUNNING') return setTimeout(pollRun, 1000);
         $('events-button').disabled = false; updateReportButtons();
         if (run.state === 'SUCCEEDED') await loadFrameworkResults();
@@ -512,6 +550,18 @@
         catch (error) { setStatus('run-status', error.message, 'error'); }
       });
 
+      $('cancel-button').addEventListener('click', async () => {
+        if (!state.runId) return;
+        try { await api(`/api/v1/runs/${state.runId}/cancel`, { method: 'POST' }); await pollRun(); }
+        catch (error) { setStatus('run-status', error.message, 'error'); }
+      });
+
+      $('retry-button').addEventListener('click', async () => {
+        if (!state.runId) return;
+        try { const run = await api(`/api/v1/runs/${state.runId}/retry`, { method: 'POST' }); state.runId = run.run_id; $('run-button').disabled = true; setStatus('run-status', `재시도 등록: ${run.run_id} / ${run.state}`); await pollRun(); }
+        catch (error) { setStatus('run-status', error.message, 'error'); }
+      });
+
       $('events-button').addEventListener('click', async () => { try { $('events').classList.remove('hidden'); $('events').textContent = JSON.stringify(await api(`/api/v1/runs/${state.runId}/events`), null, 2); } catch (error) { setStatus('run-status', error.message, 'error'); } });
       $('report-button').addEventListener('click', async () => {
         try {
@@ -530,7 +580,7 @@
       });
 
       const today = new Date(); $('period-end').value = today.toISOString().slice(0, 10); $('period-start').value = new Date(today.getTime() - 30 * 86400000).toISOString().slice(0, 10);
-      loadFrameworks(); renderSelectedFiles(); updateReportButtons();
+      loadFrameworks(); renderSelectedFiles(); updateReportButtons(); updateRunButtons(null);
     </script>
   </body>
 </html>

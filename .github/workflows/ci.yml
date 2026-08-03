@@ -24,6 +24,8 @@ jobs:
         run: uv sync --locked --python "${{ matrix.python-version }}"
       - name: Lint
         run: uv run ruff check .
+      - name: Node sidecar syntax
+        run: node --check scripts/kordoc_shadow.mjs
       - name: Unit and integration tests
         run: uv run pytest -q
       - name: Technical Alpha parser gate

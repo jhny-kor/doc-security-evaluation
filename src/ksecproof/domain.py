@@ -32,6 +32,7 @@ class ParseState(StrEnum):
     PASSWORD_REQUIRED = "PASSWORD_REQUIRED"
     DRM_BLOCKED = "DRM_BLOCKED"
     MANUAL_EXTRACTION_REQUIRED = "MANUAL_EXTRACTION_REQUIRED"
+    CANCELLED = "CANCELLED"
     FAILED = "FAILED"
 
 
@@ -115,6 +116,7 @@ class IRWarning(StrictModel):
     code: str
     severity: WarningSeverity
     message: str
+    details: dict[str, Any] = Field(default_factory=dict)
     locator: Locator | None = None
     affected_block_ids: list[str] = Field(default_factory=list)
     recoverable: bool = False
@@ -270,6 +272,10 @@ class Finding(StrictModel):
     source_span_ids: list[str] = Field(default_factory=list)
     evidence_link_ids: list[UUID] = Field(default_factory=list)
     requirement_status: Literal["pass", "partial", "fail", "undetermined"] = "partial"
+    state: Literal["OPEN", "ACKNOWLEDGED", "RESOLVED", "WONT_FIX"] = "OPEN"
+    assignee_id: str | None = Field(default=None, max_length=100)
+    due_date: date | None = None
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class RuleResult(StrictModel):
@@ -411,6 +417,10 @@ class EvidenceVersion(StrictModel):
     size_bytes: int = Field(ge=0)
     parse_state: ParseState = ParseState.QUEUED
     scan_status: Literal["CLEAN", "NOT_CONFIGURED_DEV"] = "NOT_CONFIGURED_DEV"
+    ingest_status: Literal["QUARANTINED", "SEALED", "DELETED"] = "SEALED"
+    duplicate_of_version_id: UUID | None = None
+    encrypted: bool = False
+    drm_blocked: bool = False
     created_at: datetime = Field(default_factory=utcnow)
     supersedes_version_id: UUID | None = None
 
@@ -439,7 +449,14 @@ class ExecutionManifest(StrictModel):
 class AssessmentRun(StrictModel):
     run_id: UUID = Field(default_factory=uuid4)
     project_id: UUID
-    state: Literal["PENDING", "RUNNING", "SUCCEEDED", "FAILED_PERMANENT"] = "PENDING"
+    state: Literal[
+        "PENDING",
+        "RUNNING",
+        "SUCCEEDED",
+        "FAILED_PERMANENT",
+        "CANCEL_REQUESTED",
+        "CANCELLED",
+    ] = "PENDING"
     idempotency_key: str | None = None
     manifest: ExecutionManifest | None = None
     framework_ids: list[str] = Field(default_factory=list)
@@ -450,6 +467,9 @@ class AssessmentRun(StrictModel):
     created_at: datetime = Field(default_factory=utcnow)
     finished_at: datetime | None = None
     error_code: str | None = None
+    cancel_requested_at: datetime | None = None
+    cancelled_by: str | None = None
+    retry_of_run_id: UUID | None = None
 
 
 class ReportSnapshot(StrictModel):
@@ -493,6 +513,53 @@ class RemediationRequest(StrictModel):
     created_by: str = Field(min_length=1, max_length=100)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class UserAccount(StrictModel):
+    user_id: str = Field(min_length=1, max_length=100)
+    display_name: str = Field(default="", max_length=200)
+    password_hash: str = Field(min_length=1, max_length=500)
+    roles: list[Literal["operator", "reviewer", "admin", "auditor"]] = Field(
+        min_length=1, max_length=4
+    )
+    active: bool = True
+    failed_login_count: int = Field(default=0, ge=0, le=20)
+    locked_until: datetime | None = None
+    expires_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class RetentionPolicy(StrictModel):
+    policy_id: str = Field(min_length=1, max_length=100)
+    name: str = Field(min_length=1, max_length=200)
+    retention_days: int = Field(ge=1, le=36_500)
+    legal_hold: bool = False
+    destruction_requires_two_person: bool = True
+    object_deletion_enabled: bool = False
+    created_by: str = Field(min_length=1, max_length=100)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class DestructionRequest(StrictModel):
+    request_id: UUID = Field(default_factory=uuid4)
+    project_id: UUID
+    evidence_version_ids: list[UUID] = Field(default_factory=list, max_length=500)
+    requested_by: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=2_000)
+    state: Literal[
+        "REQUESTED",
+        "APPROVED",
+        "BLOCKED_LEGAL_HOLD",
+        "BLOCKED_RETENTION",
+        "EXECUTED",
+        "CANCELLED",
+    ] = "REQUESTED"
+    approved_by: list[str] = Field(default_factory=list, max_length=2)
+    created_at: datetime = Field(default_factory=utcnow)
+    approved_at: datetime | None = None
+    executed_at: datetime | None = None
 
 
 class CriteriaPack(StrictModel):

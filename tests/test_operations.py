@@ -4,12 +4,20 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from scripts.backup_restore import measure_recovery, snapshot_metadata, verify_restore
+from scripts.backup_restore import (
+    live_pg_dump,
+    live_pg_restore,
+    measure_recovery,
+    snapshot_metadata,
+    verify_restore,
+)
 from scripts.build_offline_bundle import main as build_offline_bundle
 from scripts.generate_supply_chain import write_outputs
+from scripts.offline_bundle import install_bundle, rollback, verify_bundle
 from scripts.release_gates import GATES, check_bundle
 
 
@@ -54,6 +62,30 @@ def test_recovery_measurement_is_deterministic() -> None:
         "measured": True,
         "overall": "PASS",
     }
+
+
+def test_live_postgres_helpers_use_explicit_confirmation_and_preserve_hash(
+    tmp_path: Path, monkeypatch
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(command: list[str], **_kwargs) -> SimpleNamespace:
+        calls.append(command)
+        if command[0] == "pg_dump":
+            Path(command[command.index("--file") + 1]).write_bytes(b"dump")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("scripts.backup_restore.shutil.which", lambda name: name)
+    monkeypatch.setattr("scripts.backup_restore.subprocess.run", fake_run)
+    dump = tmp_path / "postgres.dump"
+    result = live_pg_dump("postgresql://localhost/db", dump, snapshot_id="snap-1")
+    assert result["snapshot_id"] == "snap-1"
+    assert calls[0][0] == "pg_dump"
+    with pytest.raises(ValueError, match="confirmation"):
+        live_pg_restore("postgresql://localhost/db", dump)
+    restored = live_pg_restore("postgresql://localhost/db", dump, confirmed=True)
+    assert restored["status"] == "PASS"
+    assert calls[1][0] == "pg_restore"
 
 
 def test_bundle_gates_require_all_eight_artifact_families(tmp_path: Path) -> None:
@@ -111,9 +143,7 @@ def test_supply_chain_outputs_have_cyclonedx_and_license_inventory(tmp_path: Pat
     assert check_bundle(tmp_path)["gates"]["LICENSES"]["status"] == "PASS"
 
 
-def test_offline_bundle_rejects_duplicate_artifact_basenames(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_offline_bundle_rejects_duplicate_artifact_basenames(tmp_path: Path, monkeypatch) -> None:
     first = tmp_path / "first" / "same.bin"
     second = tmp_path / "second" / "same.bin"
     first.parent.mkdir()
@@ -165,3 +195,45 @@ def test_release_offline_bundle_requires_external_artifact_families(
     with pytest.raises(SystemExit) as error:
         build_offline_bundle()
     assert error.value.code == 2
+
+
+def test_offline_bundle_install_and_rollback_are_versioned_and_verified(
+    tmp_path: Path, monkeypatch
+) -> None:
+    artifact = tmp_path / "application.whl"
+    artifact.write_bytes(b"placeholder")
+    monkeypatch.setattr("scripts.build_offline_bundle.platform.machine", lambda: "x86_64")
+    bundle = tmp_path / "bundle"
+
+    def build(target: Path) -> None:
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "build_offline_bundle",
+                "--output",
+                str(target),
+                "--artifact",
+                str(artifact),
+                "--target-platform",
+                "x86_64-linux",
+            ],
+        )
+        build_offline_bundle()
+
+    build(bundle)
+    assert verify_bundle(bundle)["status"] == "PASS"
+    install_root = tmp_path / "installed"
+    assert install_bundle(bundle, install_root, version="0.1.0")["status"] == "PASS"
+
+    second_bundle = tmp_path / "bundle-2"
+    artifact.write_bytes(b"new placeholder")
+    build(second_bundle)
+    assert (
+        install_bundle(second_bundle, install_root, version="0.2.0")["previous_version"] == "0.1.0"
+    )
+    assert rollback(install_root) == {
+        "status": "PASS",
+        "current_version": "0.1.0",
+        "previous_version": "0.2.0",
+    }

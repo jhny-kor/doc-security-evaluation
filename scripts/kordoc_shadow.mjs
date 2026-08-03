@@ -1,197 +1,208 @@
 #!/usr/bin/env node
+
 /**
- * Convert kordoc 4.5.x output into K-SecProof DocumentIR JSON.
- *
- * KSECPROOF_KORDOC_PACKAGE points at an unpacked kordoc package directory or
- * its dist/index.js file. The package is intentionally an administrator-
- * supplied sidecar and is not a mandatory Python application dependency.
+ * Convert the pinned kordoc ParseResult into the K-SecProof DocumentIR wire
+ * contract. The package path is supplied by the operator; this script never
+ * installs packages or invokes a shell.
  */
 
-import crypto from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { readFile, stat } from "node:fs/promises";
+import { isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const input = process.argv[2];
-if (!input) {
-  console.error("usage: kordoc_shadow.mjs INPUT");
-  process.exit(2);
+const FILE_TYPE = new Set(["hwp", "hwpx", "pdf"]);
+
+function sha256(value) {
+  return createHash("sha256").update(value).digest("hex");
 }
 
-const packageRoot = process.env.KSECPROOF_KORDOC_PACKAGE;
-if (!packageRoot) {
-  console.error("KSECPROOF_KORDOC_PACKAGE is required");
-  process.exit(2);
-}
-
-function normalized(value) {
-  return String(value ?? "").replace(/\s+/gu, " ").trim();
-}
-
-function mime(fileType) {
-  return fileType === "pdf"
-    ? "application/pdf"
-    : fileType === "hwpx"
-      ? "application/hwp+zip"
-      : "application/x-hwp";
-}
-
-function fileType(inputPath, parsed) {
-  const candidate = String(parsed?.fileType ?? path.extname(inputPath).slice(1)).toLowerCase();
-  return candidate === "pdf" || candidate === "hwp" || candidate === "hwpx" ? candidate : "pdf";
-}
-
-function textOf(block) {
-  const direct = normalized(block?.text);
-  if (direct) return direct;
-  return normalized((block?.children ?? []).map(textOf).filter(Boolean).join(" "));
-}
-
-function locator(block, type, order, tableIndex = null) {
-  const result = { format: type, block_order: order };
-  if (Number.isInteger(block?.pageNumber)) {
-    result.page = { number: block.pageNumber, is_hint: true };
+function stable(value) {
+  if (Array.isArray(value)) return value.map(stable);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, stable(value[key])]),
+    );
   }
+  return value;
+}
+
+function canonicalHash(value) {
+  return sha256(Buffer.from(JSON.stringify(stable(value)), "utf8"));
+}
+
+function normalize(value) {
+  return String(value ?? "").replace(/\r\n?/g, "\n").trim().split(/\s+/u).filter(Boolean).join(" ");
+}
+
+function packageEntry(packagePath) {
+  const resolved = isAbsolute(packagePath) ? packagePath : resolve(packagePath);
+  if (resolved.endsWith(".js") || resolved.endsWith(".mjs")) return resolved;
+  return join(resolved, "dist", "index.js");
+}
+
+async function loadKordoc() {
+  const packagePath = process.env.KSECPROOF_KORDOC_PACKAGE;
+  if (!packagePath) throw new Error("KSECPROOF_KORDOC_PACKAGE is required");
+  const entry = packageEntry(packagePath);
+  await stat(entry);
+  return import(pathToFileURL(entry).href);
+}
+
+function locator(block, fileType, order, tableIndex = null) {
+  const page = Number.isInteger(block.pageNumber) && block.pageNumber > 0
+    ? { number: block.pageNumber, is_hint: true }
+    : null;
+  const result = {
+    format: fileType,
+    source_path: fileType === "pdf" ? `page:${block.pageNumber ?? 1}` : `kordoc:${fileType}`,
+    block_order: order,
+  };
+  if (page) result.page = page;
+  if (block.bbox && typeof block.bbox === "object") result.bbox = block.bbox;
   if (tableIndex !== null) result.table = { table_index: tableIndex };
   return result;
 }
 
-function tableBlock(block, type, order, tableIndex, parserVersion) {
-  const table = block?.table ?? {};
-  const rows = Number.isInteger(table.rows) ? table.rows : (table.cells?.length ?? 0);
-  const sourceRows = Array.isArray(table.cells) ? table.cells : [];
+function tableCells(table, order) {
+  const rows = Array.isArray(table?.cells) ? table.cells : [];
   const cells = [];
-  sourceRows.forEach((row, rowIndex) => {
+  rows.forEach((row, rowIndex) => {
     const rowCells = Array.isArray(row) ? row : [row];
     rowCells.forEach((cell, colIndex) => {
-      if (!cell) return;
-      const value = normalized(cell.text ?? (cell.blocks ?? []).map(textOf).join(" "));
+      const text = normalize(cell?.text ?? "");
       cells.push({
         cell_id: `kordoc-${order}-cell-${rowIndex}-${colIndex}`,
-        row: Number.isInteger(cell.row) ? cell.row : rowIndex,
-        col: Number.isInteger(cell.col) ? cell.col : colIndex,
-        row_span: Number.isInteger(cell.rowSpan) ? Math.max(1, cell.rowSpan) : 1,
-        col_span: Number.isInteger(cell.colSpan) ? Math.max(1, cell.colSpan) : 1,
-        block_ids: [],
-        raw_text: value,
-        normalized_text: value,
-        is_header: cell.isHeader === true,
+        row: rowIndex,
+        col: colIndex,
+        row_span: Math.max(1, Number(cell?.rowSpan ?? 1)),
+        col_span: Math.max(1, Number(cell?.colSpan ?? 1)),
+        raw_text: text,
+        normalized_text: text,
+        is_header: Boolean(cell?.isHeader) || rowIndex === 0,
       });
     });
   });
-  const rawText = cells.map((cell) => cell.raw_text).join("\n");
+  return cells;
+}
+
+function blockToIR(block, fileType, order, tableIndex) {
+  const kind = block?.type === "heading"
+    ? "heading"
+    : block?.type === "list"
+      ? "list"
+      : block?.type === "image"
+        ? "image"
+        : block?.type === "table"
+          ? "table"
+          : "paragraph";
+  const cells = kind === "table" ? tableCells(block.table, order) : [];
+  const text = kind === "table"
+    ? cells.map((cell) => cell.raw_text).join("\n")
+    : normalize(block?.text ?? "");
+  const table = kind === "table"
+    ? {
+        rows: Math.max(0, Number(block.table?.rows ?? 0)),
+        cols: Math.max(0, Number(block.table?.cols ?? 0)),
+        cells,
+      }
+    : null;
   return {
     block_id: `kordoc-block-${order}`,
-    kind: "table",
+    kind,
     order,
-    raw_text: rawText,
-    normalized_text: normalized(rawText),
-    locator: locator(block, type, order, tableIndex),
+    raw_text: text,
+    normalized_text: normalize(text),
+    locator: locator(block, fileType, order, kind === "table" ? tableIndex : null),
     provenance: {
       parser_id: "kordoc-shadow",
-      parser_version: parserVersion,
-      extraction_path: `blocks[${order}].table`,
+      parser_version: process.env.KSECPROOF_KORDOC_VERSION ?? "4.5.0",
+      extraction_path: `blocks[${order}]`,
     },
-    table: { rows: Math.max(0, rows), cols: Math.max(0, table.cols ?? 0), cells },
+    table,
   };
 }
 
-try {
-  const packageEntry = packageRoot.endsWith(".js")
-    ? packageRoot
-    : path.join(packageRoot, "dist", "index.js");
-  const kordoc = await import(pathToFileURL(path.resolve(packageEntry)).href);
-  const data = await fs.readFile(input);
-  const parsed = await kordoc.parse(data);
-  if (!parsed?.success) throw new Error(parsed?.error ?? "kordoc parse failed");
-  const type = fileType(input, parsed);
-  const version = String(process.env.KSECPROOF_KORDOC_UPSTREAM_COMMIT ?? "4.5.x");
-  const digest = crypto.createHash("sha256").update(data).digest("hex");
-  const blocks = [];
-  const warnings = [];
-  let tableIndex = 0;
-  for (const [order, source] of (parsed.blocks ?? []).entries()) {
-    const sourceType = String(source?.type ?? "unknown");
-    if (sourceType === "table") {
-      blocks.push(tableBlock(source, type, order, tableIndex, version));
-      tableIndex += 1;
-      continue;
-    }
-    const mappedKind = { paragraph: "paragraph", heading: "heading", list: "list" }[sourceType];
-    if (mappedKind) {
-      const text = textOf(source);
-      if (!text) continue;
-      blocks.push({
-        block_id: `kordoc-block-${order}`,
-        kind: mappedKind,
-        order,
-        raw_text: text,
-        normalized_text: text,
-        locator: locator(source, type, order),
-        provenance: {
-          parser_id: "kordoc-shadow",
-          parser_version: version,
-          extraction_path: `blocks[${order}]`,
-        },
-      });
-      continue;
-    }
-    warnings.push({
-      code: "SHADOW_UNSUPPORTED_BLOCK",
-      severity: "ERROR",
-      message: `kordoc shadow parser가 지원하지 않는 블록을 반환했습니다: ${sourceType}`,
-      locator: locator(source, type, order),
-      recoverable: false,
-      review_policy: "CONTROL_REVIEW",
-    });
-  }
-  for (const [index, warning] of (parsed.warnings ?? []).entries()) {
-    const value = typeof warning === "string" ? warning : warning?.message ?? "kordoc warning";
-    warnings.push({
-      code: `KORDOC_${String(warning?.code ?? "WARNING").replace(/[^A-Za-z0-9_]/g, "_")}`,
-      severity: "WARN",
-      message: String(value),
-      recoverable: true,
-      review_policy: "CONTROL_REVIEW",
-      affected_block_ids: [],
-      warning_id: crypto.createHash("sha256").update(`${index}:${value}`).digest("hex").slice(0, 32),
-    });
-  }
-  if (!blocks.length) {
-    warnings.push({
-      code: "SHADOW_EMPTY_DOCUMENT",
-      severity: "ERROR",
-      message: "kordoc shadow parser가 본문 블록을 반환하지 않았습니다.",
-      recoverable: false,
-      review_policy: "CONTROL_REVIEW",
-    });
-  }
-  const documentId = `${digest.slice(0, 8)}-${digest.slice(8, 12)}-${digest.slice(12, 16)}-${digest.slice(16, 20)}-${digest.slice(20, 32)}`;
-  process.stdout.write(JSON.stringify({
-    schema_version: "1.1.0",
-    document_id: documentId,
-    evidence_version_id: process.env.KSECPROOF_SHADOW_EVIDENCE_VERSION_ID ?? crypto.randomUUID(),
-    source: {
-      file_name: path.basename(input),
-      mime_type: mime(type),
-      file_type: type,
-      sha256: digest,
-      size_bytes: data.length,
-    },
-    parser: {
-      adapter_id: "kordoc-shadow",
-      package_version: version,
-      upstream_commit: process.env.KSECPROOF_KORDOC_UPSTREAM_COMMIT ?? null,
-      artifact_sha256: process.env.KSECPROOF_KORDOC_ARTIFACT_SHA256 ?? null,
-      options_hash: digest,
-    },
-    metadata: { shadow_source: "kordoc", page_count: parsed.pageCount ?? null },
-    blocks,
-    warnings,
-    statistics: { block_count: blocks.length, warning_count: warnings.length },
-    canonical_hash: "",
-  }));
-} catch (error) {
-  console.error(`kordoc shadow parser failed: ${error instanceof Error ? error.message : error}`);
-  process.exit(2);
+function warningToIR(warning, index) {
+  const code = String(warning?.code ?? "KORDOC_WARNING");
+  const severity = code === "NEEDS_OCR" || code === "OCR_FAILED" ? "ERROR" : "WARN";
+  return {
+    warning_id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+    code,
+    severity,
+    message: String(warning?.message ?? code),
+    details: warning && typeof warning === "object" ? warning : {},
+    recoverable: severity === "WARN",
+    review_policy: severity === "ERROR" ? "CONTROL_REVIEW" : "DOCUMENT_REVIEW",
+  };
 }
+
+function mimeType(fileType) {
+  return fileType === "pdf" ? "application/pdf" : fileType === "hwpx" ? "application/hwp+zip" : "application/x-hwp";
+}
+
+async function main() {
+  if (process.argv.length !== 3) throw new Error("usage: kordoc_shadow.mjs INPUT");
+  const inputPath = process.argv[2];
+  const data = await readFile(inputPath);
+  const fileSha = sha256(data);
+  const kordoc = await loadKordoc();
+  const result = await kordoc.parse(data, {
+    ocr: false,
+    removeHeaderFooter: false,
+    keepEmptyCols: true,
+    keepEmptyParagraphs: true,
+  });
+  if (!result?.success) throw new Error(String(result?.error ?? "kordoc parse failed"));
+  const fileType = String(result.fileType ?? "unknown");
+  if (!FILE_TYPE.has(fileType)) throw new Error(`unsupported kordoc file type: ${fileType}`);
+  const blocks = (Array.isArray(result.blocks) ? result.blocks : [])
+    .map((block, index) => blockToIR(block, fileType, index, index))
+    .filter((block) => block.raw_text || block.table);
+  if (!blocks.length) throw new Error("kordoc returned no text blocks");
+  const warnings = (Array.isArray(result.warnings) ? result.warnings : []).map(warningToIR);
+  const parser = {
+    adapter_id: "kordoc-shadow",
+    package_version: process.env.KSECPROOF_KORDOC_VERSION ?? String(kordoc.VERSION ?? "4.5.0"),
+    upstream_commit: process.env.KSECPROOF_KORDOC_UPSTREAM_COMMIT ?? null,
+    artifact_sha256: process.env.KSECPROOF_KORDOC_ARTIFACT_SHA256 ?? null,
+    options_hash: canonicalHash({ ocr: false, removeHeaderFooter: false, keepEmptyCols: true, keepEmptyParagraphs: true }),
+  };
+  const source = {
+    file_name: inputPath.split(/[\\/]/u).pop(),
+    mime_type: mimeType(fileType),
+    file_type: fileType,
+    sha256: fileSha,
+    size_bytes: data.length,
+  };
+  const ir = {
+    schema_version: "1.1.0",
+    document_id: `${fileSha.slice(0, 8)}-${fileSha.slice(8, 12)}-4${fileSha.slice(13, 16)}-8${fileSha.slice(17, 20)}-${fileSha.slice(20, 32)}`,
+    evidence_version_id: process.env.KSECPROOF_SHADOW_EVIDENCE_VERSION_ID ?? randomUUID(),
+    source,
+    parser,
+    metadata: {
+      ...(result.metadata ?? {}),
+      shadow_source: "kordoc",
+      page_quality: result.pageQuality ?? [],
+    },
+    sections: [],
+    blocks,
+    assets: [],
+    warnings,
+    statistics: {
+      block_count: blocks.length,
+      text_block_count: blocks.filter((block) => block.raw_text).length,
+      warning_count: warnings.length,
+    },
+  };
+  ir.canonical_hash = canonicalHash({ ...ir, source: { ...source } });
+  process.stdout.write(`${JSON.stringify(ir)}\n`);
+}
+
+main().catch((error) => {
+  process.stderr.write(`kordoc shadow parser failed: ${error.message}\n`);
+  process.exitCode = 2;
+});

@@ -13,6 +13,7 @@ import tempfile
 import time
 import zipfile
 import zlib
+from collections import Counter
 from pathlib import Path
 from typing import Protocol
 from uuid import UUID
@@ -104,10 +105,62 @@ def _critical_texts(blocks: list[Block]) -> list[str]:
 
 
 def _shadow_text_matches(primary: list[Block], shadow: DocumentIR) -> bool:
-    """Compare text content while allowing a shadow parser to split paragraphs differently."""
-    return normalize_text(" ".join(_critical_texts(primary))) == normalize_text(
-        " ".join(_critical_texts(shadow.blocks))
+    return compare_parser_outputs(primary, shadow)["matched"]
+
+
+def compare_parser_outputs(primary: list[Block], shadow: DocumentIR) -> dict[str, object]:
+    """Return deterministic, reviewable cross-parser comparison metrics."""
+    primary_text = [normalize_text(item) for item in _critical_texts(primary)]
+    shadow_text = [normalize_text(item) for item in _critical_texts(shadow.blocks)]
+    primary_counter = Counter(token for text in primary_text for token in text.split())
+    shadow_counter = Counter(token for text in shadow_text for token in text.split())
+    total_tokens = sum(primary_counter.values())
+    recalled_tokens = sum((primary_counter & shadow_counter).values())
+    recall = recalled_tokens / total_tokens if total_tokens else 1.0
+    primary_paragraphs = [
+        item.normalized_text for item in primary if item.kind != "table" and item.raw_text
+    ]
+    shadow_paragraphs = [
+        item.normalized_text for item in shadow.blocks if item.kind != "table" and item.raw_text
+    ]
+    shadow_joined = normalize_text(" ".join(shadow_paragraphs))
+    paragraph_matches = sum(
+        item in shadow_joined or any(item == candidate for candidate in shadow_paragraphs)
+        for item in primary_paragraphs
     )
+    paragraph_rate = paragraph_matches / len(primary_paragraphs) if primary_paragraphs else 1.0
+
+    def table_fingerprints(blocks: list[Block]) -> list[tuple[int, int, tuple[str, ...]]]:
+        return sorted(
+            (
+                block.table.rows,
+                block.table.cols,
+                tuple(cell.normalized_text for cell in block.table.cells),
+            )
+            for block in blocks
+            if block.table is not None
+        )
+
+    primary_tables = table_fingerprints(primary)
+    shadow_tables = table_fingerprints(shadow.blocks)
+    anchors = [item for item in primary_text if item][:3] + [item for item in primary_text if item][
+        -3:
+    ]
+    anchor_match = all(item in normalize_text(" ".join(shadow_text)) for item in anchors)
+    matched = (
+        recall == 1.0 and paragraph_rate == 1.0 and primary_tables == shadow_tables and anchor_match
+    )
+    return {
+        "matched": matched,
+        "critical_text_recall": round(recall, 6),
+        "paragraph_alignment_rate": round(paragraph_rate, 6),
+        "table_structure_match": primary_tables == shadow_tables,
+        "critical_anchor_match": anchor_match,
+        "primary_text_blocks": len(primary_text),
+        "shadow_text_blocks": len(shadow_text),
+        "primary_tables": len(primary_tables),
+        "shadow_tables": len(shadow_tables),
+    }
 
 
 def canonical_ir_hash(ir: DocumentIR) -> str:
@@ -175,7 +228,7 @@ class HwpxAdapter:
             names = validate_zip(data, expected_hwpx=True)
             blocks: list[Block] = []
             warnings: list[IRWarning] = []
-            with zipfile.ZipFile(__import__("io").BytesIO(data)) as archive:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 section_names = sorted(
                     (
                         name
@@ -221,7 +274,8 @@ class HwpxAdapter:
                         evidence_version_id=evidence_version_id,
                         command=shadow_command,
                     )
-                    if not _shadow_text_matches(blocks, shadow):
+                    comparison = compare_parser_outputs(blocks, shadow)
+                    if not comparison["matched"]:
                         warnings.append(
                             IRWarning(
                                 code="PARSER_OUTPUT_DIVERGENCE",
@@ -229,6 +283,7 @@ class HwpxAdapter:
                                 message=(
                                     "주 파서와 shadow parser의 critical text anchor가 다릅니다."
                                 ),
+                                details=comparison,
                                 recoverable=False,
                                 review_policy="CONTROL_REVIEW",
                             )
@@ -355,12 +410,8 @@ class HwpxAdapter:
                                 extraction_path=source_name,
                             ),
                             table=TableData(
-                                rows=max(
-                                    (cell.row + cell.row_span for cell in cells), default=0
-                                ),
-                                cols=max(
-                                    (cell.col + cell.col_span for cell in cells), default=0
-                                ),
+                                rows=max((cell.row + cell.row_span for cell in cells), default=0),
+                                cols=max((cell.col + cell.col_span for cell in cells), default=0),
                                 cells=cells,
                             ),
                         )
@@ -464,7 +515,7 @@ class PdfTextAdapter:
     def parse(self, data: bytes, *, evidence_version_id: UUID, file_name: str) -> ParseArtifact:
         warnings: list[IRWarning] = []
         try:
-            reader = PdfReader(__import__("io").BytesIO(data), strict=False)
+            reader = PdfReader(io.BytesIO(data), strict=False)
             if reader.is_encrypted:
                 return ParseArtifact(
                     evidence_version_id=evidence_version_id,
@@ -548,12 +599,14 @@ class PdfTextAdapter:
                         evidence_version_id=evidence_version_id,
                         command=shadow_command,
                     )
-                    if not _shadow_text_matches(blocks, shadow):
+                    comparison = compare_parser_outputs(blocks, shadow)
+                    if not comparison["matched"]:
                         warnings.append(
                             IRWarning(
                                 code="PARSER_OUTPUT_DIVERGENCE",
                                 severity=WarningSeverity.ERROR,
                                 message="PDF 주 파서와 shadow parser의 텍스트가 다릅니다.",
+                                details=comparison,
                                 recoverable=False,
                                 review_policy="CONTROL_REVIEW",
                             )
@@ -924,8 +977,7 @@ def _parse_hwp_section(
             if isinstance(cells, dict) and current_cell_key not in cells:
                 cells[current_cell_key] = TableCell(
                     cell_id=(
-                        f"section-{section_index}-table-{len(table_blocks) - 1}-"
-                        f"cell-{row}-{col}"
+                        f"section-{section_index}-table-{len(table_blocks) - 1}-cell-{row}-{col}"
                     ),
                     row=row,
                     col=col,
@@ -1061,15 +1113,16 @@ class HwpAdapter:
                         evidence_version_id=evidence_version_id,
                         command=shadow_command,
                     )
-                    if not _shadow_text_matches(blocks, shadow):
+                    comparison = compare_parser_outputs(blocks, shadow)
+                    if not comparison["matched"]:
                         warnings.append(
                             IRWarning(
                                 code="PARSER_OUTPUT_DIVERGENCE",
                                 severity=WarningSeverity.ERROR,
                                 message=(
-                                    "HWP 주 파서와 shadow parser의 critical text anchor가 "
-                                    "다릅니다."
+                                    "HWP 주 파서와 shadow parser의 critical text anchor가 다릅니다."
                                 ),
+                                details=comparison,
                                 recoverable=False,
                                 review_policy="CONTROL_REVIEW",
                             )
@@ -1169,9 +1222,7 @@ def _run_shadow_parser(
             "KSECPROOF_SHADOW_LD_PRELOAD",
         }
         environment = {
-            key: value
-            for key, value in os.environ.items()
-            if key in allowed_environment
+            key: value for key, value in os.environ.items() if key in allowed_environment
         }
         if evidence_version_id:
             environment["KSECPROOF_SHADOW_EVIDENCE_VERSION_ID"] = str(evidence_version_id)

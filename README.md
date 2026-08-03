@@ -1,6 +1,10 @@
 # K-SecProof
 
-K-SecProof is a rules-centered Technical Alpha for pre-checking Korean security evidence documents. It keeps parser output, deterministic facts, rule findings, human review, and report snapshots separate so an automatic proposal cannot be mistaken for an official certification decision.
+K-SecProof is a rules-centered document evidence pre-checker. The checkout
+contains the Rules MVP/Pilot lifecycle contracts—criteria execution, review,
+retention and two-person destruction, audit checkpoints, offline install/
+rollback, and recovery tooling—while release activation remains fail-closed
+until institution evidence is supplied.
 
 ## Local run
 

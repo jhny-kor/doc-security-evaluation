@@ -7,10 +7,12 @@ import os
 import shlex
 import subprocess
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
+from .auth import password_hash, verify_password
 from .canonical import canonical_hash, sha256_bytes
 from .criteria import (
     bundled_framework_pack_path,
@@ -28,6 +30,7 @@ from .domain import (
     AssessmentPeriod,
     AssessmentRun,
     ControlAssessment,
+    DestructionRequest,
     EvidenceLink,
     EvidenceVersion,
     ExecutionManifest,
@@ -36,8 +39,10 @@ from .domain import (
     ParseState,
     Project,
     RemediationRequest,
+    RetentionPolicy,
     ReviewDecision,
     ReviewState,
+    UserAccount,
     Verdict,
     WarningSeverity,
     utcnow,
@@ -161,8 +166,10 @@ class KSecProofService:
         paths: list[Path] = [default_pack_path()]
         for definition in framework_catalog():
             configured = os.getenv(definition["criteria_pack_env"])
-            candidate = Path(configured) if configured else bundled_framework_pack_path(
-                definition["criteria_pack_id"]
+            candidate = (
+                Path(configured)
+                if configured
+                else bundled_framework_pack_path(definition["criteria_pack_id"])
             )
             if candidate:
                 paths.append(candidate)
@@ -685,9 +692,7 @@ class KSecProofService:
                             "review_state": assessment.review_state.value
                             if assessment
                             else "MANUAL_REVIEW_REQUIRED",
-                            "assessment_id": str(assessment.assessment_id)
-                            if assessment
-                            else None,
+                            "assessment_id": str(assessment.assessment_id) if assessment else None,
                             "proposal_reason": assessment.proposal_reason
                             if assessment
                             else "실행된 기준팩 결과가 없습니다.",
@@ -722,17 +727,15 @@ class KSecProofService:
                         "이 프로젝트에서 선택하지 않은 평가 기준입니다."
                         if not selected
                         else (
-                        "승인된 실행 기준팩이 등록되지 않아 공식 기준별 준수 여부를 "
-                        "산출하지 않았습니다."
+                            "승인된 실행 기준팩이 등록되지 않아 공식 기준별 준수 여부를 "
+                            "산출하지 않았습니다."
                         )
                     ),
                 }
             )
 
         common_items = [
-            item
-            for item in assessment_items
-            if item.framework_id == COMMON_QUALITY_FRAMEWORK_ID
+            item for item in assessment_items if item.framework_id == COMMON_QUALITY_FRAMEWORK_ID
         ]
         common_controls = [item.model_dump(mode="json") for item in common_items]
         return {
@@ -760,6 +763,340 @@ class KSecProofService:
         except Exception as exc:
             raise ServiceError("PERSISTENCE_FAILED", "상태 저장에 실패했습니다.", 503) from exc
 
+    def list_users(self) -> list[UserAccount]:
+        return sorted(self.store.users.values(), key=lambda item: item.user_id)
+
+    def create_user(
+        self,
+        actor_id: str,
+        *,
+        role: str,
+        user_id: str,
+        password: str,
+        roles: list[str],
+        display_name: str = "",
+        expires_at: Any | None = None,
+    ) -> UserAccount:
+        if role != "admin":
+            raise ServiceError("FORBIDDEN", "사용자 등록은 관리자만 수행할 수 있습니다.", 403)
+        user_id = user_id.strip()
+        roles = list(dict.fromkeys(item.strip() for item in roles))
+        if not user_id or len(user_id) > 100 or any(ord(char) < 32 for char in user_id):
+            raise ServiceError("INVALID_USER_ID", "사용자 ID가 올바르지 않습니다.", 400)
+        if user_id in self.store.users:
+            raise ServiceError("USER_EXISTS", "이미 등록된 사용자입니다.", 409)
+        if any(item not in {"operator", "reviewer", "admin", "auditor"} for item in roles):
+            raise ServiceError("INVALID_ROLE", "지원하지 않는 역할입니다.", 400)
+        try:
+            encoded = password_hash(password)
+        except ValueError as exc:
+            raise ServiceError("INVALID_PASSWORD", "비밀번호가 올바르지 않습니다.", 400) from exc
+        account = UserAccount(
+            user_id=user_id,
+            display_name=display_name,
+            password_hash=encoded,
+            roles=roles,  # type: ignore[arg-type]
+            expires_at=expires_at,
+        )
+        self.store.users[user_id] = account
+        self.store.audit.append(
+            "USER_CREATED", actor_id, {"user_id": user_id, "roles": roles}, None
+        )
+        self._flush()
+        return account
+
+    def update_user(
+        self,
+        actor_id: str,
+        user_id: str,
+        *,
+        role: str,
+        roles: list[str] | None = None,
+        display_name: str | None = None,
+        password: str | None = None,
+        active: bool | None = None,
+        expires_at: Any | None = None,
+    ) -> UserAccount:
+        if role != "admin":
+            raise ServiceError("FORBIDDEN", "사용자 변경은 관리자만 수행할 수 있습니다.", 403)
+        account = self.store.users.get(user_id)
+        if not account:
+            raise ServiceError("NOT_FOUND", "사용자를 찾을 수 없습니다.", 404)
+        if roles is not None:
+            normalized = list(dict.fromkeys(item.strip() for item in roles))
+            if not normalized or any(
+                item not in {"operator", "reviewer", "admin", "auditor"} for item in normalized
+            ):
+                raise ServiceError("INVALID_ROLE", "지원하지 않는 역할입니다.", 400)
+            if "admin" in account.roles and "admin" not in normalized:
+                active_admins = sum(
+                    item.active and "admin" in item.roles
+                    for item in self.store.users.values()
+                    if item.user_id != user_id
+                )
+                if active_admins == 0:
+                    raise ServiceError(
+                        "LAST_ADMIN", "마지막 관리자 역할을 제거할 수 없습니다.", 409
+                    )
+            account.roles = normalized  # type: ignore[assignment]
+        if display_name is not None:
+            account.display_name = display_name
+        if password is not None:
+            try:
+                account.password_hash = password_hash(password)
+            except ValueError as exc:
+                raise ServiceError(
+                    "INVALID_PASSWORD", "비밀번호가 올바르지 않습니다.", 400
+                ) from exc
+            account.failed_login_count = 0
+            account.locked_until = None
+        if active is False and account.user_id == actor_id:
+            raise ServiceError("SELF_LOCKOUT", "현재 사용자를 비활성화할 수 없습니다.", 409)
+        if active is not None:
+            account.active = active
+        if expires_at is not None:
+            account.expires_at = expires_at
+        account.updated_at = utcnow()
+        self.store.audit.append("USER_UPDATED", actor_id, {"user_id": user_id}, None)
+        self._flush()
+        return account
+
+    def authenticate_user(self, user_id: str, role: str, password: str) -> bool:
+        account = self.store.users.get(user_id)
+        if not account:
+            return False
+        now = utcnow()
+        if not account.active or (account.expires_at and account.expires_at <= now):
+            raise ServiceError("AUTH_FAILED", "사용자 인증에 실패했습니다.", 401)
+        if account.locked_until and account.locked_until > now:
+            raise ServiceError("AUTH_LOCKED", "사용자 계정이 일시 잠겼습니다.", 423)
+        if role not in account.roles or not verify_password(password, account.password_hash):
+            account.failed_login_count += 1
+            if account.failed_login_count >= 5:
+                account.locked_until = now + timedelta(minutes=15)
+            account.updated_at = now
+            self._flush()
+            raise ServiceError("AUTH_FAILED", "사용자 인증에 실패했습니다.", 401)
+        account.failed_login_count = 0
+        account.locked_until = None
+        account.updated_at = now
+        self._flush()
+        return True
+
+    def create_retention_policy(
+        self,
+        actor_id: str,
+        *,
+        role: str,
+        policy_id: str,
+        name: str,
+        retention_days: int,
+        legal_hold: bool = False,
+        destruction_requires_two_person: bool = True,
+        object_deletion_enabled: bool = False,
+    ) -> RetentionPolicy:
+        if role != "admin":
+            raise ServiceError("FORBIDDEN", "보존정책 등록은 관리자만 수행할 수 있습니다.", 403)
+        if policy_id in self.store.retention_policies:
+            raise ServiceError("RETENTION_POLICY_EXISTS", "이미 등록된 보존정책입니다.", 409)
+        policy = RetentionPolicy(
+            policy_id=policy_id,
+            name=name,
+            retention_days=retention_days,
+            legal_hold=legal_hold,
+            destruction_requires_two_person=destruction_requires_two_person,
+            object_deletion_enabled=object_deletion_enabled,
+            created_by=actor_id,
+        )
+        self.store.retention_policies[policy_id] = policy
+        self.store.audit.append(
+            "RETENTION_POLICY_CREATED", actor_id, {"policy_id": policy_id}, None
+        )
+        self._flush()
+        return policy
+
+    def get_retention_policy(
+        self, project_id: UUID, actor_id: str, *, role: str
+    ) -> RetentionPolicy | None:
+        project = self.assert_access(project_id, actor_id, role=role)
+        if not project.retention_policy_id:
+            return None
+        return self.store.retention_policies.get(project.retention_policy_id)
+
+    def request_destruction(
+        self,
+        project_id: UUID,
+        actor_id: str,
+        *,
+        role: str,
+        reason: str,
+        evidence_version_ids: list[UUID] | None = None,
+    ) -> DestructionRequest:
+        project = self.assert_access(project_id, actor_id, role=role)
+        if role not in {"operator", "reviewer", "admin"}:
+            raise ServiceError("FORBIDDEN", "파기 요청 권한이 없습니다.", 403)
+        policy = self.store.retention_policies.get(project.retention_policy_id or "")
+        if not policy:
+            raise ServiceError(
+                "RETENTION_POLICY_REQUIRED", "파기에는 프로젝트 보존정책이 필요합니다.", 409
+            )
+        selected_ids = list(dict.fromkeys(evidence_version_ids or []))
+        project_evidence_ids = {
+            item.evidence_version_id for item in self.store.project_evidence(project_id)
+        }
+        if any(item not in project_evidence_ids for item in selected_ids):
+            raise ServiceError(
+                "EVIDENCE_PROJECT_MISMATCH", "프로젝트 증적만 파기할 수 있습니다.", 400
+            )
+        targets = self._destruction_targets(project_id, selected_ids)
+        state = "BLOCKED_LEGAL_HOLD" if policy.legal_hold else (
+            "BLOCKED_RETENTION"
+            if self._retention_blockers(targets, policy)
+            else "REQUESTED"
+        )
+        item = DestructionRequest(
+            project_id=project_id,
+            evidence_version_ids=selected_ids,
+            requested_by=actor_id,
+            reason=reason,
+            state=state,
+        )
+        self.store.destruction_requests[item.request_id] = item
+        self.store.audit.append(
+            "DESTRUCTION_REQUESTED",
+            actor_id,
+            {
+                "request_id": str(item.request_id),
+                "state": state,
+                "evidence_version_ids": [str(value) for value in selected_ids],
+                "sha256": [value.sha256 for value in targets],
+            },
+            project_id,
+        )
+        self._flush()
+        return item
+
+    def approve_destruction(
+        self, request_id: UUID, actor_id: str, *, role: str
+    ) -> DestructionRequest:
+        item = self.store.destruction_requests.get(request_id)
+        if not item:
+            raise ServiceError("NOT_FOUND", "파기 요청을 찾을 수 없습니다.", 404)
+        self.assert_access(item.project_id, actor_id, role=role)
+        project = self.store.get_project(item.project_id)
+        policy = self.store.retention_policies.get(project.retention_policy_id or "")
+        if not policy:
+            raise ServiceError("RETENTION_POLICY_REQUIRED", "보존정책을 찾을 수 없습니다.", 409)
+        if policy.destruction_requires_two_person:
+            if role not in {"reviewer", "admin"}:
+                raise ServiceError("FORBIDDEN", "파기 승인은 검토자만 수행할 수 있습니다.", 403)
+            if actor_id == item.requested_by:
+                raise ServiceError(
+                    "DESTRUCTION_APPROVAL_INVALID", "독립된 두 번째 승인이 필요합니다.", 409
+                )
+        elif role != "admin":
+            raise ServiceError("FORBIDDEN", "단독 파기 승인은 관리자만 수행할 수 있습니다.", 403)
+        if item.state == "BLOCKED_LEGAL_HOLD":
+            raise ServiceError("LEGAL_HOLD", "법적 보존 상태에서는 파기할 수 없습니다.", 409)
+        if item.state == "BLOCKED_RETENTION":
+            blockers = self._retention_blockers(
+                self._destruction_targets(item.project_id, item.evidence_version_ids), policy
+            )
+            if blockers:
+                raise ServiceError(
+                    "RETENTION_NOT_ELAPSED",
+                    "보존기간이 끝나지 않은 증적은 파기할 수 없습니다.",
+                    409,
+                    details={"evidence_version_ids": [str(value) for value in blockers]},
+                )
+            item.state = "REQUESTED"
+        if item.state != "REQUESTED":
+            raise ServiceError(
+                "DESTRUCTION_APPROVAL_INVALID", "독립된 두 번째 승인이 필요합니다.", 409
+            )
+        item.approved_by.append(actor_id)
+        item.state = "APPROVED"
+        item.approved_at = utcnow()
+        self.store.audit.append(
+            "DESTRUCTION_APPROVED", actor_id, {"request_id": str(request_id)}, item.project_id
+        )
+        self._flush()
+        return item
+
+    def execute_destruction(
+        self, request_id: UUID, actor_id: str, *, role: str
+    ) -> DestructionRequest:
+        item = self.store.destruction_requests.get(request_id)
+        if not item:
+            raise ServiceError("NOT_FOUND", "파기 요청을 찾을 수 없습니다.", 404)
+        self.assert_access(item.project_id, actor_id, role=role)
+        if role != "admin" or item.state != "APPROVED":
+            raise ServiceError(
+                "DESTRUCTION_EXECUTION_INVALID", "승인된 관리자만 파기할 수 있습니다.", 409
+            )
+        project = self.store.get_project(item.project_id)
+        policy = self.store.retention_policies.get(project.retention_policy_id or "")
+        if not policy or not policy.object_deletion_enabled:
+            raise ServiceError(
+                "DESTRUCTION_DISABLED", "보존정책에서 객체 파기를 허용하지 않았습니다.", 409
+            )
+        if policy.legal_hold:
+            raise ServiceError("LEGAL_HOLD", "법적 보존 상태에서는 파기할 수 없습니다.", 409)
+        evidence_items = self._destruction_targets(item.project_id, item.evidence_version_ids)
+        blockers = self._retention_blockers(evidence_items, policy)
+        if blockers:
+            raise ServiceError(
+                "RETENTION_NOT_ELAPSED",
+                "보존기간이 끝나지 않은 증적은 파기할 수 없습니다.",
+                409,
+                details={"evidence_version_ids": [str(value) for value in blockers]},
+            )
+        if policy.destruction_requires_two_person and (
+            actor_id == item.requested_by or actor_id in item.approved_by
+        ):
+            raise ServiceError(
+                "DESTRUCTION_APPROVAL_INVALID", "독립된 두 번째 실행자가 필요합니다.", 409
+            )
+        deleted_hashes: list[str] = []
+        for evidence in evidence_items:
+            if evidence.ingest_status != "DELETED":
+                try:
+                    self.store.objects.delete(evidence.object_id)
+                except FileNotFoundError:
+                    pass
+                evidence.ingest_status = "DELETED"
+            deleted_hashes.append(evidence.sha256)
+        item.state = "EXECUTED"
+        item.executed_at = utcnow()
+        self.store.audit.append(
+            "DESTRUCTION_EXECUTED",
+            actor_id,
+            {"request_id": str(request_id), "sha256": deleted_hashes},
+            item.project_id,
+        )
+        self._flush()
+        return item
+
+    def _destruction_targets(
+        self, project_id: UUID, evidence_version_ids: list[UUID]
+    ) -> list[EvidenceVersion]:
+        selected = set(evidence_version_ids)
+        evidence_items = self.store.project_evidence(project_id)
+        return [
+            item
+            for item in evidence_items
+            if not selected or item.evidence_version_id in selected
+        ]
+
+    @staticmethod
+    def _retention_blockers(
+        evidence_items: list[EvidenceVersion], policy: RetentionPolicy
+    ) -> list[UUID]:
+        cutoff = utcnow() - timedelta(days=policy.retention_days)
+        return [
+            item.evidence_version_id for item in evidence_items if item.created_at > cutoff
+        ]
+
     def create_project(self, project: Project, actor_id: str) -> Project:
         if self.criteria_pack is None:
             raise ServiceError(
@@ -773,12 +1110,21 @@ class KSecProofService:
         reviewers = list(dict.fromkeys(item.strip() for item in project.reviewer_user_ids))
         if any(not item or len(item) > 100 for item in reviewers):
             raise ServiceError("INVALID_USER_ID", "검토자 사용자 ID가 올바르지 않습니다.", 400)
-        if any(
-            any(ord(char) < 32 or ord(char) == 127 for char in item) for item in reviewers
-        ):
+        if any(any(ord(char) < 32 or ord(char) == 127 for char in item) for item in reviewers):
             raise ServiceError("INVALID_USER_ID", "검토자 사용자 ID가 올바르지 않습니다.", 400)
         if any(not item.strip() or len(item) > 500 for item in project.assets):
             raise ServiceError("INVALID_ASSET", "자산 목록 항목이 올바르지 않습니다.", 400)
+        if (
+            os.getenv("KSECPROOF_REPORT_STAGE", "TECHNICAL_ALPHA").strip().upper()
+            in {"RULES_MVP", "PILOT"}
+            and project.retention_policy_id
+            and project.retention_policy_id not in self.store.retention_policies
+        ):
+            raise ServiceError(
+                "RETENTION_POLICY_NOT_FOUND",
+                "프로젝트에 등록되지 않은 보존정책이 연결되어 있습니다.",
+                400,
+            )
         project.reviewer_user_ids = reviewers
         project.assets = list(dict.fromkeys(item.strip() for item in project.assets))
         project.framework_ids = selected
@@ -863,7 +1209,19 @@ class KSecProofService:
                 )
             project.data_classification = data_classification  # type: ignore[assignment]
         if retention_policy_id is not None:
-            project.retention_policy_id = retention_policy_id.strip() or None
+            normalized_policy_id = retention_policy_id.strip() or None
+            if (
+                os.getenv("KSECPROOF_REPORT_STAGE", "TECHNICAL_ALPHA").strip().upper()
+                in {"RULES_MVP", "PILOT"}
+                and normalized_policy_id
+                and normalized_policy_id not in self.store.retention_policies
+            ):
+                raise ServiceError(
+                    "RETENTION_POLICY_NOT_FOUND",
+                    "프로젝트에 등록되지 않은 보존정책이 연결되어 있습니다.",
+                    400,
+                )
+            project.retention_policy_id = normalized_policy_id
         if reviewer_user_ids is not None:
             reviewers = list(dict.fromkeys(item.strip() for item in reviewer_user_ids))
             if any(not item or len(item) > 100 for item in reviewers):
@@ -925,8 +1283,10 @@ class KSecProofService:
             raise ServiceError(
                 "FORBIDDEN", "프로젝트 소유자 또는 관리자만 ACL을 변경할 수 있습니다.", 403
             )
-        if not member_id.strip() or len(member_id) > 100 or any(
-            ord(char) < 32 or ord(char) == 127 for char in member_id
+        if (
+            not member_id.strip()
+            or len(member_id) > 100
+            or any(ord(char) < 32 or ord(char) == 127 for char in member_id)
         ):
             raise ServiceError("INVALID_USER_ID", "사용자 ID가 올바르지 않습니다.", 400)
         if member_role not in {"operator", "reviewer", "auditor"}:
@@ -975,7 +1335,7 @@ class KSecProofService:
                     raise ServiceError(
                         "QUARANTINE_HASH_MISMATCH", "격리 파일 hash가 일치하지 않습니다.", 400
                     )
-                detect_bytes(quarantined)
+                detected = detect_bytes(quarantined)
                 scan_status = antivirus_scan(quarantined)
         except ServiceError:
             raise
@@ -1023,6 +1383,8 @@ class KSecProofService:
             sha256=sha256,
             size_bytes=len(data),
             scan_status=scan_status,
+            encrypted=detected.encrypted,
+            drm_blocked=detected.drm_blocked,
             supersedes_version_id=supersedes_version_id,
         )
         self.store.add_evidence(version)
@@ -1076,8 +1438,10 @@ class KSecProofService:
         if not locator.points_to_source():
             raise ServiceError("INVALID_LOCATOR", "근거 링크에는 원본 위치가 필요합니다.", 400)
         artifact = self.store.artifacts.get(evidence_version_id)
-        if not artifact or not artifact.ir or not any(
-            block.locator == locator for block in artifact.ir.blocks
+        if (
+            not artifact
+            or not artifact.ir
+            or not any(block.locator == locator for block in artifact.ir.blocks)
         ):
             raise ServiceError(
                 "INVALID_LOCATOR", "근거 위치를 원본 IR에서 재생할 수 없습니다.", 409
@@ -1305,6 +1669,7 @@ class KSecProofService:
         role: str = "operator",
         selected_control_ids: list[str] | None = None,
         parent_run_id: UUID | None = None,
+        retry_of_run_id: UUID | None = None,
     ) -> AssessmentRun:
         project = self.assert_access(project_id, actor_id, role=role)
         if project.status == "ARCHIVED":
@@ -1322,6 +1687,12 @@ class KSecProofService:
                 raise ServiceError(
                     "PROJECT_RETENTION_POLICY_REQUIRED",
                     "Rules MVP/Pilot 실행에는 보존정책이 필요합니다.",
+                    409,
+                )
+            if project.retention_policy_id not in self.store.retention_policies:
+                raise ServiceError(
+                    "RETENTION_POLICY_NOT_FOUND",
+                    "프로젝트에 등록되지 않은 보존정책이 연결되어 있습니다.",
                     409,
                 )
         selected = list(dict.fromkeys(item.strip() for item in (selected_control_ids or [])))
@@ -1369,6 +1740,7 @@ class KSecProofService:
                 framework_ids=list(project.framework_ids),
                 selected_control_ids=selected,
                 parent_run_id=parent_run_id,
+                retry_of_run_id=retry_of_run_id,
             )
             self.store.add_run(run)
             self.store.audit.append(
@@ -1399,6 +1771,7 @@ class KSecProofService:
             framework_ids=list(project.framework_ids),
             selected_control_ids=selected,
             parent_run_id=parent_run_id,
+            retry_of_run_id=retry_of_run_id,
         )
         self.store.add_run(run)
         return self._execute_run(run, actor_id, idem)
@@ -1408,15 +1781,139 @@ class KSecProofService:
         if not run:
             raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
         self.assert_access(run.project_id, actor_id, role=role)
+        if run.state == "CANCELLED":
+            return run
         return self._execute_run(run, actor_id, None)
+
+    def cancel_run(self, run_id: UUID, actor_id: str, *, role: str = "operator") -> AssessmentRun:
+        run = self.store.runs.get(run_id)
+        if not run:
+            raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
+        project = self.assert_access(run.project_id, actor_id, role=role)
+        if role not in {"operator", "admin"} and actor_id != project.owner_user_id:
+            raise ServiceError("FORBIDDEN", "실행 취소 권한이 없습니다.", 403)
+        if run.state in {"SUCCEEDED", "FAILED_PERMANENT", "CANCELLED"}:
+            raise ServiceError(
+                "RUN_NOT_CANCELLABLE", "현재 실행 상태에서는 취소할 수 없습니다.", 409
+            )
+        run.cancelled_by = actor_id
+        run.cancel_requested_at = utcnow()
+        if run.state == "PENDING":
+            run.state = "CANCELLED"
+            run.finished_at = run.cancel_requested_at
+        else:
+            run.state = "CANCEL_REQUESTED"
+        self.store.audit.append(
+            "RUN_CANCEL_REQUESTED",
+            actor_id,
+            {"run_id": str(run_id), "state": run.state},
+            project.project_id,
+        )
+        self._flush()
+        return run
+
+    def retry_run(self, run_id: UUID, actor_id: str, *, role: str = "operator") -> AssessmentRun:
+        run = self.store.runs.get(run_id)
+        if not run:
+            raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
+        project = self.assert_access(run.project_id, actor_id, role=role)
+        if run.state not in {"FAILED_PERMANENT", "CANCELLED"}:
+            raise ServiceError("RUN_NOT_RETRYABLE", "실패·취소된 실행만 재시도할 수 있습니다.", 409)
+        retry = self.run_project(
+            project.project_id,
+            actor_id,
+            role=role,
+            selected_control_ids=run.selected_control_ids,
+            retry_of_run_id=run.run_id,
+        )
+        self.store.audit.append(
+            "RUN_RETRIED",
+            actor_id,
+            {"run_id": str(retry.run_id), "retry_of_run_id": str(run_id)},
+            project.project_id,
+        )
+        self._flush()
+        return retry
+
+    def project_summary(
+        self, project_id: UUID, actor_id: str, *, role: str = "operator"
+    ) -> dict[str, Any]:
+        project = self.assert_access(project_id, actor_id, role=role)
+        runs = [item for item in self.store.runs.values() if item.project_id == project_id]
+        run_ids = {item.run_id for item in runs}
+        assessments = [
+            self.store.effective_assessment(item.assessment_id)
+            for item in self.store.assessments.values()
+            if item.run_id in run_ids
+        ]
+        return {
+            "project": project.model_dump(mode="json", exclude={"owner_user_id"}),
+            "counts": {
+                "evidence": len(self.store.project_evidence(project_id)),
+                "parsed": sum(
+                    item.parse_state == ParseState.PARSED
+                    for item in self.store.project_evidence(project_id)
+                ),
+                "runs": len(runs),
+                "assessments": len(assessments),
+                "manual_review": sum(
+                    item.review_state == ReviewState.MANUAL_REVIEW_REQUIRED for item in assessments
+                ),
+                "findings": sum(bool(item.finding_ids) for item in assessments),
+            },
+            "latest_run": max(runs, key=lambda item: item.created_at).model_dump(mode="json")
+            if runs
+            else None,
+        }
+
+    def update_finding(
+        self,
+        finding_id: UUID,
+        actor_id: str,
+        *,
+        role: str,
+        state: str | None = None,
+        assignee_id: str | None = None,
+        due_date: Any | None = None,
+    ) -> Any:
+        finding = self.store.findings.get(finding_id)
+        if not finding:
+            raise ServiceError("NOT_FOUND", "Finding을 찾을 수 없습니다.", 404)
+        assessment = next(
+            (item for item in self.store.assessments.values() if finding_id in item.finding_ids),
+            None,
+        )
+        if not assessment:
+            raise ServiceError("NOT_FOUND", "Finding의 평가를 찾을 수 없습니다.", 404)
+        project = self._assessment_project(assessment.assessment_id)
+        self.assert_access(project.project_id, actor_id, role=role)
+        if role not in {"reviewer", "admin"}:
+            raise ServiceError("FORBIDDEN", "Finding 변경은 검토자만 수행할 수 있습니다.", 403)
+        if state is not None:
+            if state not in {"OPEN", "ACKNOWLEDGED", "RESOLVED", "WONT_FIX"}:
+                raise ServiceError(
+                    "INVALID_FINDING_STATE", "지원하지 않는 Finding 상태입니다.", 400
+                )
+            finding.state = state  # type: ignore[assignment]
+        if assignee_id is not None:
+            finding.assignee_id = assignee_id.strip() or None
+        if due_date is not None:
+            finding.due_date = due_date
+        finding.updated_at = utcnow()
+        self.store.audit.append(
+            "FINDING_UPDATED",
+            actor_id,
+            {"finding_id": str(finding_id), "state": finding.state},
+            project.project_id,
+        )
+        self._flush()
+        return finding
 
     def _read_verified_evidence(self, evidence: EvidenceVersion) -> bytes:
         try:
             data = self.store.objects.read(evidence.object_id)
         except Exception as exc:
-            raise ServiceError(
-                "OBJECT_READ_FAILED", "증적 원본을 읽을 수 없습니다.", 503
-            ) from exc
+            raise ServiceError("OBJECT_READ_FAILED", "증적 원본을 읽을 수 없습니다.", 503) from exc
         if sha256_bytes(data) != evidence.sha256:
             raise ServiceError(
                 "OBJECT_HASH_MISMATCH", "증적 원본 hash가 저장된 값과 다릅니다.", 503
@@ -1424,11 +1921,27 @@ class KSecProofService:
         return data
 
     def _execute_run(self, run: AssessmentRun, actor_id: str, idem: str | None) -> AssessmentRun:
+        if run.state in {"CANCEL_REQUESTED", "CANCELLED"}:
+            run.state = "CANCELLED"
+            run.finished_at = run.finished_at or utcnow()
+            self._flush()
+            return run
         try:
             return self._execute_run_body(run, actor_id, idem)
-        except ServiceError:
+        except ServiceError as exc:
+            if run.state == "CANCEL_REQUESTED":
+                run.state = "CANCELLED"
+                run.finished_at = utcnow()
+                self.store.audit.append(
+                    "RUN_CANCELLED",
+                    actor_id,
+                    {"run_id": str(run.run_id)},
+                    run.project_id,
+                )
+                self._flush()
+                return run
             self._mark_run_failed(run, actor_id, "RUN_FAILED")
-            raise
+            raise exc
         except Exception as exc:
             self._mark_run_failed(run, actor_id, "RUN_FAILED")
             raise ServiceError("RUN_FAILED", "실행 중 오류가 발생했습니다.", 500) from exc
@@ -1567,9 +2080,7 @@ class KSecProofService:
                             "KSECPROOF_PDF_SHADOW_COMMAND": os.getenv(
                                 "KSECPROOF_PDF_SHADOW_COMMAND", ""
                             ),
-                            "KSECPROOF_KORDOC_PACKAGE": os.getenv(
-                                "KSECPROOF_KORDOC_PACKAGE", ""
-                            ),
+                            "KSECPROOF_KORDOC_PACKAGE": os.getenv("KSECPROOF_KORDOC_PACKAGE", ""),
                             "KSECPROOF_RHWP_UPSTREAM_COMMIT": os.getenv(
                                 "KSECPROOF_RHWP_UPSTREAM_COMMIT", ""
                             ),
@@ -1663,8 +2174,7 @@ class KSecProofService:
                 "DocumentIR이 업로드 원본과 암호학적으로 일치하지 않습니다.",
             )
         if any(
-            not block.provenance.parser_id
-            or not block.provenance.extraction_path
+            not block.provenance.parser_id or not block.provenance.extraction_path
             for block in ir.blocks
         ):
             return KSecProofService._parser_failure(
@@ -1685,6 +2195,8 @@ class KSecProofService:
         facts = {}
         parser_meta: list[dict[str, str | None]] = []
         for evidence in self.store.project_evidence(project.project_id):
+            if run.state == "CANCEL_REQUESTED":
+                raise ServiceError("RUN_CANCELLED", "실행 취소가 요청되었습니다.", 409)
             data = self._read_verified_evidence(evidence)
             artifact = self._parse_evidence(
                 data,
@@ -1705,9 +2217,7 @@ class KSecProofService:
                 {
                     "adapter_id": artifact.adapter_id,
                     "version": artifact.adapter_version,
-                    "artifact_sha256": artifact.ir.parser.artifact_sha256
-                    if artifact.ir
-                    else None,
+                    "artifact_sha256": artifact.ir.parser.artifact_sha256 if artifact.ir else None,
                 }
             )
             if artifact.ir:
@@ -1805,9 +2315,7 @@ class KSecProofService:
             self.store.links[item.link_id] = item
         run.rule_trace = rule_results
         finished = utcnow()
-        schema_root = Path(
-            os.getenv("KSECPROOF_SCHEMA_ROOT", str(Path.cwd() / "migrations"))
-        )
+        schema_root = Path(os.getenv("KSECPROOF_SCHEMA_ROOT", str(Path.cwd() / "migrations")))
         manifest = ExecutionManifest(
             run_id=run.run_id,
             project_snapshot_hash=canonical_hash(
@@ -1837,7 +2345,7 @@ class KSecProofService:
                 if item["framework_id"] in project.framework_ids
             ],
             application_hash=_file_set_hash(Path(__file__).resolve().parent, (".py",)),
-            db_schema_version=getattr(self.store, "schema_version", "007"),
+            db_schema_version=getattr(self.store, "schema_version", "008"),
             db_schema_hash=_file_set_hash(schema_root, (".sql",)),
             parsers=parser_meta,
             fact_extractors=[
@@ -1855,9 +2363,7 @@ class KSecProofService:
                     for framework_id, pack in loaded_packs
                 ]
             ),
-            rule_trace_hash=canonical_hash(
-                [item.model_dump(mode="json") for item in rule_results]
-            ),
+            rule_trace_hash=canonical_hash([item.model_dump(mode="json") for item in rule_results]),
             started_at=run.created_at,
             finished_at=finished,
         )

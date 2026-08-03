@@ -165,7 +165,8 @@ def _attach_trace(
     )
     finding = (
         result.finding.model_dump(
-            mode="json", exclude={"finding_id", "source_fact_ids", "evidence_link_ids"}
+            mode="json",
+            exclude={"finding_id", "source_fact_ids", "evidence_link_ids", "updated_at"},
         )
         if result.finding
         else None

@@ -49,8 +49,7 @@ def _release_missing(names: set[str]) -> list[str]:
             any(token in name for token in ("av", "clamav", ".cvd")) for name in lowered
         ),
         "oci_digest": lambda: any(
-            any(token in name for token in ("oci", "image-digest", "container"))
-            for name in lowered
+            any(token in name for token in ("oci", "image-digest", "container")) for name in lowered
         ),
         "sbom": lambda: any("sbom" in name for name in lowered),
         "license_notice": lambda: any(
@@ -65,6 +64,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--artifact", action="append", type=Path, default=[])
     parser.add_argument("--target-platform", default="x86_64-linux")
+    parser.add_argument("--version", default="0.1.0")
     parser.add_argument(
         "--release",
         action="store_true",
@@ -97,6 +97,20 @@ def main() -> int:
         entries.append(
             {"name": target.name, "sha256": digest(target), "size": str(target.stat().st_size)}
         )
+    operations_source = Path(__file__).with_name("offline_bundle.py")
+    operations_target = output / operations_source.name
+    if operations_target.name in seen_names:
+        parser.error(
+            f"artifact name is reserved by the offline operations tool: {operations_target.name}"
+        )
+    shutil.copy2(operations_source, operations_target)
+    entries.append(
+        {
+            "name": operations_target.name,
+            "sha256": digest(operations_target),
+            "size": str(operations_target.stat().st_size),
+        }
+    )
     if args.release:
         missing = _release_missing(seen_names)
         if missing:
@@ -104,6 +118,7 @@ def main() -> int:
     manifest = {
         "format": "ksecproof-offline-bundle-v1",
         "profile": "RELEASE" if args.release else "TECHNICAL_ALPHA",
+        "version": args.version,
         "platform": args.target_platform,
         "builder_machine": platform.machine(),
         "platform_verified": (

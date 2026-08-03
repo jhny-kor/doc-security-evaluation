@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Offline metadata snapshots and restore rehearsal checks.
+"""Local backup metadata, PostgreSQL backup, and restore rehearsal checks.
 
-This module never contacts a database, object store, or KMS.  Snapshot inputs
-are already-exported local files/directories supplied by an operator.
+The default snapshot/restore-verification paths use operator-supplied local
+files.  The explicit ``live-*`` commands invoke only local PostgreSQL client
+tools with an operator-supplied database URL; they do not contact any other
+service.
 """
 
 from __future__ import annotations
@@ -10,6 +12,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import shutil
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -47,10 +52,14 @@ def _entry(kind: str, source_root: Path, path: Path, snapshot_id: str) -> dict[s
 
 
 def snapshot_metadata(
-    *, postgres: Path | None = None, objects: Path | None = None, keys: Path | None = None
+    *,
+    postgres: Path | None = None,
+    objects: Path | None = None,
+    keys: Path | None = None,
+    snapshot_id: str | None = None,
 ) -> dict[str, Any]:
     sources = {"postgres": postgres, "objects": objects, "keys": keys}
-    snapshot_id = str(uuid4())
+    snapshot_id = snapshot_id or str(uuid4())
     entries: list[dict[str, Any]] = []
     for kind, source in sources.items():
         if source is not None:
@@ -65,6 +74,67 @@ def snapshot_metadata(
         "supplied_kinds": [kind for kind, source in sources.items() if source is not None],
         "complete": all(source is not None for source in sources.values()),
     }
+
+
+def _run_postgres_command(command: list[str], *, timeout: float = 3_600.0) -> None:
+    executable = shutil.which(command[0])
+    if not executable:
+        raise ValueError(f"required PostgreSQL tool is not installed: {command[0]}")
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if key.startswith("PG") or key in {"PATH", "HOME", "TEMP", "TMPDIR"}
+    }
+    try:
+        result = subprocess.run(
+            [executable, *command[1:]],
+            capture_output=True,
+            check=False,
+            timeout=timeout,
+            env=environment,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("PostgreSQL backup operation timed out") from exc
+    if result.returncode != 0:
+        raise ValueError("PostgreSQL backup operation failed")
+
+
+def live_pg_dump(
+    database_url: str, output: Path, *, snapshot_id: str | None = None
+) -> dict[str, Any]:
+    if not database_url.strip():
+        raise ValueError("database URL is required")
+    if output.is_symlink() or output.exists():
+        raise ValueError(f"PostgreSQL dump output must be a new regular path: {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    _run_postgres_command(
+        ["pg_dump", "--format=custom", "--no-owner", "--file", str(output), database_url]
+    )
+    return {
+        "path": str(output),
+        "sha256": _sha256(output),
+        "size_bytes": output.stat().st_size,
+        "snapshot_id": snapshot_id,
+    }
+
+
+def live_pg_restore(
+    database_url: str,
+    dump: Path,
+    *,
+    clean: bool = False,
+    confirmed: bool = False,
+) -> dict[str, Any]:
+    if not database_url.strip() or dump.is_symlink() or not dump.is_file():
+        raise ValueError("database URL and a regular PostgreSQL dump are required")
+    if not confirmed:
+        raise ValueError("live restore requires explicit confirmation")
+    command = ["pg_restore", "--exit-on-error", "--no-owner", "--dbname", database_url]
+    if clean:
+        command.extend(["--clean", "--if-exists"])
+    command.append(str(dump))
+    _run_postgres_command(command)
+    return {"status": "PASS", "dump_sha256": _sha256(dump), "clean": clean}
 
 
 def _restore_path(root: Path, entry: dict[str, Any]) -> Path:
@@ -152,7 +222,9 @@ def measure_recovery(
     result["overall"] = (
         "FAILED"
         if "FAILED" in {result["rpo_gate"], result["rto_gate"]}
-        else "PASS" if result["measured"] else "UNMEASURED"
+        else "PASS"
+        if result["measured"]
+        else "UNMEASURED"
     )
     return result
 
@@ -182,6 +254,17 @@ def main(argv: list[str] | None = None) -> int:
     measure.add_argument("--incident-at")
     measure.add_argument("--restore-started")
     measure.add_argument("--restore-completed")
+    live_snapshot = subparsers.add_parser("live-snapshot")
+    live_snapshot.add_argument("--database-url", default=os.getenv("DATABASE_URL", ""))
+    live_snapshot.add_argument("--objects", type=Path, required=True)
+    live_snapshot.add_argument("--keys", type=Path, required=True)
+    live_snapshot.add_argument("--output-dir", type=Path, required=True)
+    live_snapshot.add_argument("--output", type=Path, required=True)
+    live_restore = subparsers.add_parser("live-restore")
+    live_restore.add_argument("--database-url", default=os.getenv("DATABASE_URL", ""))
+    live_restore.add_argument("--dump", type=Path, required=True)
+    live_restore.add_argument("--confirm", action="store_true")
+    live_restore.add_argument("--clean", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "snapshot":
         if not any((args.postgres, args.objects, args.keys)):
@@ -198,6 +281,27 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
         return 0 if result["ok"] else 1
+    if args.command == "live-snapshot":
+        snapshot_id = str(uuid4())
+        dump = args.output_dir / f"postgres-{snapshot_id}.dump"
+        live_pg_dump(args.database_url, dump, snapshot_id=snapshot_id)
+        manifest = snapshot_metadata(
+            postgres=dump,
+            objects=args.objects,
+            keys=args.keys,
+            snapshot_id=snapshot_id,
+        )
+        _write_or_print(manifest, args.output, False)
+        return 0
+    if args.command == "live-restore":
+        result = live_pg_restore(
+            args.database_url,
+            args.dump,
+            clean=args.clean,
+            confirmed=args.confirm,
+        )
+        _write_or_print(result, None, False)
+        return 0
     _write_or_print(
         measure_recovery(
             last_known_good=args.last_known_good,

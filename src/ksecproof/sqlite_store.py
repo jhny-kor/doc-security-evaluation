@@ -14,6 +14,7 @@ from .canonical import canonical_hash
 from .domain import (
     AssessmentRun,
     ControlAssessment,
+    DestructionRequest,
     EvidenceLink,
     EvidenceVersion,
     Finding,
@@ -21,7 +22,9 @@ from .domain import (
     Project,
     RemediationRequest,
     ReportSnapshot,
+    RetentionPolicy,
     ReviewDecision,
+    UserAccount,
 )
 from .facts import DocumentFacts
 from .postgres_store import _encoded, _json_restore
@@ -114,6 +117,16 @@ class SQLiteStore(MemoryStore):
                     checkpoint_hash TEXT NOT NULL UNIQUE,
                     payload TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS runtime_users (
+                    user_id TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS runtime_retention_policies (
+                    policy_id TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
                 """
             )
             columns = {
@@ -156,6 +169,7 @@ class SQLiteStore(MemoryStore):
             ("review", self.reviews),
             ("remediation", self.remediations),
             ("report", self.reports),
+            ("destruction_request", self.destruction_requests),
         )
         with self._lock, self._connect() as connection:
             for kind, values in rows:
@@ -204,6 +218,27 @@ class SQLiteStore(MemoryStore):
             )
             connection.executemany(
                 """
+                INSERT INTO runtime_users (user_id, payload)
+                VALUES (?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    payload = excluded.payload, updated_at = CURRENT_TIMESTAMP
+                """,
+                [(user_id, _encoded(value)) for user_id, value in self.users.items()],
+            )
+            connection.executemany(
+                """
+                INSERT INTO runtime_retention_policies (policy_id, payload)
+                VALUES (?, ?)
+                ON CONFLICT(policy_id) DO UPDATE SET
+                    payload = excluded.payload, updated_at = CURRENT_TIMESTAMP
+                """,
+                [
+                    (policy_id, _encoded(value))
+                    for policy_id, value in self.retention_policies.items()
+                ],
+            )
+            connection.executemany(
+                """
                 INSERT INTO runtime_criteria_packs
                     (pack_key, payload, active, retired, lifecycle_state)
                 VALUES (?, ?, ?, ?, ?)
@@ -247,6 +282,28 @@ class SQLiteStore(MemoryStore):
 
     def load_state(self) -> None:
         """Restore validated domain objects from the local database."""
+        self.projects.clear()
+        self.evidence.clear()
+        self.evidence_by_project.clear()
+        self.artifacts.clear()
+        self.facts.clear()
+        self.runs.clear()
+        self.assessments.clear()
+        self.findings.clear()
+        self.links.clear()
+        self.reviews.clear()
+        self.remediations.clear()
+        self.reports.clear()
+        self.destruction_requests.clear()
+        self.users.clear()
+        self.retention_policies.clear()
+        self.criteria_packs.clear()
+        self.criteria_pack_active = None
+        self.criteria_pack_lifecycle.clear()
+        self.project_acl.clear()
+        self.idempotency.clear()
+        self.audit.events.clear()
+        self.audit.checkpoints.clear()
         with self._lock, self._connect() as connection:
             object_rows = connection.execute(
                 "SELECT kind, object_id, payload FROM runtime_objects"
@@ -267,6 +324,10 @@ class SQLiteStore(MemoryStore):
             checkpoint_rows = connection.execute(
                 "SELECT payload FROM runtime_audit_checkpoints ORDER BY checkpoint_id"
             ).fetchall()
+            user_rows = connection.execute("SELECT user_id, payload FROM runtime_users").fetchall()
+            retention_rows = connection.execute(
+                "SELECT policy_id, payload FROM runtime_retention_policies"
+            ).fetchall()
 
         models = {
             "project": Project,
@@ -280,6 +341,7 @@ class SQLiteStore(MemoryStore):
             "review": ReviewDecision,
             "remediation": RemediationRequest,
             "report": ReportSnapshot,
+            "destruction_request": DestructionRequest,
         }
         for row in object_rows:
             model_type = models.get(row["kind"])
@@ -312,6 +374,18 @@ class SQLiteStore(MemoryStore):
                 self.remediations[object_id] = value
             elif row["kind"] == "report":
                 self.reports[object_id] = value
+            elif row["kind"] == "destruction_request":
+                self.destruction_requests[object_id] = value
+        self.users = {
+            row["user_id"]: UserAccount.model_validate(_json_restore(json.loads(row["payload"])))
+            for row in user_rows
+        }
+        self.retention_policies = {
+            row["policy_id"]: RetentionPolicy.model_validate(
+                _json_restore(json.loads(row["payload"]))
+            )
+            for row in retention_rows
+        }
         for row in acl_rows:
             self.project_acl.setdefault(UUID(str(row["project_id"])), {})[row["user_id"]] = row[
                 "role"
@@ -347,6 +421,5 @@ class SQLiteStore(MemoryStore):
             (row["pack_key"] for row in criteria_rows if row["active"]), None
         )
         self.criteria_pack_lifecycle = {
-            row["pack_key"]: str(row["lifecycle_state"] or "REGISTERED")
-            for row in criteria_rows
+            row["pack_key"]: str(row["lifecycle_state"] or "REGISTERED") for row in criteria_rows
         }

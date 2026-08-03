@@ -6,6 +6,7 @@ import io
 import os
 import re
 import shlex
+import struct
 import subprocess
 import tempfile
 import zipfile
@@ -13,6 +14,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+
+from olefile import OleFileIO
 
 from .crypto import decrypt_object, object_key
 
@@ -39,6 +42,7 @@ class DetectedInput:
     file_type: str
     mime_type: str
     encrypted: bool = False
+    drm_blocked: bool = False
 
 
 def _safe_zip_name(name: str) -> bool:
@@ -115,9 +119,21 @@ def detect_bytes(data: bytes) -> DetectedInput:
     if len(data) < 5:
         raise IngestError("UNSUPPORTED_FORMAT", "파일 시그니처가 없습니다.")
     if data.startswith(PDF_MAGIC):
-        return DetectedInput("pdf", "application/pdf")
+        encrypted = b"/Encrypt" in data[: min(len(data), 4 * 1024 * 1024)]
+        return DetectedInput("pdf", "application/pdf", encrypted=encrypted)
     if data.startswith(OLE_MAGIC):
-        return DetectedInput("hwp", "application/x-hwp")
+        try:
+            with OleFileIO(io.BytesIO(data), write_mode=False) as ole:
+                header = ole.openstream("FileHeader").read()
+            flags = struct.unpack_from("<I", header, 36)[0] if len(header) >= 40 else 0
+            return DetectedInput(
+                "hwp",
+                "application/x-hwp",
+                encrypted=bool(flags & (1 << 1)),
+                drm_blocked=bool(flags & (1 << 4)),
+            )
+        except Exception:
+            return DetectedInput("hwp", "application/x-hwp")
     if data[:4] == b"PK\x03\x04":
         names = validate_zip(data)
         if any(name.startswith("Contents/section") and name.endswith(".xml") for name in names):

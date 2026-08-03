@@ -7,7 +7,8 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from ksecproof import parsers as parser_module
-from ksecproof.parsers import ParserRegistry
+from ksecproof.domain import Block, Locator, Provenance
+from ksecproof.parsers import ParserRegistry, compare_parser_outputs
 
 from .helpers import hwpx_bytes, pdf_bytes
 
@@ -74,6 +75,51 @@ def test_pdf_shadow_divergence_is_a_quality_warning(monkeypatch, tmp_path: Path)
 
     assert artifact.ir is not None
     assert "PARSER_OUTPUT_DIVERGENCE" in {item.code for item in artifact.warnings}
+
+
+def test_parser_comparison_accepts_different_paragraph_segmentation() -> None:
+    artifact = ParserRegistry().parse(
+        pdf_bytes("DOC-00", "SECURITY-00"),
+        evidence_version_id=uuid4(),
+        file_name="result.pdf",
+    )
+    assert artifact.ir is not None
+    shadow = artifact.ir.model_copy(
+        update={
+            "blocks": [
+                Block(
+                    block_id="shadow-0",
+                    kind="paragraph",
+                    order=0,
+                    raw_text="DOC-00",
+                    normalized_text="DOC-00",
+                    locator=Locator(format="pdf", page={"number": 1}),
+                    provenance=Provenance(
+                        parser_id="shadow",
+                        parser_version="1",
+                        extraction_path="page:1",
+                    ),
+                ),
+                Block(
+                    block_id="shadow-1",
+                    kind="paragraph",
+                    order=1,
+                    raw_text="SECURITY-00",
+                    normalized_text="SECURITY-00",
+                    locator=Locator(format="pdf", page={"number": 1}),
+                    provenance=Provenance(
+                        parser_id="shadow",
+                        parser_version="1",
+                        extraction_path="page:1",
+                    ),
+                ),
+            ]
+        }
+    )
+
+    comparison = compare_parser_outputs(artifact.ir.blocks, shadow)
+
+    assert comparison["matched"] is True
 
 
 def test_shadow_parser_uses_explicit_preload_without_inheriting_host(monkeypatch) -> None:
