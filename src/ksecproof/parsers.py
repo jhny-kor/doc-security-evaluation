@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
 import shlex
+import struct
 import subprocess
 import tempfile
 import time
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
 from defusedxml import ElementTree as SafeET
+from olefile import OleFileIO
 from pypdf import PdfReader
 
 from .canonical import canonical_hash, sha256_bytes
@@ -33,6 +37,53 @@ from .domain import (
     WarningSeverity,
 )
 from .safety import MAX_PAGES, IngestError, detect_bytes, validate_zip
+
+HWP_SIGNATURE = b"HWP Document File"
+HWP_FLAG_COMPRESSED = 1 << 0
+HWP_FLAG_PASSWORD = 1 << 1
+HWP_FLAG_DRM = 1 << 4
+HWP_MAX_STREAM_BYTES = 256 * 1024 * 1024
+HWP_CONTROL_RECORD_BYTES = 16
+HWPTAG_PARA_HEADER = 0x42
+HWPTAG_PARA_TEXT = 0x43
+HWPTAG_CTRL_HEADER = 0x44
+HWPTAG_LIST_HEADER = 0x48
+HWPTAG_TABLE = 0x4D
+
+# HWP ParaText stores controls as 16-bit codes.  Extended and inline controls
+# occupy a fixed 16-byte record; the final two bytes are reserved by the HWP
+# record layout and must not be decoded as text.
+HWP_CONTROL_RECORD_CODES = {
+    0x01,
+    0x02,
+    0x03,
+    0x04,
+    0x05,
+    0x06,
+    0x07,
+    0x08,
+    0x09,
+    0x0B,
+    0x0C,
+    0x0E,
+    0x0F,
+    0x10,
+    0x11,
+    0x12,
+    0x13,
+    0x14,
+    0x15,
+    0x16,
+    0x17,
+}
+HWP_CONTROL_CHAR_MAP = {
+    0x09: "\t",
+    0x0A: "\n",
+    0x0D: "\n",
+    0x18: "-",
+    0x1E: "\u00a0",
+    0x1F: " ",
+}
 
 
 class ParserAdapter(Protocol):
@@ -519,120 +570,516 @@ class PdfTextAdapter:
         )
 
 
+def _hwp_file_header(ole: OleFileIO) -> tuple[str, int]:
+    if not ole.exists("FileHeader"):
+        raise ValueError("FileHeader stream is missing")
+    header = ole.openstream("FileHeader").read()
+    if len(header) < 40 or not header.startswith(HWP_SIGNATURE):
+        raise ValueError("not an HWP 5.x FileHeader")
+    version = ".".join(str(value) for value in header[32:36][::-1])
+    flags = struct.unpack_from("<I", header, 36)[0]
+    return version, flags
+
+
+def _inflate_hwp_stream(data: bytes, *, compressed: bool) -> bytes:
+    if len(data) > HWP_MAX_STREAM_BYTES:
+        raise ValueError("HWP stream exceeds the parser limit")
+    if not compressed:
+        return data
+    decoder = zlib.decompressobj(wbits=-15)
+    output = decoder.decompress(data, HWP_MAX_STREAM_BYTES + 1)
+    if len(output) > HWP_MAX_STREAM_BYTES or decoder.unconsumed_tail:
+        raise ValueError("HWP decompressed stream exceeds the parser limit")
+    output += decoder.flush()
+    if len(output) > HWP_MAX_STREAM_BYTES:
+        raise ValueError("HWP decompressed stream exceeds the parser limit")
+    return output
+
+
+def _hwp_records(data: bytes):
+    offset = 0
+    while offset < len(data):
+        if len(data) - offset < 4:
+            raise ValueError("truncated HWP record header")
+        header = struct.unpack_from("<I", data, offset)[0]
+        offset += 4
+        tag = header & 0x3FF
+        level = (header >> 10) & 0x3FF
+        size = (header >> 20) & 0xFFF
+        if size == 0xFFF:
+            if len(data) - offset < 4:
+                raise ValueError("truncated HWP extended record size")
+            size = struct.unpack_from("<I", data, offset)[0]
+            offset += 4
+        end = offset + size
+        if end > len(data):
+            raise ValueError("HWP record payload exceeds the stream")
+        yield tag, level, data[offset:end]
+        offset = end
+
+
+def _decode_hwp_text(data: bytes) -> tuple[str, bool, bool]:
+    """Decode ParaText while skipping HWP control records.
+
+    Returns ``(text, table_control_seen, malformed_control_seen)``.  Keeping
+    control handling here makes rule extraction independent from presentation
+    metadata such as paragraph shape and line segmentation.
+    """
+    output: list[str] = []
+    table_control_seen = False
+    malformed_control_seen = False
+    offset = 0
+    while offset + 1 < len(data):
+        code = struct.unpack_from("<H", data, offset)[0]
+        if code in HWP_CONTROL_RECORD_CODES:
+            if code == 0x0B and offset + 6 <= len(data):
+                table_control_seen |= data[offset + 2 : offset + 6][::-1] == b"tbl "
+            if offset + HWP_CONTROL_RECORD_BYTES > len(data):
+                malformed_control_seen = True
+                offset += 2
+                continue
+            output.append(HWP_CONTROL_CHAR_MAP.get(code, ""))
+            offset += HWP_CONTROL_RECORD_BYTES
+            continue
+        if code in HWP_CONTROL_CHAR_MAP:
+            output.append(HWP_CONTROL_CHAR_MAP[code])
+        elif code >= 0x20:
+            output.append(chr(code))
+        offset += 2
+    if offset < len(data):
+        malformed_control_seen = True
+    return "".join(output), table_control_seen, malformed_control_seen
+
+
+def _hwp_table_shape(payload: bytes) -> tuple[int, int] | None:
+    if len(payload) < 8:
+        return None
+    rows, cols = struct.unpack_from("<HH", payload, 4)
+    return max(0, rows), max(0, cols)
+
+
+def _hwp_table_cell(payload: bytes) -> tuple[int, int, int, int] | None:
+    # ListHeader (8 bytes) followed by TableCell's col/row/span fields.
+    if len(payload) < 16:
+        return None
+    col, row, col_span, row_span = struct.unpack_from("<HHHH", payload, 8)
+    return row, col, max(1, row_span), max(1, col_span)
+
+
+def _parse_hwp_section(
+    data: bytes,
+    *,
+    section_name: str,
+    section_index: int,
+    order_start: int,
+) -> tuple[list[Block], list[IRWarning]]:
+    blocks: list[Block] = []
+    warnings: list[IRWarning] = []
+    current_text: list[str] | None = None
+    paragraph_index = -1
+    unsupported_tags: set[int] = set()
+    table_control_seen = False
+    table_blocks: list[Block] = []
+    table_context: dict[str, object] | None = None
+    current_cell_key: tuple[int, int] | None = None
+    known_tags = {
+        HWPTAG_PARA_HEADER,
+        HWPTAG_PARA_TEXT,
+        HWPTAG_CTRL_HEADER,
+        HWPTAG_LIST_HEADER,
+        HWPTAG_TABLE,
+    }
+
+    def flush() -> None:
+        nonlocal current_text
+        if current_text is None:
+            return
+        text = normalize_text("".join(current_text))
+        if text:
+            if table_context is not None and current_cell_key is not None:
+                cells = table_context["cells"]
+                cell = cells.get(current_cell_key) if isinstance(cells, dict) else None
+                if isinstance(cell, TableCell):
+                    cell.raw_text = normalize_text(" ".join(filter(None, [cell.raw_text, text])))
+                    cell.normalized_text = cell.raw_text
+                else:
+                    table_context["unresolved_cell"] = True
+            else:
+                order = order_start + len(blocks)
+                blocks.append(
+                    Block(
+                        block_id=f"section-{section_index}-block-{order}",
+                        kind="paragraph",
+                        order=order,
+                        raw_text=text,
+                        normalized_text=text,
+                        locator=Locator(
+                            format="hwp",
+                            source_path=section_name,
+                            section_index=section_index,
+                            paragraph_index=paragraph_index,
+                            block_order=order,
+                        ),
+                        provenance=Provenance(
+                            parser_id="native-hwp5-ole",
+                            parser_version="0.1.0",
+                            extraction_path=section_name,
+                        ),
+                    )
+                )
+        current_text = None
+
+    def finish_table() -> None:
+        nonlocal table_context, current_cell_key
+        if table_context is None:
+            return
+        table_block = table_context["block"]
+        cells = table_context["cells"]
+        if isinstance(table_block, Block) and isinstance(cells, dict):
+            ordered_cells = [cells[key] for key in sorted(cells)]
+            ordered_cells = [cell for cell in ordered_cells if isinstance(cell, TableCell)]
+            table_block.table = TableData(
+                rows=int(table_context["rows"]),
+                cols=int(table_context["cols"]),
+                cells=ordered_cells,
+            )
+            table_block.raw_text = "\n".join(cell.raw_text for cell in ordered_cells)
+            table_block.normalized_text = "\n".join(cell.normalized_text for cell in ordered_cells)
+            if not ordered_cells or table_context.get("unresolved_cell"):
+                warnings.append(
+                    IRWarning(
+                        code="HWP_TABLE_STRUCTURE_UNRESOLVED",
+                        severity=WarningSeverity.ERROR,
+                        message="HWP 표의 행·셀 구조를 완전히 해석하지 못했습니다.",
+                        locator=table_block.locator,
+                        recoverable=False,
+                        review_policy="CONTROL_REVIEW",
+                    )
+                )
+        table_context = None
+        current_cell_key = None
+
+    for tag, level, payload in _hwp_records(data):
+        if table_context is not None and level < int(table_context["level"]):
+            flush()
+            finish_table()
+        if tag == HWPTAG_PARA_HEADER:
+            flush()
+            paragraph_index += 1
+            current_text = []
+        elif tag == HWPTAG_PARA_TEXT:
+            if current_text is None:
+                paragraph_index += 1
+                current_text = []
+                warnings.append(
+                    IRWarning(
+                        code="HWP_PARA_HEADER_MISSING",
+                        severity=WarningSeverity.WARN,
+                        message="문단 텍스트 앞에 문단 헤더가 없어 구조화가 제한됩니다.",
+                        locator=Locator(
+                            format="hwp", source_path=section_name, section_index=section_index
+                        ),
+                        recoverable=True,
+                        review_policy="CONTROL_REVIEW",
+                    )
+                )
+            text, saw_table_control, malformed_control = _decode_hwp_text(payload)
+            table_control_seen |= saw_table_control
+            if malformed_control:
+                warnings.append(
+                    IRWarning(
+                        code="HWP_TEXT_CONTROL_TRUNCATED",
+                        severity=WarningSeverity.ERROR,
+                        message="HWP 문단 텍스트의 제어문자 레코드가 잘려 있습니다.",
+                        locator=Locator(
+                            format="hwp", source_path=section_name, section_index=section_index
+                        ),
+                        recoverable=False,
+                        review_policy="RUN_BLOCK",
+                    )
+                )
+            current_text.append(text)
+        elif tag == HWPTAG_TABLE:
+            flush()
+            finish_table()
+            shape = _hwp_table_shape(payload)
+            if shape is None:
+                table_context = {
+                    "level": level,
+                    "rows": 0,
+                    "cols": 0,
+                    "cells": {},
+                    "unresolved_cell": True,
+                }
+                warnings.append(
+                    IRWarning(
+                        code="HWP_TABLE_STRUCTURE_UNRESOLVED",
+                        severity=WarningSeverity.ERROR,
+                        message="HWP 표 레코드가 잘려 있어 표 구조를 읽을 수 없습니다.",
+                        locator=Locator(
+                            format="hwp", source_path=section_name, section_index=section_index
+                        ),
+                        recoverable=False,
+                        review_policy="CONTROL_REVIEW",
+                    )
+                )
+                continue
+            rows, cols = shape
+            order = order_start + len(blocks)
+            table_block = Block(
+                block_id=f"section-{section_index}-block-{order}",
+                kind="table",
+                order=order,
+                locator=Locator(
+                    format="hwp",
+                    source_path=section_name,
+                    section_index=section_index,
+                    block_order=order,
+                    table={"table_index": len(table_blocks)},
+                ),
+                provenance=Provenance(
+                    parser_id="native-hwp5-ole",
+                    parser_version="0.1.0",
+                    extraction_path=section_name,
+                ),
+                table=TableData(rows=rows, cols=cols),
+            )
+            blocks.append(table_block)
+            table_blocks.append(table_block)
+            table_context = {
+                "level": level,
+                "rows": rows,
+                "cols": cols,
+                "cells": {},
+                "block": table_block,
+            }
+            current_cell_key = None
+            table_control_seen = True
+        elif tag == HWPTAG_LIST_HEADER and table_context is not None:
+            flush()
+            cell_shape = _hwp_table_cell(payload)
+            if cell_shape is None:
+                table_context["unresolved_cell"] = True
+                current_cell_key = None
+                continue
+            row, col, row_span, col_span = cell_shape
+            current_cell_key = (row, col)
+            cells = table_context["cells"]
+            if isinstance(cells, dict) and current_cell_key not in cells:
+                cells[current_cell_key] = TableCell(
+                    cell_id=(
+                        f"section-{section_index}-table-{len(table_blocks) - 1}-"
+                        f"cell-{row}-{col}"
+                    ),
+                    row=row,
+                    col=col,
+                    row_span=row_span,
+                    col_span=col_span,
+                    is_header=row == 0,
+                )
+        elif b"tbl " in payload:
+            table_control_seen = True
+        elif tag not in known_tags:
+            unsupported_tags.add(tag)
+
+    flush()
+    finish_table()
+    if unsupported_tags:
+        warnings.append(
+            IRWarning(
+                code="HWP_UNSUPPORTED_RECORD",
+                severity=WarningSeverity.WARN,
+                message=(
+                    "HWP 본문에 지원하지 않는 레코드가 있어 텍스트 중심으로 추출했습니다: "
+                    + ", ".join(f"0x{tag:03x}" for tag in sorted(unsupported_tags)[:20])
+                ),
+                locator=Locator(
+                    format="hwp", source_path=section_name, section_index=section_index
+                ),
+                recoverable=True,
+                review_policy="CONTROL_REVIEW",
+            )
+        )
+    if table_control_seen and not table_blocks:
+        warnings.append(
+            IRWarning(
+                code="HWP_TABLE_STRUCTURE_UNRESOLVED",
+                severity=WarningSeverity.WARN,
+                message=(
+                    "HWP 표의 행·셀 구조는 텍스트 추출만 수행했으므로 "
+                    "표 근거를 수동 확인해야 합니다."
+                ),
+                locator=Locator(
+                    format="hwp", source_path=section_name, section_index=section_index
+                ),
+                recoverable=True,
+                review_policy="CONTROL_REVIEW",
+            )
+        )
+    return blocks, warnings
+
+
 class HwpAdapter:
-    adapter_id = "rhwp-bridge"
+    adapter_id = "native-hwp5-ole"
     adapter_version = "0.1.0"
 
     def supports(self, file_type: str) -> bool:
         return file_type == "hwp"
 
     def parse(self, data: bytes, *, evidence_version_id: UUID, file_name: str) -> ParseArtifact:
-        command = os.getenv("KSECPROOF_RHWP_COMMAND")
-        if not command:
-            warning = IRWarning(
-                code="PARSER_ARTIFACT_NOT_PINNED",
-                severity=WarningSeverity.ERROR,
-                message="HWP parser artifact가 설정되지 않아 자동 파싱을 중단했습니다.",
-                recoverable=True,
-                review_policy="RUN_BLOCK",
+        ole: OleFileIO | None = None
+        try:
+            ole = OleFileIO(io.BytesIO(data), write_mode=False)
+            version, flags = _hwp_file_header(ole)
+            if flags & HWP_FLAG_PASSWORD:
+                return ParseArtifact(
+                    evidence_version_id=evidence_version_id,
+                    detected_type="hwp",
+                    state=ParseState.PASSWORD_REQUIRED,
+                    adapter_id=self.adapter_id,
+                    adapter_version=self.adapter_version,
+                    error_code="PASSWORD_REQUIRED",
+                )
+            if flags & HWP_FLAG_DRM:
+                return ParseArtifact(
+                    evidence_version_id=evidence_version_id,
+                    detected_type="hwp",
+                    state=ParseState.DRM_BLOCKED,
+                    adapter_id=self.adapter_id,
+                    adapter_version=self.adapter_version,
+                    error_code="DRM_BLOCKED",
+                )
+            section_names = [
+                "/".join(path)
+                for path in ole.listdir(streams=True, storages=False)
+                if len(path) == 2 and path[0] == "BodyText" and path[1].startswith("Section")
+            ]
+            section_names.sort(key=_section_sort_key)
+            if not section_names:
+                return self._failed(
+                    evidence_version_id, "INVALID_HWP", "HWP 본문 Section 스트림이 없습니다."
+                )
+            blocks: list[Block] = []
+            warnings: list[IRWarning] = []
+            for section_index, section_name in enumerate(section_names):
+                raw = ole.openstream(section_name.split("/")).read()
+                section_data = _inflate_hwp_stream(
+                    raw, compressed=bool(flags & HWP_FLAG_COMPRESSED)
+                )
+                section_blocks, section_warnings = _parse_hwp_section(
+                    section_data,
+                    section_name=section_name,
+                    section_index=section_index,
+                    order_start=len(blocks),
+                )
+                blocks.extend(section_blocks)
+                warnings.extend(section_warnings)
+            if not blocks:
+                warnings.append(
+                    IRWarning(
+                        code="PARTIAL_PARSE",
+                        severity=WarningSeverity.ERROR,
+                        message="HWP 본문에서 텍스트 문단을 찾지 못했습니다.",
+                        recoverable=False,
+                        review_policy="CONTROL_REVIEW",
+                    )
+                )
+            shadow_command = os.getenv("KSECPROOF_RHWP_SHADOW_COMMAND") or os.getenv(
+                "KSECPROOF_RHWP_COMMAND"
+            )
+            if not shadow_command:
+                warnings.append(
+                    IRWarning(
+                        code="SHADOW_PARSER_UNAVAILABLE",
+                        severity=WarningSeverity.WARN,
+                        message="HWP shadow parser가 설정되지 않아 교차검증이 실행되지 않았습니다.",
+                        recoverable=True,
+                        review_policy="CONTROL_REVIEW",
+                    )
+                )
+            else:
+                try:
+                    shadow = _run_shadow_parser(data, file_name, command=shadow_command)
+                    primary = [block.normalized_text for block in blocks if block.raw_text]
+                    secondary = [
+                        block.normalized_text for block in shadow.blocks if block.raw_text
+                    ]
+                    if primary != secondary:
+                        warnings.append(
+                            IRWarning(
+                                code="PARSER_OUTPUT_DIVERGENCE",
+                                severity=WarningSeverity.ERROR,
+                                message=(
+                                    "HWP 주 파서와 shadow parser의 critical text anchor가 "
+                                    "다릅니다."
+                                ),
+                                recoverable=False,
+                                review_policy="CONTROL_REVIEW",
+                            )
+                        )
+                except Exception:
+                    warnings.append(
+                        IRWarning(
+                            code="SHADOW_PARSER_FAILED",
+                            severity=WarningSeverity.ERROR,
+                            message="HWP shadow parser 실행에 실패했습니다.",
+                            recoverable=True,
+                            review_policy="RUN_BLOCK",
+                        )
+                    )
+            ir = _make_ir(
+                data=data,
+                evidence_version_id=evidence_version_id,
+                file_name=file_name,
+                file_type="hwp",
+                mime_type="application/x-hwp",
+                parser=ParserInfo(
+                    adapter_id=self.adapter_id,
+                    package_version=self.adapter_version,
+                    options_hash=canonical_hash(
+                        {"ole2": True, "raw_deflate": bool(flags & HWP_FLAG_COMPRESSED)}
+                    ),
+                ),
+                blocks=blocks,
+                warnings=warnings,
+                metadata={
+                    "hwp_version": version,
+                    "compressed": bool(flags & HWP_FLAG_COMPRESSED),
+                    "section_count": len(section_names),
+                },
             )
             return ParseArtifact(
                 evidence_version_id=evidence_version_id,
                 detected_type="hwp",
-                state=ParseState.MANUAL_EXTRACTION_REQUIRED,
+                state=ParseState.PARSED,
                 adapter_id=self.adapter_id,
                 adapter_version=self.adapter_version,
-                warnings=[warning],
-                error_code="PARSER_ARTIFACT_NOT_PINNED",
+                warnings=warnings,
+                ir=ir,
             )
-        try:
-            with tempfile.TemporaryDirectory(prefix="ksecproof-hwp-") as directory:
-                input_path = Path(directory) / "input.hwp"
-                input_path.write_bytes(data)
-                args = shlex.split(command) + [str(input_path)]
-                result = subprocess.run(
-                    args,
-                    capture_output=True,
-                    check=False,
-                    timeout=120,
-                    cwd=directory,
-                    env={"PATH": os.getenv("PATH", "")},
-                )
-                if result.returncode != 0:
-                    raise RuntimeError("rhwp parser returned non-zero")
-                # The pinned bridge contract emits DocumentIR JSON on stdout.
-                import json
+        except (OSError, ValueError, zlib.error):
+            return self._failed(
+                evidence_version_id,
+                "HWP_PARSE_FAILED",
+                "HWP 5.x 파일을 안전하게 파싱하지 못했습니다.",
+            )
+        finally:
+            if ole is not None:
+                ole.close()
 
-                ir_payload = json.loads(result.stdout.decode("utf-8"))
-                ir = DocumentIR.model_validate(ir_payload)
-                if ir.evidence_version_id != evidence_version_id:
-                    raise ValueError("bridge returned a different evidence_version_id")
-                artifact = ParseArtifact(
-                    evidence_version_id=evidence_version_id,
-                    detected_type="hwp",
-                    state=ParseState.PARSED,
-                    adapter_id=self.adapter_id,
-                    adapter_version=self.adapter_version,
-                    ir=ir,
-                )
-                if not os.getenv("KSECPROOF_RHWP_SHADOW_COMMAND"):
-                    artifact.warnings.append(
-                        IRWarning(
-                            code="SHADOW_PARSER_UNAVAILABLE",
-                            severity=WarningSeverity.WARN,
-                            message=(
-                                "HWP shadow parser가 설정되지 않아 교차검증이 실행되지 않았습니다."
-                            ),
-                            recoverable=True,
-                            review_policy="CONTROL_REVIEW",
-                        )
-                    )
-                else:
-                    try:
-                        shadow = _run_shadow_parser(data, file_name)
-                        primary = [block.normalized_text for block in ir.blocks if block.raw_text]
-                        secondary = [
-                            block.normalized_text for block in shadow.blocks if block.raw_text
-                        ]
-                        if primary != secondary:
-                            artifact.warnings.append(
-                                IRWarning(
-                                    code="PARSER_OUTPUT_DIVERGENCE",
-                                    severity=WarningSeverity.ERROR,
-                                    message=(
-                                        "HWP 주 파서와 shadow parser의 critical text "
-                                        "anchor가 다릅니다."
-                                    ),
-                                    recoverable=False,
-                                    review_policy="CONTROL_REVIEW",
-                                )
-                            )
-                    except Exception:
-                        artifact.warnings.append(
-                            IRWarning(
-                                code="SHADOW_PARSER_FAILED",
-                                severity=WarningSeverity.ERROR,
-                                message="HWP shadow parser 실행에 실패했습니다.",
-                                recoverable=True,
-                                review_policy="RUN_BLOCK",
-                            )
-                        )
-                return artifact
-        except subprocess.TimeoutExpired:
-            code = "PARSER_TIMEOUT"
-        except Exception:
-            code = "HWP_PARSE_FAILED"
+    @staticmethod
+    def _failed(evidence_version_id: UUID, code: str, message: str) -> ParseArtifact:
         return ParseArtifact(
             evidence_version_id=evidence_version_id,
             detected_type="hwp",
             state=ParseState.FAILED,
-            adapter_id=self.adapter_id,
-            adapter_version=self.adapter_version,
+            adapter_id="native-hwp5-ole",
+            adapter_version="0.1.0",
             warnings=[
                 IRWarning(
                     code=code,
                     severity=WarningSeverity.ERROR,
-                    message="HWP parser bridge가 실패했습니다.",
+                    message=message,
                     recoverable=False,
                     review_policy="RUN_BLOCK",
                 )
@@ -641,8 +1088,10 @@ class HwpAdapter:
         )
 
 
-def _run_shadow_parser(data: bytes, file_name: str) -> DocumentIR:
-    command = os.getenv("KSECPROOF_RHWP_SHADOW_COMMAND")
+def _run_shadow_parser(
+    data: bytes, file_name: str, *, command: str | None = None
+) -> DocumentIR:
+    command = command or os.getenv("KSECPROOF_RHWP_SHADOW_COMMAND")
     if not command:
         raise RuntimeError("shadow parser command is not configured")
     with tempfile.TemporaryDirectory(prefix="ksecproof-shadow-") as directory:

@@ -4,11 +4,15 @@
 
 ## 포함
 
-- HWP 5.x magic-byte 분류와 외부 `rhwp` 어댑터 계약
+- HWP 5.x magic-byte 분류와 내장 OLE/record/text/table 파서
 - HWPX ZIP/XML 안전검사와 표준 XML 텍스트·표 구조 추출
 - 텍스트 PDF 페이지·텍스트·locator 추출, 스캔 PDF의 `OCR_REQUIRED` 종료
 - DocumentIR 1.1, Fact, CriteriaPack v1, ExecutionManifest JSON 계약
 - 개발용 기준팩 `org.ksecproof.dev-document-control`
+- 국정원 2026 사이버보안 실태평가 100개·ISMS-P 세부점검항목 101개를 source-register와 함께 DRAFT Technical Alpha 기준팩으로 등록
+- 두 트랙의 각 기준을 deterministic document-evidence 규칙으로 실행하고, 근거 locator·상태·수동검토 필요 여부를 화면·보고서에 표시
+- DRAFT 기준팩은 개발·Technical Alpha에서만 활성화하며, 승인 기준팩이 없는 운영 환경은 `UNMEASURED`로 종료
+- 담당자는 `DRAFT` 보고서를 생성할 수 있고, `FINAL_INTERNAL`은 검토자 또는 관리자의 전체 통제 검토 후에만 생성
 - 제목/유형, 시행일/기간, 승인, 버전, 표지/개정이력, 필수 증적, 수행 결과, 증적 기간, 주기 정합, 품질 게이트의 10개 결정적 규칙
 - 업로드 격리·SHA-256·magic/ZIP/XML 제한·UUID 객체키·구조화 오류
 - FastAPI 최소 API, 프로젝트 ACL 헤더, Idempotency-Key, cursor 목록, 검토 결정 append-only 모델
@@ -19,17 +23,24 @@
 - rootless/no-network parser worker profile와 암호화 객체 read path
 - criteria-pack Ed25519 서명·권리·maker-checker·호환성 admission gate
 - 오프라인 bundle, SBOM/license inventory, parser-lock, backup/restore·RPO/RTO·release gate 도구
+- Rules MVP/Pilot readiness 도구: 독립 이중 라벨링 metric 계산과 승인·보안·오프라인·복구·UAT 증거의 fail-closed 판정
 
-## 후속
+## 현장 증적이 필요한 출시 선행조건
 
 - 30건 이상 승인된 실제 비DRM 문서와 5~10개 증적묶음
 - 기준 콘텐츠의 이용·반입·라벨링 권리와 기준팩 승인 서명
 - 보안/ISMS-P 독립 전문가 2인의 이중 라벨링 및 kappa 0.7 이상
-- rhwp/kordoc exact artifact benchmark, 45건 코퍼스, 2GB/120초/P95 게이트
+- native HWP·rhwp/kordoc shadow exact artifact benchmark의 실제 artifact pin과 45건 코퍼스, 2GB/120초/P95 게이트 결과
 - 기관 운영망에서의 parser worker OCI digest·egress 증거, ClamAV/기관 AV fail-closed 연동
 - 고정 Chromium/Noto Sans KR 패키지와 x86_64 Linux 오프라인 설치·롤백
 - 기관 PostgreSQL 운영 계정 분리, backup/restore·RPO/RTO 리허설, WORM 연동
 - M-01~M-11 정확도·false-compliant·시간절감 지표
+
+`scripts/pilot_readiness.py`는 위 증거 파일의 서명·경로·SHA-256과 수치를
+자동으로 판정하지만 증거를 생성하거나 사실을 대신할 수 없다. 현재
+체크인된 기준팩은 계속 `TECHNICAL_ALPHA_ONLY`로 제한된다. 따라서 코드는
+Rules MVP/Pilot을 판정할 준비가 되었지만, 외부 기관 자료·권리·전문가·현장
+설치 결과가 공급되기 전에는 제품 단계 자체를 완료로 표시하지 않는다.
 
 ## 제외
 

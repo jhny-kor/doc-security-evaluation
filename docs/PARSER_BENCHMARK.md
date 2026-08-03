@@ -17,23 +17,36 @@ The manifest may be a JSON list or `{"files": [...]}`. Each entry requires
 `expected_locator_count` are preserved in the per-file result for later
 conformance checks.
 
-## Approved gates
+## Release gates
 
-The benchmark target is exactly 45 files. The result reports these gates:
+The benchmark target is exactly 45 files. A successful run must contain the
+exact composition (12 HWP, 12 HWPX, 12 text PDF, and 9 malicious/corrupt
+inputs). Every gate is `PASS`; `UNMEASURED` or `FAIL` is a release stop.
 
-- `corpus_composition`: `MEASURED` only when the manifest classifies 12 HWP,
-  12 HWPX, 12 text PDF, and 9 malicious/corrupt inputs; otherwise
-  `UNMEASURED`.
+- `corpus_45_files`: `PASS` only for exactly 45 files. Fewer files are
+  `UNMEASURED`; extra files are `FAIL`.
+- `corpus_composition`: `PASS` only for the exact 12/12/12/9 composition.
 
-- `corpus_45_files`: `MEASURED` only when at least 45 files are present;
-  otherwise `UNMEASURED`.
-- `corpus_size_2gb`: `FAILED` above 2 GB (`2,000,000,000` bytes).
+- `corpus_size_2gb`: `PASS` at or below 2 GB (`2,000,000,000` bytes).
 - `run_time_120s`: `PASS` only for a complete corpus finished within 120 s;
   a missing 45-file corpus is `UNMEASURED`.
 - `parse_failures`: `PASS` only for a complete corpus with no failed records;
   a missing 45-file corpus is `UNMEASURED`.
-- `p95_duration`: `MEASURED` only for the complete corpus and otherwise
-  `UNMEASURED`; the JSON always includes observed per-file and run P95 values.
+- `canonical_hash_3x`: `PASS` only when every supported record has the same
+  canonical hash over three parses.
+- `locator_reverse_resolution`: `PASS` only when every supported block
+  locator resolves back to the source.
+- `critical_text_recall`: `PASS` only at 100% recall for every supplied
+  `critical_anchors` golden reference.
+- `table_cell_f1`: `PASS` only at HWP/HWPX >= .98 and PDF >= .95 for every
+  supplied table golden reference.
+- `malicious_warning_coverage`: every malicious/corrupt input must fail
+  closed or emit a parser warning.
+- `p95_duration`: `PASS` only when the observed run P95 is at or below 120 s;
+  the JSON always includes observed per-file and run P95 values.
+
+The command exits `0` for `PASS`, `1` for `FAILED`, and `2` for
+`UNMEASURED`. It is therefore safe to use directly as a CI or release gate.
 
 No partial run is a release or accuracy claim. Missing corpus material is
 reported explicitly as `UNMEASURED`; malformed or unsupported files are
@@ -43,11 +56,11 @@ Before enabling a parser worker, verify its local artifact against the lock:
 
 ```bash
 uv run python scripts/verify_parser_lock.py \
-  --artifact rhwp-bridge=/release/rhwp.whl \
+  --artifact hwp-shadow-rhwp=/release/rhwp.whl \
   --artifact kordoc-pdf-shadow=/release/kordoc.tgz \
   --require-pinned
 ```
 
-The current lock intentionally returns `UNMEASURED` until exact source commits
-and artifact digests are approved; that is a release stop, not a successful
-parser verification.
+The current lock intentionally returns `FAILED` when `--require-pinned` is
+used until exact source commits and artifact digests are approved; without
+that flag it reports `UNMEASURED` for technical-alpha inspection.

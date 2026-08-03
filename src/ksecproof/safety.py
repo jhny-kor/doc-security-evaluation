@@ -9,6 +9,8 @@ import shlex
 import subprocess
 import tempfile
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -122,6 +124,22 @@ def read_quarantined(path: str | os.PathLike[str]) -> bytes:
         object_key(),
         required=os.getenv("KSECPROOF_ENV", "development") == "production",
     )
+
+
+@contextmanager
+def quarantine_bytes(data: bytes) -> Iterator[Path]:
+    """Materialize one upload in a private temporary directory and clean it up."""
+    with tempfile.TemporaryDirectory(prefix="ksecproof-quarantine-") as directory:
+        path = Path(directory) / "upload.bin"
+        descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        try:
+            with os.fdopen(descriptor, "wb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            yield path
+        finally:
+            path.unlink(missing_ok=True)
 
 
 def antivirus_scan(data: bytes) -> str:

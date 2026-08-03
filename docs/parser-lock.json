@@ -3,7 +3,16 @@
   "release_baseline": "x86_64-linux",
   "candidates": [
     {
-      "adapter_id": "rhwp-bridge",
+      "adapter_id": "native-hwp5-ole",
+      "upstream": "olefile",
+      "candidate_version": "0.47",
+      "license": "MIT",
+      "source_commit": null,
+      "wheel_sha256": null,
+      "status": "TECHNICAL_ALPHA_ONLY"
+    },
+    {
+      "adapter_id": "hwp-shadow-rhwp",
       "upstream": "DanMeon/rhwp-python",
       "candidate_version": "0.8.2",
       "license": "MIT",

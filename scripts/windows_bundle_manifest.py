@@ -71,9 +71,15 @@ def main() -> int:
             "KSECPROOF_RHWP_SHADOW_COMMAND",
         ],
         "known_boundaries": [
-            "HWP 5.x requires an administrator-provided parser bridge.",
+            (
+                "HWP 5.x text and table extraction is bundled with the native OLE/record "
+                "parser; an optional shadow parser is only a cross-check."
+            ),
             "Scanned PDFs stop with OCR_REQUIRED; OCR is not bundled.",
-            "The development criteria pack is not an official ISMS-P or government standard.",
+            (
+                "Bundled NIS 2026 and ISMS-P packs are source-derived DRAFT "
+                "Technical Alpha mappings, not official standards or certification decisions."
+            ),
         ],
     }
     (output / "bundle-manifest.json").write_text(

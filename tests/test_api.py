@@ -48,6 +48,7 @@ def test_upload_run_review_and_report_vertical_slice(tmp_path) -> None:
         )
         assert response.status_code == 201, response.text
         assert "object_id" in response.json()
+        assert response.json()["evidence_type"] == kind
         assert "var/objects" not in response.text
     membership = client.post(
         f"/api/v1/projects/{project_id}/members",
@@ -61,10 +62,16 @@ def test_upload_run_review_and_report_vertical_slice(tmp_path) -> None:
     )
     assert run_response.status_code == 201, run_response.text
     run_id = run_response.json()["run_id"]
+    draft = client.post(
+        f"/api/v1/projects/{project_id}/reports?run_id={run_id}&report_state=DRAFT",
+        headers={"X-KSecProof-User": "owner", "X-KSecProof-Role": "operator"},
+    )
+    assert draft.status_code == 201, draft.text
+    assert draft.json()["report_state"] == "DRAFT"
     controls = client.get(
         f"/api/v1/projects/{project_id}/controls", headers={"X-KSecProof-User": "owner"}
     )
-    assert controls.status_code == 200 and len(controls.json()["items"]) == 10
+    assert controls.status_code == 200 and len(controls.json()["items"]) == 10 + 100 + 101
     assessment_id = controls.json()["items"][0]["assessment_id"]
     denied = client.post(
         f"/api/v1/control-assessments/{assessment_id}/review-decisions",
@@ -82,6 +89,12 @@ def test_upload_run_review_and_report_vertical_slice(tmp_path) -> None:
         json={"action": "APPROVE", "final_verdict": "COMPLIANT", "reason": "manual check"},
     )
     assert approved.status_code == 201, approved.text
+    final = client.post(
+        f"/api/v1/projects/{project_id}/reports?run_id={run_id}&report_state=FINAL_INTERNAL",
+        headers={"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"},
+    )
+    assert final.status_code == 409
+    assert final.json()["error"]["code"] == "REVIEW_REQUIRED"
     report = client.post(
         f"/api/v1/projects/{project_id}/reports?run_id={run_id}",
         headers={"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"},

@@ -1,0 +1,127 @@
+# Rules MVP/Pilot evidence
+
+The repository contains the executable gate, not fabricated approval or field
+evidence. Store the real evidence manifest outside the source tree when it
+contains organization names, document hashes, expert identities, or sensitive
+operational details. The checked-in schema is
+`schemas/pilot-evidence-v1.schema.json`.
+
+## 1. Independent labels and metrics
+
+Create a JSON array (or `{ "records": [...] }`) with one record per
+`control × evidence bundle` case:
+
+```json
+{
+  "case_id": "bundle-001-control-1.1.1",
+  "control_id": "1.1.1",
+  "expert_a": "PARTIAL",
+  "expert_b": "PARTIAL",
+  "gold": {"verdict": "PARTIAL", "evidence_spans": ["ev-001#p3"]},
+  "system": {
+    "verdict": "PARTIAL",
+    "evidence_spans": ["ev-001#p3"],
+    "manual_review_required": false
+  },
+  "gold_missing_elements": ["remediation_record"],
+  "system_missing_elements": ["remediation_record"],
+  "baseline_seconds": 900,
+  "system_seconds": 540,
+  "parse_success": true,
+  "locator_valid": true,
+  "critical_silent_omissions": 0
+}
+```
+
+`gold` must be the adjudicated label; an expert label is not silently used as
+gold when the two experts disagree. `expert_a` and `expert_b` are retained for
+Cohen's kappa. The metric command is deterministic and offline:
+
+```bash
+uv run python scripts/pilot_metrics.py labels.json --output metrics.json
+```
+
+It calculates kappa, raw agreement, macro-F1, dangerous false-compliant rate,
+EvidenceLink precision/recall, missing-evidence recall, manual-review rate,
+override rate, parser M-01~M-03 fields, and as-is/to-be time reduction.
+
+## 2. Release evidence manifest
+
+Use the following keys. Values must point to evidence held by the institution;
+`true` is not a substitute for a signed report, hash, or test artifact.
+
+```json
+{
+  "materials": {
+    "approved_non_drm_documents": 30,
+    "evidence_bundles": 5,
+    "rights_ledger_verified": true,
+    "manual_baseline_procedure_verified": true
+  },
+  "experts": {
+    "independent_experts": 2,
+    "double_labeling_complete": true,
+    "conflict_of_interest_checked": true
+  },
+  "parser": {
+    "fixture_parse_gate_passed": true,
+    "critical_silent_omission_zero": true,
+    "locator_replay_100_percent": true,
+    "resource_limits_verified": true
+  },
+  "security": {
+    "av_fail_closed_verified": true,
+    "parser_egress_blocked_verified": true,
+    "acl_security_suite_passed": true,
+    "supply_chain_gate_passed": true
+  },
+  "offline": {
+    "windows_x86_64_installer_smoke_passed": true,
+    "air_gapped_install_update_rollback_passed": true,
+    "linux_bundle_gate_passed": true
+  },
+  "recovery": {
+    "restore_verified": true,
+    "audit_chain_verified": true,
+    "rpo_hours": 24,
+    "rto_hours": 8
+  },
+  "uat": {
+    "organizations": 3,
+    "e2e_scenarios_passed": true,
+    "user_training_completed": true
+  }
+}
+```
+
+The release command runs in strict mode. In addition to the values above, the
+manifest must contain `evidence_artifacts`: relative paths, SHA-256 digests,
+and one of the required kinds (`rights_ledger`, `document_consent`,
+`expert_labels`, `parser_benchmark`, `metrics`, plus the Pilot operational
+kinds). The root must not contain symlinked artifacts, and the manifest itself
+must carry an Ed25519 signature. Sign it with:
+
+```bash
+uv run python scripts/sign_pilot_evidence.py evidence.json \
+  --key evidence-ed25519.key --key-id pilot-evidence-01 \
+  --output signed-evidence.json
+```
+
+Run the gate against institution-approved `APPROVED` and signed replacement
+packs. The bundled NIS/ISMS-P Technical Alpha packs intentionally fail this
+gate because their approval scope is `TECHNICAL_ALPHA_ONLY`:
+
+```bash
+uv run python scripts/pilot_readiness.py \
+  --stage rules-mvp \
+  --evidence /rehearsal/pilot-evidence.json \
+  --evidence-root /rehearsal/evidence \
+  --metrics /rehearsal/metrics.json \
+  --pack /rehearsal/criteria-packs/nis/manifest.json \
+  --pack /rehearsal/criteria-packs/isms-p/manifest.json \
+  --output /rehearsal/rules-mvp-readiness.json
+```
+
+Use `--stage pilot` only after the Rules MVP gate passes. Missing evidence is
+`UNMEASURED`; an explicit failed test, expired approval, or threshold breach is
+`FAIL`. Neither status can be reported as compliance.

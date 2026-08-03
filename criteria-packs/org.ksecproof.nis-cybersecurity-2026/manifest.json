@@ -1,0 +1,4958 @@
+{
+  "pack_id": "org.ksecproof.nis-cybersecurity-2026",
+  "version": "0.1.0",
+  "status": "DRAFT",
+  "rights": {
+    "basis": "공식 원문에서 식별자·명칭을 추출한 Technical Alpha DRAFT. 기관별 이용·반입·변경 권리와 전문가 승인 전에는 Rules MVP로 승격하지 않음.",
+    "owner": "K-SecProof Technical Alpha",
+    "approved_for_execution": true,
+    "official_criteria_content": true,
+    "source_register": [
+      {
+        "source_id": "nis-2026-announcement",
+        "title": "2026년도 국가·공공기관 사이버보안 평가지표",
+        "url": "https://www.nis.go.kr/CM/1_4/view.do?seq=387",
+        "sha256": "a90fe0a927a97646283f285206e8ede65582b8e8572fb0f3476177b67e3829ce",
+        "retrieved_at": "2026-08-03",
+        "license_notice": "사용자 제공 원문 기반; 기관 반입·이용권리 확인 필요"
+      }
+    ],
+    "approval": {
+      "status": "APPROVED",
+      "approver": "K-SecProof Technical Alpha owner",
+      "approved_at": "2026-08-03",
+      "scope": "TECHNICAL_ALPHA_ONLY"
+    }
+  },
+  "controls": [
+    {
+      "control_id": "NIS-2026-10101",
+      "name": "소속 조직 또는 직원에 대한 근무성적 평가에 정보보안 활동을 반영하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10101"
+      ],
+      "source_question_id": "10101",
+      "section_id": "10100",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-10102",
+      "name": "정보보안 활동의 근무성적평가(독립지표) 반영 비율은?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10102"
+      ],
+      "source_question_id": "10102",
+      "section_id": "10100",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-10201",
+      "name": "정보화 업무 담당 인원 대비 10%이상의 정보보안 전담인력을 확보하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10201"
+      ],
+      "source_question_id": "10201",
+      "section_id": "10200",
+      "score": 3.0
+    },
+    {
+      "control_id": "NIS-2026-10301",
+      "name": "정보보안 전담인원(없는 경우 정보보안 담당자) 대상 ‘전문직위 제도’ 등을 활용하여 별도 특수업무수당을 지급하거나 인사 고과(성과평가) 등에 인센티브를 부여하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10301"
+      ],
+      "source_question_id": "10301",
+      "section_id": "10300",
+      "score": 3.0
+    },
+    {
+      "control_id": "NIS-2026-10401",
+      "name": "정보보안 전담조직이 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10401"
+      ],
+      "source_question_id": "10401",
+      "section_id": "10400",
+      "score": 2.0
+    },
+    {
+      "control_id": "NIS-2026-10501",
+      "name": "2024년~2026년간 정보화 예산 대비 정보보안 예산 비율은?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10501"
+      ],
+      "source_question_id": "10501",
+      "section_id": "10500",
+      "score": 3.0
+    },
+    {
+      "control_id": "NIS-2026-10601",
+      "name": "해당기관(본부·소속기관)과 관할 하급기관 대상 연 1회 이상 정보보안 감사를 실시하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10601"
+      ],
+      "source_question_id": "10601",
+      "section_id": "10600",
+      "score": 2.0
+    },
+    {
+      "control_id": "NIS-2026-10602",
+      "name": "사이버 보안진단의 날 행사를 실시하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10602"
+      ],
+      "source_question_id": "10602",
+      "section_id": "10600",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-10701",
+      "name": "평가 대상기간 중 전 직원(소속기관 포함) 대상 정보보안 교육 참석률은?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10701"
+      ],
+      "source_question_id": "10701",
+      "section_id": "10700",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-10702",
+      "name": "정보보안 전담조직 소속 직원(조직이 없으면 정보보안 담당자) 전원이 전문성 제고를 위한 교육을 이수하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10702"
+      ],
+      "source_question_id": "10702",
+      "section_id": "10700",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-10703",
+      "name": "직원들은 정보보안 수칙을 숙지하고 있는가?(기관 소속 직원 중 무작위로 선정하여 숙지여부 확인)",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10703"
+      ],
+      "source_question_id": "10703",
+      "section_id": "10700",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-10801",
+      "name": "각급기관의 장은 정보화 사업을 수행하기 전에 국가정보보안 기본지침에 따른 보안성검토를 실시하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10801"
+      ],
+      "source_question_id": "10801",
+      "section_id": "10800",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-10901",
+      "name": "용역업체 대상 보안교육을 실시하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10901"
+      ],
+      "source_question_id": "10901",
+      "section_id": "10900",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-10902",
+      "name": "기관의 용역사업 책임자가 보안점검을 실시하고 위규 사항 적발 시 처리기준에 따른 조치를 실시하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10902"
+      ],
+      "source_question_id": "10902",
+      "section_id": "10900",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-10903",
+      "name": "용역사업 참여인원 대상 제공될 필요가 있는 중요정보에 대한 보안대책이 마련되어 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10903"
+      ],
+      "source_question_id": "10903",
+      "section_id": "10900",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-10904",
+      "name": "용역사업 참여인원의 전산장비 반출입 내역(장비 관리번호, 식별번호, 일시, 신청자 성명, 보안조치 유무, 담당자 승인 여부)을 관리하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10904"
+      ],
+      "source_question_id": "10904",
+      "section_id": "10900",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-10905",
+      "name": "용역사업 완료 후 생산되는 최종 산출물에 대해 자료회수, 업체 자료 완전삭제,대표명의 확약서 징구 등 보안조치를 실시하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-10905"
+      ],
+      "source_question_id": "10905",
+      "section_id": "10900",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-11001",
+      "name": "감리 대상 사업에 대해 ‘소프트웨어 개발보안’ 절차를 적용 하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11001"
+      ],
+      "source_question_id": "11001",
+      "section_id": "11000",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-11101",
+      "name": "국가정보원이 지정한 사전인증요건(보안기능 확인서 또는 CC인증 등)을 준수한 정보보호제품·네트워크 장비 등을 도입 하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11101"
+      ],
+      "source_question_id": "11101",
+      "section_id": "11100",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-11102",
+      "name": "도입·운용 중인 정보보호제품·네트워크 장비 등의 취약점에 대한 국가정보원의 보완(개선) 요청을 이행하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11102"
+      ],
+      "source_question_id": "11102",
+      "section_id": "11100",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-11201",
+      "name": "국가 망 보안체계 보안 가이드라인을 준수하여 전산망을 운영 하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11201"
+      ],
+      "source_question_id": "11201",
+      "section_id": "11200",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-11301",
+      "name": "정보시스템 도입 시 관리책임자를 지정하고 정보보안 담당관 에게 현황을 제출하는 절차가 있고 이를 준수하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11301"
+      ],
+      "source_question_id": "11301",
+      "section_id": "11300",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-11302",
+      "name": "정보시스템(단독 저장매체 포함) 양여·폐기·불용 시 저장 매체에 수록된 자료가 유출되지 않도록 보안조치 절차를 마련· 준수하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11302"
+      ],
+      "source_question_id": "11302",
+      "section_id": "11300",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-11303",
+      "name": "도입된 모든 정보시스템에 대해 현황관리가 체계적으로 이루어 지고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11303"
+      ],
+      "source_question_id": "11303",
+      "section_id": "11300",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-11304",
+      "name": "휴대용 저장매체 관리에 대한 보안대책을 수립하고 수량· 보관상태·반출입 현황을 정기적으로 점검하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11304"
+      ],
+      "source_question_id": "11304",
+      "section_id": "11300",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-11305",
+      "name": "휴대폰 등 이동통신단말기를 제외한 개인 소유의 비인가 정보 통신기기 반출입에 대해 보안대책을 수립하고 통제하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11305"
+      ],
+      "source_question_id": "11305",
+      "section_id": "11300",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-11401",
+      "name": "정보보안 위규행위별 처리기준을 수립하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11401"
+      ],
+      "source_question_id": "11401",
+      "section_id": "11400",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-11402",
+      "name": "자체점검·감사 등 보안활동 결과를 위규 처리기준에 따라 보안조치를 실시하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11402"
+      ],
+      "source_question_id": "11402",
+      "section_id": "11400",
+      "score": 1.5
+    },
+    {
+      "control_id": "NIS-2026-11403",
+      "name": "악성코드 감염 예방을 위한 자체 보안대책을 수립·시행하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11403"
+      ],
+      "source_question_id": "11403",
+      "section_id": "11400",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-11404",
+      "name": "해킹 및 보안사고에 의한 자료 유출 또는 랜섬웨어 등 악성코드 감염으로 인해 자료 유출·훼손 등이 발생한 이력이 존재하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11404"
+      ],
+      "source_question_id": "11404",
+      "section_id": "11400",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-11405",
+      "name": "국회에 자료 제출시 의정자료 전자유통시스템과 안전성이 확보된 전자우편을 사용토록 하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11405"
+      ],
+      "source_question_id": "11405",
+      "section_id": "11400",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-11501",
+      "name": "전년도 보안평가 결과 미흡사항에 대해 개선 대책을 수립·시행하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11501"
+      ],
+      "source_question_id": "11501",
+      "section_id": "11500",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-11601",
+      "name": "기관장 또는 부기관장급 관리자(결재선상 기관장 차하위 직책자까지)에게 정보보안 업무관련 사항을 보고하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11601"
+      ],
+      "source_question_id": "11601",
+      "section_id": "11600",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-11701",
+      "name": "국가정보원이 도입요건 확인을 완료한 민간 클라우드 컴퓨팅 서비스를 이용하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11701"
+      ],
+      "source_question_id": "11701",
+      "section_id": "11700",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-11702",
+      "name": "이용 대상 민간 클라우드 서비스의 가상자원에 대해 현황관리를 수행하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11702"
+      ],
+      "source_question_id": "11702",
+      "section_id": "11700",
+      "score": 0.2
+    },
+    {
+      "control_id": "NIS-2026-11703",
+      "name": "민간 클라우드 컴퓨팅 서비스의 이용, 운영 및 유지보수가 이용 기관의 인가된 인원에 의해 이루어지고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11703"
+      ],
+      "source_question_id": "11703",
+      "section_id": "11700",
+      "score": 0.3
+    },
+    {
+      "control_id": "NIS-2026-11801",
+      "name": "소관 기반시설에 대한 보호대책을 이행하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-11801"
+      ],
+      "source_question_id": "11801",
+      "section_id": "11800",
+      "score": 2.0
+    },
+    {
+      "control_id": "NIS-2026-20101",
+      "name": "보안등급이 서로 다른 시스템이나 네트워크(도메인)간 통제없는 접점 등 보안위반 사항이 없도록 점검하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20101"
+      ],
+      "source_question_id": "20101",
+      "section_id": "20100",
+      "score": 2.0
+    },
+    {
+      "control_id": "NIS-2026-20102",
+      "name": "승인(사후승인 포함)없는 자료 반출입이 불가토록 CDS(Cross Domain Solution) 등 관련 시스템을 운영하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20102"
+      ],
+      "source_question_id": "20102",
+      "section_id": "20100",
+      "score": 2.0
+    },
+    {
+      "control_id": "NIS-2026-20103",
+      "name": "국가 망 보안체계가 적용되지 않은 인터넷 단말기(PC, 노트북 등)에서의 문서편집·저장을 통제하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20103"
+      ],
+      "source_question_id": "20103",
+      "section_id": "20100",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-20201",
+      "name": "민간 클라우드 영역분리 등 클라우드 관련 규정 및 보안기준을 준수하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20201"
+      ],
+      "source_question_id": "20201",
+      "section_id": "20200",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-20202",
+      "name": "민간 클라우드 컴퓨팅 서비스 접속 시 접근 제한 방안을 적용 하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20202"
+      ],
+      "source_question_id": "20202",
+      "section_id": "20200",
+      "score": 0.7
+    },
+    {
+      "control_id": "NIS-2026-20301",
+      "name": "정보보호시스템·네트워크장비 대상 관리자 접근통제를 실시 하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20301"
+      ],
+      "source_question_id": "20301",
+      "section_id": "20300",
+      "score": 2.0
+    },
+    {
+      "control_id": "NIS-2026-20302",
+      "name": "정보보호시스템·네트워크장비 관리자 접속용 단말기는 관리 대상 시스템을 제외하고 네트워크 접속을 차단하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20302"
+      ],
+      "source_question_id": "20302",
+      "section_id": "20300",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20303",
+      "name": "정보보호시스템·네트워크장비의 관리용 서비스 기본포트 번호 (SSH·RDP·VNC 등)는 변경하고 보안취약 서비스(TELNET· FTP·rlogin 등) 사용금지 조치하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20303"
+      ],
+      "source_question_id": "20303",
+      "section_id": "20300",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20304",
+      "name": "백신·패치·자산 관리 등 중앙관리시스템 관련 보안대책을 적용 완료하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20304"
+      ],
+      "source_question_id": "20304",
+      "section_id": "20300",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20401",
+      "name": "인터넷전화(IP전화)망은 기관의 다른 정보통신망과 분리하고 제어신호 및 통화내용을 암호화하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20401"
+      ],
+      "source_question_id": "20401",
+      "section_id": "20400",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20501",
+      "name": "서버 대상 관리자 접근통제를 실시하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20501"
+      ],
+      "source_question_id": "20501",
+      "section_id": "20500",
+      "score": 2.0
+    },
+    {
+      "control_id": "NIS-2026-20502",
+      "name": "서버 관리자 접속용 단말기(PC, 노트북 등)는 관리 대상 장비를 제외하고 네트워크 접속을 차단하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20502"
+      ],
+      "source_question_id": "20502",
+      "section_id": "20500",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20503",
+      "name": "서버 장비의 관리용 서비스 기본포트 번호(SSH·RDP·VNC 등)는 변경하고 보안취약 서비스(TELNET·FTP·rlogin 등) 사용금지 조치하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20503"
+      ],
+      "source_question_id": "20503",
+      "section_id": "20500",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20504",
+      "name": "기관에서 도입·운영 중인 시스템의 보안 설정이 올바르게 되어 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20504"
+      ],
+      "source_question_id": "20504",
+      "section_id": "20500",
+      "score": 2.0
+    },
+    {
+      "control_id": "NIS-2026-20505",
+      "name": "인증서버·가상화서버·스토리지서버(NAS, 웹하드 등 포함) 관련 보안대책을 적용 완료하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20505"
+      ],
+      "source_question_id": "20505",
+      "section_id": "20500",
+      "score": 2.0
+    },
+    {
+      "control_id": "NIS-2026-20506",
+      "name": "보안지원이 중단된 운영체제를 교체하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20506"
+      ],
+      "source_question_id": "20506",
+      "section_id": "20500",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20507",
+      "name": "프린터·복합기 대상 보안대책 적용을 완료하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20507"
+      ],
+      "source_question_id": "20507",
+      "section_id": "20500",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20601",
+      "name": "용역업체 사용 전산망과 기관 전산망을 분리하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20601"
+      ],
+      "source_question_id": "20601",
+      "section_id": "20600",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20602",
+      "name": "용역업체 사용 인터넷망 보안대책을 수립·시행하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20602"
+      ],
+      "source_question_id": "20602",
+      "section_id": "20600",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20603",
+      "name": "용역업체 직원 대상 별도 계정 개설하고 접근권한을 차등 부여 하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20603"
+      ],
+      "source_question_id": "20603",
+      "section_id": "20600",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20604",
+      "name": "현장실사 시 용역사업 보안관리 부실사례가 확인되었는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20604"
+      ],
+      "source_question_id": "20604",
+      "section_id": "20600",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20701",
+      "name": "비밀·대외비·비공개 업무자료 등 자료 취급시 필요한 보안 수준에 맞는 저장 소통수단을 활용하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20701"
+      ],
+      "source_question_id": "20701",
+      "section_id": "20700",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20801",
+      "name": "단말기(PC·노트북·휴대폰·스마트패드 등)의 운영체제·백신 대상 업데이트를 실시하고 이상 유무를 점검하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20801"
+      ],
+      "source_question_id": "20801",
+      "section_id": "20800",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20802",
+      "name": "단말기(PC·노트북·휴대폰·스마트패드 등)에 설치한 응용 S/W를 최신 버전으로 업데이트하고 보안지원이 중단된 S/W는 삭제하는 등 보안관리하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20802"
+      ],
+      "source_question_id": "20802",
+      "section_id": "20800",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20803",
+      "name": "단말기(PC·노트북·휴대폰·스마트패드 등)에 업무 무관 및 보안에 취약한 비인가 S/W의 설치를 금지하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20803"
+      ],
+      "source_question_id": "20803",
+      "section_id": "20800",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-20901",
+      "name": "업무포털 등 업무시스템 접속 시 보안성을 강화한 사용자 인증 방식을 사용하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20901"
+      ],
+      "source_question_id": "20901",
+      "section_id": "20900",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-20902",
+      "name": "업무시스템 대상 보안 조치를 실시하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-20902"
+      ],
+      "source_question_id": "20902",
+      "section_id": "20900",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-21001",
+      "name": "기관 인터넷 전자우편 접속 시 보안성을 강화한 사용자 인증 방식을 사용하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-21001"
+      ],
+      "source_question_id": "21001",
+      "section_id": "21000",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-21002",
+      "name": "기관 인터넷 전자우편 대상 보안 조치를 실시하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-21002"
+      ],
+      "source_question_id": "21002",
+      "section_id": "21000",
+      "score": 1.8
+    },
+    {
+      "control_id": "NIS-2026-21003",
+      "name": "외부 상용메일을 통한 비공개 업무자료 유출에 대해 기술적 보안 대책이 수립되어 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-21003"
+      ],
+      "source_question_id": "21003",
+      "section_id": "21000",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-21004",
+      "name": "기관 인터넷 메일을 내부망으로 전달(Forwarding)하거나 기관 이외 메일로 전달(Forwarding)하는 기능을 차단하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-21004"
+      ],
+      "source_question_id": "21004",
+      "section_id": "21000",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-21101",
+      "name": "정보통신망에 비인가 PC·노트북 등의 연결시 차단하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-21101"
+      ],
+      "source_question_id": "21101",
+      "section_id": "21100",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-21102",
+      "name": "비인가 휴대용 저장매체(USB 메모리 등) 읽기·쓰기 모두 차단 하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-21102"
+      ],
+      "source_question_id": "21102",
+      "section_id": "21100",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-21103",
+      "name": "우회 정보통신망 사용이 가능한 장비(스마트폰 등)를 차단하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-21103"
+      ],
+      "source_question_id": "21103",
+      "section_id": "21100",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-21201",
+      "name": "CCTV를 기관 전산망(내부망·인터넷망)과 분리하여 운영하며 안전한 비밀번호를 사용하고 주기적으로 변경하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-21201"
+      ],
+      "source_question_id": "21201",
+      "section_id": "21200",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-21301",
+      "name": "원격근무자를 식별·인증하기 위해 OTP 등 보안성을 강화한 사용자 인증방식을 적용하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-21301"
+      ],
+      "source_question_id": "21301",
+      "section_id": "21300",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-21302",
+      "name": "원격근무를 위한 관련 보안대책을 준수하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-21302"
+      ],
+      "source_question_id": "21302",
+      "section_id": "21300",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-30101",
+      "name": "‘국가 사이버 위기관리 표준매뉴얼’에 따라 기관이 자체적으로 ‘사이버 위기대응 실무 매뉴얼’을 작성·시행하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30101"
+      ],
+      "source_question_id": "30101",
+      "section_id": "30100",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-30201",
+      "name": "민간 클라우드 컴퓨팅 서비스의 정책 변경·접근기록 등의 로그를 1년 이상 보관하고 주기적으로 모니터링을 수행하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30201"
+      ],
+      "source_question_id": "30201",
+      "section_id": "30200",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-30301",
+      "name": "IP가 부여된 정보시스템에 대해 최신 현황을 관리하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30301"
+      ],
+      "source_question_id": "30301",
+      "section_id": "30300",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-30401",
+      "name": "정보보안 사고 발생시 추적 등을 위하여 정보시스템 로그(정책 변경·접근기록 등)를 가용한 상태로 1년 이상 보관하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30401"
+      ],
+      "source_question_id": "30401",
+      "section_id": "30400",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-30402",
+      "name": "운용 중인 정보시스템의 접속기록을 정기적으로 점검하여 비인가자의 접속 등 이상유무를 파악하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30402"
+      ],
+      "source_question_id": "30402",
+      "section_id": "30400",
+      "score": 0.75
+    },
+    {
+      "control_id": "NIS-2026-30403",
+      "name": "정보시스템 대상 표준시 동기화를 실시하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30403"
+      ],
+      "source_question_id": "30403",
+      "section_id": "30400",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-30404",
+      "name": "도메인간 자료전송시스템(CDS 등) 구축·운영 시 망간 전송된 원본파일은 3개월 전송기록은 6개월 이상 유지하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30404"
+      ],
+      "source_question_id": "30404",
+      "section_id": "30400",
+      "score": 0.25
+    },
+    {
+      "control_id": "NIS-2026-30501",
+      "name": "DB 접속용 설정파일 내 패스워드 및 DB에 저장되는 패스워드· 고유식별정보 등을 암호화 조치하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30501"
+      ],
+      "source_question_id": "30501",
+      "section_id": "30500",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-30502",
+      "name": "비인가 정보시스템에서 DB에 접속이 불가하도록 조치하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30502"
+      ],
+      "source_question_id": "30502",
+      "section_id": "30500",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-30503",
+      "name": "HTTPS 등 도입을 통해 정보통신망으로 소통되는 비밀번호 및 고유식별정보 대상 암호화 조치하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30503"
+      ],
+      "source_question_id": "30503",
+      "section_id": "30500",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-30601",
+      "name": "재난 방지대책을 수립하고 시행하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30601"
+      ],
+      "source_question_id": "30601",
+      "section_id": "30600",
+      "score": 3.0
+    },
+    {
+      "control_id": "NIS-2026-30701",
+      "name": "사이버공격 대응 훈련을 실시하고 훈련결과에 따라 적절한 후속 대책을 마련하고 시행하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30701"
+      ],
+      "source_question_id": "30701",
+      "section_id": "30700",
+      "score": 2.0
+    },
+    {
+      "control_id": "NIS-2026-30702",
+      "name": "공공분야 사이버공격 대응훈련을 실시하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30702"
+      ],
+      "source_question_id": "30702",
+      "section_id": "30700",
+      "score": 1.5
+    },
+    {
+      "control_id": "NIS-2026-30801",
+      "name": "정보통신망 보안진단을 위한 예산을 확보하여 주요 시스템 대상 매년 진단·점검을 실시하였으며 진단·점검 결과 발견한 취약점에 대한 조치를 완료하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30801"
+      ],
+      "source_question_id": "30801",
+      "section_id": "30800",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-30802",
+      "name": "현장실사 시 기관 내·외부망 시스템 대상 보안진단",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30802"
+      ],
+      "source_question_id": "30802",
+      "section_id": "30800",
+      "score": 3.0
+    },
+    {
+      "control_id": "NIS-2026-30803",
+      "name": "현장실사 시 관리자 권한이 탈취된 시스템",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30803"
+      ],
+      "source_question_id": "30803",
+      "section_id": "30800",
+      "score": 3.0
+    },
+    {
+      "control_id": "NIS-2026-30901",
+      "name": "소관 정보통신망에 대한 사이버공격 정보를 실시간으로 수집· 분석하고 즉시 대응조치를 할 수 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30901"
+      ],
+      "source_question_id": "30901",
+      "section_id": "30900",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-30902",
+      "name": "보안관제를 통해 입수한 사이버공격 정보를 국가사이버안보 센터와 관계기관에 제공하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30902"
+      ],
+      "source_question_id": "30902",
+      "section_id": "30900",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-30903",
+      "name": "암호화 통신구간에서의 보안관제 방안을 강구하였는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30903"
+      ],
+      "source_question_id": "30903",
+      "section_id": "30900",
+      "score": 0.75
+    },
+    {
+      "control_id": "NIS-2026-30904",
+      "name": "보안관제센터 운영현황을 통보하는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30904"
+      ],
+      "source_question_id": "30904",
+      "section_id": "30900",
+      "score": 0.25
+    },
+    {
+      "control_id": "NIS-2026-30905",
+      "name": "민간 클라우드 컴퓨팅 서비스에 대한 보안관제를 수행하고 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-30905"
+      ],
+      "source_question_id": "30905",
+      "section_id": "30900",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-31001",
+      "name": "국가사이버위협 정보공유시스템을 통한 정보공유에 대해 타기관으로부터 획득한 포인트 실적이 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-31001"
+      ],
+      "source_question_id": "31001",
+      "section_id": "31000",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-31002",
+      "name": "국가사이버위협 정보공유시스템에 위협대응(위협정보) 및 예방활동 공유 실적이 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-31002"
+      ],
+      "source_question_id": "31002",
+      "section_id": "31000",
+      "score": 0.5
+    },
+    {
+      "control_id": "NIS-2026-31003",
+      "name": "국가사이버위협 정보공유시스템에 사이버공격·위협에 대한 대응·조치사항 실적이 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-31003"
+      ],
+      "source_question_id": "31003",
+      "section_id": "31000",
+      "score": 1.0
+    },
+    {
+      "control_id": "NIS-2026-31101",
+      "name": "‘일일대응동향’ 공유 실적이 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-31101"
+      ],
+      "source_question_id": "31101",
+      "section_id": "31100",
+      "score": 0.3
+    },
+    {
+      "control_id": "NIS-2026-31102",
+      "name": "‘일일 국가 사이버위협 주요 동향’ 사이버 위협·활동에 대해 국가사이버위기관리단에서 채택한 실적이 있는가?",
+      "required": true,
+      "rule_ids": [
+        "NIS-2026-31102"
+      ],
+      "source_question_id": "31102",
+      "section_id": "31100",
+      "score": 0.2
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "NIS-2026-10101",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "소속",
+        "직원",
+        "근무성적",
+        "정보보안"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10101-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10101-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10101-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10101-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10101-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10101-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10102",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보보안",
+        "근무성적평",
+        "독립지표",
+        "반영"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10102-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10102-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10102-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10102-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10102-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10102-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10201",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보화",
+        "담당",
+        "인원",
+        "대비"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10201-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10201-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10201-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10201-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10201-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10201-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10301",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보보안",
+        "전담인원",
+        "없는",
+        "담당자"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10301-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10301-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10301-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10301-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10301-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10301-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10401",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보보안",
+        "전담조직",
+        "있는"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10401-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10401-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10401-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10401-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10401-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10401-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10501",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "년간",
+        "정보화",
+        "예산",
+        "대비"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10501-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10501-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10501-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10501-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10501-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10501-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10601",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "해당기관",
+        "본부·소속기관",
+        "관할",
+        "하급기관"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10601-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10601-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10601-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10601-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10601-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10601-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10602",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "사이버",
+        "보안진단",
+        "행사"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10602-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10602-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10602-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10602-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10602-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10602-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10701",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "대상기간",
+        "직원",
+        "소속기관",
+        "포함"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10701-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10701-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10701-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10701-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10701-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10701-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10702",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보보안",
+        "전담조직",
+        "소속",
+        "직원"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10702-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10702-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10702-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10702-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10702-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10702-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10703",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "직원들",
+        "정보보안",
+        "수칙",
+        "숙지"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10703-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10703-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10703-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10703-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10703-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10703-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10801",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "각급기관",
+        "장은",
+        "정보화",
+        "사업"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10801-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10801-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10801-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10801-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10801-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10801-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10901",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "용역업체",
+        "보안교육"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10901-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10901-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10901-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10901-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10901-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10901-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10902",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "용역사업",
+        "책임자",
+        "보안점검",
+        "위규"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10902-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10902-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10902-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10902-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10902-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10902-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10903",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "용역사업",
+        "참여인원",
+        "제공될",
+        "있는"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10903-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10903-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10903-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10903-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10903-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10903-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10904",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "용역사업",
+        "참여인원",
+        "전산장비",
+        "반출입"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10904-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10904-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10904-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10904-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10904-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10904-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-10905",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "용역사업",
+        "완료",
+        "생산되",
+        "최종"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-10905-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-10905-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-10905-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-10905-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-10905-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-10905-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11001",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "감리",
+        "사업",
+        "소프트웨어",
+        "개발보안"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11001-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11001-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11001-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11001-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11001-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11001-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11101",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "국가정보원",
+        "지정한",
+        "사전인증요건",
+        "보안기능"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11101-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11101-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11101-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11101-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11101-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11101-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11102",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "도입·운용",
+        "중인",
+        "정보보호제품·네트워크",
+        "장비"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11102-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11102-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11102-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11102-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11102-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11102-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11201",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "국가",
+        "보안체계",
+        "가이드라인",
+        "준수"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11201-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11201-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11201-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11201-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11201-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11201-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11301",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보시스템",
+        "도입",
+        "관리책임자",
+        "지정"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11301-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11301-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11301-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11301-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11301-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11301-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11302",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보시스템",
+        "단독",
+        "저장매체",
+        "포함"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11302-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11302-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11302-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11302-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11302-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11302-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11303",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "도입된",
+        "정보시스템",
+        "현황관리",
+        "체계적"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11303-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11303-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11303-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11303-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11303-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11303-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11304",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "휴대용",
+        "저장매체",
+        "보안대책",
+        "수립"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11304-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11304-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11304-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11304-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11304-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11304-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11305",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "휴대폰",
+        "이동통신단말기",
+        "제외한",
+        "개인"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11305-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11305-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11305-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11305-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11305-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11305-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11401",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보보안",
+        "위규행위별",
+        "처리기준",
+        "수립"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11401-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11401-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11401-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11401-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11401-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11401-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11402",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "자체점검·감사",
+        "보안활동",
+        "결과",
+        "위규"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11402-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11402-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11402-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11402-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11402-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11402-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11403",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "악성코드",
+        "감염",
+        "예방",
+        "위한"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11403-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11403-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11403-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11403-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11403-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11403-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11404",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "해킹",
+        "보안사고",
+        "의한",
+        "자료"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11404-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11404-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11404-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11404-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11404-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11404-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11405",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "국회",
+        "자료",
+        "제출시",
+        "의정자료"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11405-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11405-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11405-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11405-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11405-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11405-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11501",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "전년도",
+        "보안평",
+        "결과",
+        "미흡사항"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11501-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11501-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11501-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11501-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11501-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11501-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11601",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "기관장",
+        "부기관장급",
+        "관리자",
+        "결재선상"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11601-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11601-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11601-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11601-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11601-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11601-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11701",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "국가정보원",
+        "도입요건",
+        "완료한",
+        "민간"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11701-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11701-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11701-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11701-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11701-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11701-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11702",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "이용",
+        "민간",
+        "클라우드",
+        "서비스"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11702-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11702-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11702-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11702-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11702-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11702-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11703",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "민간",
+        "클라우드",
+        "컴퓨팅",
+        "서비스"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11703-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11703-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11703-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11703-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11703-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11703-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-11801",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "소관",
+        "기반시설",
+        "보호대책",
+        "이행"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-11801-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-11801-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-11801-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-11801-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-11801-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-11801-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20101",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "보안등급",
+        "서로",
+        "다른",
+        "시스템이나"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20101-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20101-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20101-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20101-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20101-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20101-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20102",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "승인",
+        "사후승인",
+        "포함",
+        "없는"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20102-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20102-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20102-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20102-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20102-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20102-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20103",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "국가",
+        "보안체계",
+        "적용되지",
+        "않은"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20103-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20103-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20103-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20103-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20103-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20103-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20201",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "민간",
+        "클라우드",
+        "영역분리",
+        "규정"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20201-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20201-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20201-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20201-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20201-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20201-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20202",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "민간",
+        "클라우드",
+        "컴퓨팅",
+        "서비스"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20202-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20202-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20202-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20202-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20202-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20202-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20301",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보보호시스템·네트워크장비",
+        "관리자",
+        "접근통제"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20301-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20301-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20301-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20301-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20301-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20301-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20302",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보보호시스템·네트워크장비",
+        "관리자",
+        "접속용",
+        "단말기"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20302-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20302-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20302-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20302-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20302-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20302-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20303",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보보호시스템·네트워크장비",
+        "관리용",
+        "서비스",
+        "기본포트"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20303-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20303-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20303-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20303-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20303-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20303-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20304",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "백신·패치·자산",
+        "중앙관리시스템",
+        "보안대책",
+        "적용"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20304-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20304-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20304-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20304-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20304-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20304-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20401",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "인터넷전화",
+        "IP전화",
+        "망은",
+        "다른"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20401-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20401-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20401-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20401-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20401-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20401-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20501",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "서버",
+        "관리자",
+        "접근통제"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20501-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20501-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20501-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20501-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20501-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20501-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20502",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "서버",
+        "관리자",
+        "접속용",
+        "단말기"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20502-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20502-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20502-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20502-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20502-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20502-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20503",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "서버",
+        "장비",
+        "관리용",
+        "서비스"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20503-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20503-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20503-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20503-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20503-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20503-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20504",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "도입·운영",
+        "중인",
+        "설정",
+        "올바르게"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20504-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20504-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20504-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20504-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20504-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20504-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20505",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "인증서버·가상화서버·스토리지서버",
+        "NAS",
+        "웹하드",
+        "포함"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20505-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20505-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20505-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20505-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20505-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20505-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20506",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "보안지원",
+        "중단된",
+        "운영체제",
+        "교체하였는"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20506-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20506-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20506-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20506-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20506-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20506-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20507",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "프린터·복합기",
+        "보안대책",
+        "적용",
+        "완료하였는"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20507-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20507-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20507-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20507-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20507-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20507-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20601",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "용역업체",
+        "사용",
+        "전산망",
+        "분리하였는"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20601-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20601-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20601-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20601-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20601-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20601-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20602",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "용역업체",
+        "사용",
+        "인터넷망",
+        "보안대책"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20602-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20602-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20602-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20602-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20602-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20602-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20603",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "용역업체",
+        "직원",
+        "별도",
+        "계정"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20603-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20603-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20603-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20603-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20603-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20603-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20604",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "현장실사",
+        "용역사업",
+        "보안관리",
+        "부실사례"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20604-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20604-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20604-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20604-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20604-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20604-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20701",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "비밀·대외비·비공개",
+        "업무자료",
+        "자료",
+        "취급시"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20701-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20701-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20701-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20701-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20701-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20701-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20801",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "단말기",
+        "PC·노트북·휴대폰·스마트패드",
+        "운영체제·백신",
+        "업데이트"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20801-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20801-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20801-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20801-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20801-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20801-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20802",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "단말기",
+        "PC·노트북·휴대폰·스마트패드",
+        "설치한",
+        "응용"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20802-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20802-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20802-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20802-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20802-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20802-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20803",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "단말기",
+        "PC·노트북·휴대폰·스마트패드",
+        "무관",
+        "취약한"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20803-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20803-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20803-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20803-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20803-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20803-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20901",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "업무포털",
+        "업무시스템",
+        "접속",
+        "보안성"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20901-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20901-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20901-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20901-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20901-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20901-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-20902",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "업무시스템",
+        "조치"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-20902-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-20902-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-20902-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-20902-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-20902-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-20902-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-21001",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "인터넷",
+        "전자우편",
+        "접속",
+        "보안성"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-21001-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-21001-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-21001-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-21001-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-21001-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-21001-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-21002",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "인터넷",
+        "전자우편",
+        "조치"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-21002-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-21002-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-21002-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-21002-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-21002-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-21002-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-21003",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "외부",
+        "상용메일",
+        "비공개",
+        "업무자료"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-21003-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-21003-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-21003-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-21003-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-21003-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-21003-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-21004",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "인터넷",
+        "메일",
+        "내부망",
+        "전달"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-21004-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-21004-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-21004-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-21004-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-21004-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-21004-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-21101",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보통신망",
+        "비인",
+        "PC·노트북",
+        "등의"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-21101-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-21101-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-21101-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-21101-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-21101-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-21101-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-21102",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "비인",
+        "휴대용",
+        "저장매체",
+        "USB"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-21102-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-21102-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-21102-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-21102-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-21102-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-21102-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-21103",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "우회",
+        "정보통신망",
+        "사용",
+        "가능한"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-21103-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-21103-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-21103-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-21103-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-21103-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-21103-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-21201",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "CCTV",
+        "전산망",
+        "내부망·인터넷망",
+        "분리"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-21201-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-21201-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-21201-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-21201-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-21201-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-21201-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-21301",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "원격근무자",
+        "식별·인증하기",
+        "위해",
+        "OTP"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-21301-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-21301-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-21301-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-21301-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-21301-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-21301-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-21302",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "원격근무",
+        "위한",
+        "보안대책",
+        "준수"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-21302-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-21302-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-21302-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-21302-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-21302-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-21302-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30101",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "국가",
+        "사이버",
+        "위기관리",
+        "표준매뉴얼"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30101-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30101-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30101-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30101-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30101-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30101-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30201",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "민간",
+        "클라우드",
+        "컴퓨팅",
+        "서비스"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30201-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30201-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30201-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30201-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30201-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30201-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30301",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "IP",
+        "부여된",
+        "정보시스템",
+        "최신"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30301-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30301-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30301-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30301-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30301-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30301-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30401",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보보안",
+        "사고",
+        "발생시",
+        "추적"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30401-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30401-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30401-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30401-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30401-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30401-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30402",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "운용",
+        "중인",
+        "정보시스템",
+        "접속기록"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30402-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30402-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30402-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30402-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30402-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30402-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30403",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보시스템",
+        "표준시",
+        "동기화"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30403-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30403-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30403-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30403-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30403-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30403-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30404",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "도메인간",
+        "자료전송시스템",
+        "CDS",
+        "구축·운영"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30404-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30404-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30404-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30404-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30404-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30404-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30501",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "DB",
+        "접속용",
+        "설정파일",
+        "패스워드"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30501-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30501-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30501-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30501-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30501-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30501-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30502",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "비인",
+        "정보시스템",
+        "DB",
+        "접속"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30502-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30502-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30502-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30502-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30502-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30502-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30503",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "HTTPS",
+        "도입",
+        "정보통신망",
+        "소통되"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30503-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30503-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30503-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30503-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30503-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30503-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30601",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "재난",
+        "방지대책",
+        "수립",
+        "시행"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30601-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30601-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30601-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30601-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30601-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30601-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30701",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "사이버공격",
+        "대응",
+        "훈련",
+        "훈련결과"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30701-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30701-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30701-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30701-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30701-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30701-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30702",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "공공분야",
+        "사이버공격",
+        "대응훈련"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30702-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30702-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30702-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30702-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30702-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30702-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30801",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "정보통신망",
+        "보안진단",
+        "위한",
+        "예산"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30801-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30801-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30801-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30801-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30801-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30801-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30802",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "현장실사",
+        "내·외부망",
+        "보안진단"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30802-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30802-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30802-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30802-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30802-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30802-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30803",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "현장실사",
+        "관리자",
+        "권한",
+        "탈취된"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30803-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30803-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30803-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30803-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30803-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30803-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30901",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "소관",
+        "정보통신망",
+        "사이버공격",
+        "실시간"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30901-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30901-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30901-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30901-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30901-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30901-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30902",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "보안관제",
+        "입수한",
+        "사이버공격",
+        "국가사이버안보"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30902-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30902-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30902-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30902-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30902-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30902-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30903",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "암호화",
+        "통신구간에서",
+        "보안관제",
+        "방안"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30903-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30903-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30903-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30903-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30903-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30903-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30904",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "보안관제센터",
+        "운영현황",
+        "통보"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30904-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30904-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30904-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30904-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30904-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30904-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-30905",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "민간",
+        "클라우드",
+        "컴퓨팅",
+        "서비스"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-30905-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-30905-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-30905-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-30905-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-30905-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-30905-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-31001",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "국가사이버위협",
+        "정보공유시스템",
+        "정보공유",
+        "타기관으로부터"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-31001-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-31001-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-31001-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-31001-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-31001-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-31001-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-31002",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "국가사이버위협",
+        "정보공유시스템",
+        "위협대응",
+        "위협정보"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-31002-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-31002-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-31002-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-31002-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-31002-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-31002-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-31003",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "국가사이버위협",
+        "정보공유시스템",
+        "사이버공격·위협",
+        "대응·조치사항"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-31003-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-31003-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-31003-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-31003-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-31003-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-31003-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-31101",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "일일대응동향",
+        "공유",
+        "실적",
+        "있는"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-31101-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-31101-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-31101-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-31101-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-31101-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-31101-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "NIS-2026-31102",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "nis-2026-announcement"
+      },
+      "evidence_terms": [
+        "일일",
+        "국가",
+        "사이버위협",
+        "주요"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "nis-2026-nis-2026-31102-positive"
+        ],
+        "negative": [
+          "nis-2026-nis-2026-31102-negative"
+        ],
+        "boundary": [
+          "nis-2026-nis-2026-31102-boundary"
+        ],
+        "ambiguous": [
+          "nis-2026-nis-2026-31102-ambiguous"
+        ],
+        "parser-warning": [
+          "nis-2026-nis-2026-31102-parser-warning"
+        ],
+        "regression": [
+          "nis-2026-nis-2026-31102-regression"
+        ]
+      }
+    }
+  ],
+  "aggregation": {
+    "all_required_pass": "COMPLIANT",
+    "evidence_missing": "NON_COMPLIANT",
+    "partial": "PARTIAL",
+    "quality_error": "UNDETERMINED"
+  },
+  "fixtures": {
+    "positive": [
+      "nis-2026-positive",
+      "nis-2026-explicit-pass"
+    ],
+    "negative": [
+      "nis-2026-explicit-fail",
+      "nis-2026-missing"
+    ],
+    "boundary": [
+      "nis-2026-boundary"
+    ],
+    "ambiguous": [
+      "nis-2026-ambiguous"
+    ],
+    "parser-warning": [
+      "nis-2026-parser-warning"
+    ],
+    "regression": [
+      "nis-2026-regression"
+    ]
+  },
+  "compatibility": {
+    "application": ">=0.1.0,<0.2.0",
+    "document_ir": "1.1.0",
+    "python": ">=3.12,<3.15"
+  },
+  "signature": {
+    "algorithm": "ed25519",
+    "key_id": "criteria-alpha-2026-08-03",
+    "public_key": "uTIRdB/2pOiv3iyUKJJyNolWu2Y/cOFi5lslnH2ntP8=",
+    "value": "O+oObF3d+V1kjDZCLoJda2pT+VZWkeR0Cz57r3oPA5FyDnEozR6XS1cTjSphYEo7OAi1rNMvul9lBO64ofiKAA==",
+    "manifest_sha256": "fd2d8beaf35baffd6484e6a4b973620a61a9726617c2ca7bf3c092bdb00e1e55"
+  }
+}

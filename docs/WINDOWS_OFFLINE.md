@@ -46,6 +46,16 @@ Python 3.12·3.13·3.14 중 하나를 특정 경로에 설치했지만 `py`가 �
 - `bundle-manifest.json`, `SHA256SUMS`: EXE 폴더 무결성 manifest
 - `supply-chain\SBOM.cdx.json`, `supply-chain\licenses.json`: 빌드 환경 기록
 
+빌드 후 실행 파일을 실행하지 않고 번들 무결성을 먼저 확인한다.
+
+```powershell
+uv run python scripts/verify_windows_bundle.py --root dist\windows\K-SecProof
+```
+
+이 검사는 x86_64 대상, 런타임 인터넷 미사용, EXE와 세 기준팩의 파일
+존재·SHA-256을 확인한다. 실제 설치·업데이트·롤백과 폐쇄망 브라우저
+접속은 Windows 검증 기록으로 별도 남겨야 한다.
+
 Inno Setup 없이 EXE 폴더와 manifest만 만들 때:
 
 ```powershell
@@ -66,17 +76,20 @@ Copy-Item "$env:PROGRAMDATA\K-SecProof\config.example.env" "$env:LOCALAPPDATA\K-
 ```
 
 - `KSECPROOF_AV_COMMAND`: 기관 AV 또는 ClamAV 명령. 미설정 시 Technical Alpha에서는 `NOT_CONFIGURED_DEV`로 기록된다.
-- `KSECPROOF_RHWP_COMMAND`: HWP 5.x용 승인된 parser bridge 경로. 미설정 시 HWP는 자동 판정하지 않는다.
-- `KSECPROOF_RHWP_SHADOW_COMMAND`: HWP 교차검증용 두 번째 parser 경로.
+- `KSECPROOF_RHWP_COMMAND`: 선택적 HWP shadow parser argv 경로(레거시 이름). 기본 HWP 파싱에는 필요하지 않다.
+- `KSECPROOF_RHWP_SHADOW_COMMAND`: 선택적 HWP/HWPX 교차검증용 두 번째 parser 경로.
+- `KSECPROOF_NIS_2026_CRITERIA_PACK`: 기본 번들 DRAFT를 기관 승인·서명 완료 기준팩으로 교체할 때의 manifest 경로.
+- `KSECPROOF_ISMS_P_CRITERIA_PACK`: 기본 번들 DRAFT를 기관 승인·서명 완료 기준팩으로 교체할 때의 manifest 경로.
 
 경로에 공백이 있으면 큰따옴표로 감싸되, Windows 명령 문자열은 셸을 거치지 않는다. 예시는 `C:/Program Files/...`처럼 `/`를 사용한다.
 
 ## 현재 실행 경계
 
 - HWPX와 텍스트 PDF는 내장 파서로 처리한다.
-- HWP 5.x는 외부 parser bridge가 필요하다.
+- HWP 5.x는 내장 OLE/record 파서로 텍스트·표 셀을 추출한다. shadow parser가 없으면 `SHADOW_PARSER_UNAVAILABLE` 경고가 남고 품질 게이트가 자동 준수 판정을 막는다.
 - 스캔 PDF는 OCR을 실행하지 않고 `OCR_REQUIRED`로 종료한다.
-- 기본 기준팩은 `org.ksecproof.dev-document-control`이며 공식 ISMS-P·국정원·KISA 인증 또는 적합성 판정이 아니다.
+- 기본 기준팩은 `org.ksecproof.dev-document-control`과 두 source-derived DRAFT 트랙팩이며, 공식 ISMS-P·국정원·KISA 인증 또는 적합성 판정이 아니다.
+- 두 트랙은 Technical Alpha에서 100·101개 기준을 실행하고, 운영 환경에서 승인된 기준팩이 없으면 `UNMEASURED`로 표시된다. 공통 문서·증적 품질 게이트와 분리된다.
 - 사람 검토 전 결과는 시스템 제안이다.
 - 개발 기준팩·실제 자료 권리·전문가 이중 라벨링을 확보하기 전에는 Rules MVP 성능을 주장하지 않는다.
 
@@ -87,6 +100,6 @@ Copy-Item "$env:PROGRAMDATA\K-SecProof\config.example.env" "$env:LOCALAPPDATA\K-
 3. 폐쇄망 Windows에서 설치·실행·브라우저 접속을 확인한다.
 4. 테스트 문서로 HWPX·텍스트 PDF·스캔 PDF의 `OCR_REQUIRED` 결과를 확인한다.
 5. 앱 종료 후 재실행해 프로젝트와 결과가 SQLite에서 복구되는지 확인한다.
-6. 실제 파일을 쓰기 전 기관 AV와 HWP parser bridge를 `config.env`에 등록하고 재시험한다.
+6. 실제 파일을 쓰기 전 기관 AV와 승인된 HWP shadow parser(사용하는 경우)를 `config.env`에 등록하고 재시험한다.
 
 최종 기관 파일럿은 x86_64 Windows 실제 설치 로그, AV 동작, 백업·복구, 오프라인 업데이트·롤백 증거를 별도로 남겨야 한다.

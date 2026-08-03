@@ -121,3 +121,45 @@ def test_duplicate_document_hash_keeps_evidence_link_identity() -> None:
     link = _link(context, title, "TEST")
 
     assert link and link.evidence_version_id == second_id
+
+
+def test_document_evidence_operator_returns_status_and_locator() -> None:
+    evidence_id = uuid4()
+    artifact = ParserRegistry().parse(
+        hwpx_bytes("접근권한 정책 판정: 준수"),
+        evidence_version_id=evidence_id,
+        file_name="policy.hwpx",
+    )
+    assert artifact.ir
+    context = RuleContext(
+        run_id=uuid4(),
+        assessment_period=AssessmentPeriod(start=date(2025, 1, 1), end=date(2025, 12, 31)),
+        evidence_versions=[],
+        artifacts={evidence_id: artifact},
+        facts={},
+    )
+
+    assessments, findings, links, results = assess_rules(
+        context,
+        rule_ids=["TEST-DOCUMENT-EVIDENCE"],
+        rule_definitions=[
+            {
+                "rule_id": "TEST-DOCUMENT-EVIDENCE",
+                "version": "1.0.0",
+                "operator": "document_evidence",
+                "evidence_terms": ["접근권한", "정책"],
+                "minimum_matches": 2,
+            }
+        ],
+        aggregation={
+            "all_required_pass": "COMPLIANT",
+            "evidence_missing": "NON_COMPLIANT",
+            "partial": "PARTIAL",
+            "quality_error": "UNDETERMINED",
+        },
+    )
+
+    assert results[0].status == "PASS"
+    assert assessments[0].verdict == Verdict.COMPLIANT
+    assert links and links[0].locator.points_to_source()
+    assert not findings

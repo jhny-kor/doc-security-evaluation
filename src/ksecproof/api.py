@@ -11,10 +11,10 @@ import secrets
 import time
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import FastAPI, File, Header, Request, UploadFile
+from fastapi import FastAPI, File, Form, Header, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.templating import Jinja2Templates
@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from .auth import verify_password
 from .domain import AssessmentPeriod, Project, Verdict
+from .frameworks import DEFAULT_FRAMEWORK_IDS
 from .safety import MAX_FILE_BYTES
 from .service import KSecProofService, ServiceError
 
@@ -34,6 +35,7 @@ class ProjectRequest(BaseModel):
     assessment_period_start: date
     assessment_period_end: date
     data_classification: str = "INTERNAL"
+    framework_ids: list[str] = Field(default_factory=lambda: list(DEFAULT_FRAMEWORK_IDS))
 
 
 class LoginRequest(BaseModel):
@@ -55,6 +57,18 @@ class MemberRequest(BaseModel):
 
 SESSION_MAX_AGE_SECONDS = 8 * 60 * 60
 VALID_ROLES = {"operator", "reviewer", "admin", "auditor"}
+
+
+def _paginate(items: list[Any], cursor: str | None, limit: int) -> tuple[list[Any], str | None]:
+    try:
+        start = int(cursor or 0)
+    except ValueError as exc:
+        raise ServiceError("INVALID_CURSOR", "cursor가 올바르지 않습니다.", 400) from exc
+    if start < 0:
+        raise ServiceError("INVALID_CURSOR", "cursor가 올바르지 않습니다.", 400)
+    limit = max(1, min(limit, 500))
+    selected = items[start : start + limit]
+    return selected, str(start + limit) if start + limit < len(items) else None
 
 
 def _session_secret() -> bytes:
@@ -196,6 +210,14 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         )
 
     def current(request: Request) -> tuple[str, str]:
+        store = app.state.service.store
+        if getattr(store, "queue_runs", False):
+            try:
+                store.load_state()
+            except Exception as exc:
+                raise ServiceError(
+                    "PERSISTENCE_FAILED", "최신 저장 상태를 불러올 수 없습니다.", 503
+                ) from exc
         return _session(request)
 
     def access(request: Request, project_id: UUID) -> Project:
@@ -265,6 +287,10 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         )
         return PlainTextResponse(body, media_type="text/plain; version=0.0.4")
 
+    @app.get("/api/v1/frameworks")
+    async def frameworks() -> dict[str, Any]:
+        return {"items": app.state.service.framework_catalog()}
+
     @app.get("/api/v1/projects")
     async def list_projects(
         request: Request, cursor: str | None = None, limit: int = 50
@@ -278,12 +304,7 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             or item.owner_user_id == user_id
             or user_id in app.state.service.store.project_acl.get(item.project_id, {})
         ]
-        try:
-            start = int(cursor or 0)
-        except ValueError as exc:
-            raise ServiceError("INVALID_CURSOR", "cursor가 올바르지 않습니다.", 400) from exc
-        selected = items[start : start + limit]
-        next_cursor = str(start + limit) if start + limit < len(items) else None
+        selected, next_cursor = _paginate(items, cursor, limit)
         return {"items": [_public_project(item) for item in selected], "next_cursor": next_cursor}
 
     @app.post("/api/v1/projects", status_code=201)
@@ -304,6 +325,7 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             assessment_period=AssessmentPeriod(
                 start=body.assessment_period_start, end=body.assessment_period_end
             ),
+            framework_ids=body.framework_ids,
             data_classification=body.data_classification,  # type: ignore[arg-type]
         )
         saved = app.state.service.create_project(project, user_id)
@@ -317,7 +339,7 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         request: Request,
         project_id: UUID,
         file: Annotated[UploadFile, File()],
-        evidence_type: str = "unknown",
+        evidence_type: str = Form(default="unknown"),
         evidence_id: UUID | None = None,
         supersedes_version_id: UUID | None = None,
         idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
@@ -353,6 +375,19 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             project_id, user_id, body.user_id, body.role, is_admin=role == "admin"
         )
 
+    @app.get("/api/v1/projects/{project_id}/evidence")
+    async def list_evidence(
+        request: Request, project_id: UUID, cursor: str | None = None, limit: int = 50
+    ) -> dict[str, Any]:
+        access(request, project_id)
+        items, next_cursor = _paginate(
+            app.state.service.store.project_evidence(project_id), cursor, limit
+        )
+        return {
+            "items": [_public_evidence(item) for item in items],
+            "next_cursor": next_cursor,
+        }
+
     @app.post("/api/v1/projects/{project_id}/runs", status_code=201)
     async def create_run(
         request: Request,
@@ -374,7 +409,9 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         return run.model_dump(mode="json")
 
     @app.get("/api/v1/runs/{run_id}/events")
-    async def run_events(request: Request, run_id: UUID) -> dict[str, Any]:
+    async def run_events(
+        request: Request, run_id: UUID, cursor: str | None = None, limit: int = 100
+    ) -> dict[str, Any]:
         user_id, role = current(request)
         run = app.state.service.store.runs.get(run_id)
         if not run:
@@ -385,7 +422,8 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             for item in app.state.service.store.audit.events
             if item.payload.get("run_id") == str(run_id)
         ]
-        return {"items": events}
+        selected, next_cursor = _paginate(events, cursor, limit)
+        return {"items": selected, "next_cursor": next_cursor}
 
     @app.get("/api/v1/audit-events")
     async def audit_events(
@@ -401,18 +439,12 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             raise ServiceError("FORBIDDEN", "관리자 또는 감사자 역할이 필요합니다.", 403)
         if project_id is not None and role != "admin":
             app.state.service.assert_access(project_id, user_id, role="auditor")
-        try:
-            start = int(cursor or 0)
-        except ValueError as exc:
-            raise ServiceError("INVALID_CURSOR", "cursor가 올바르지 않습니다.", 400) from exc
-        limit = max(1, min(limit, 500))
         events = [
             item
             for item in app.state.service.store.audit.events
             if project_id is None or item.project_id == project_id
         ]
-        selected = events[start : start + limit]
-        next_cursor = str(start + limit) if start + limit < len(events) else None
+        selected, next_cursor = _paginate(events, cursor, limit)
         return {
             "items": [item.model_dump(mode="json") for item in selected],
             "next_cursor": next_cursor,
@@ -445,15 +477,30 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         }
 
     @app.get("/api/v1/projects/{project_id}/controls")
-    async def controls(request: Request, project_id: UUID) -> dict[str, Any]:
+    async def controls(
+        request: Request, project_id: UUID, cursor: str | None = None, limit: int = 500
+    ) -> dict[str, Any]:
         access(request, project_id)
         assessments = [
-            item
+            app.state.service.store.effective_assessment(item.assessment_id)
             for item in app.state.service.store.assessments.values()
             if item.run_id in app.state.service.store.runs
             and app.state.service.store.runs[item.run_id].project_id == project_id
         ]
-        return {"items": [item.model_dump(mode="json") for item in assessments]}
+        selected, next_cursor = _paginate(assessments, cursor, limit)
+        return {
+            "items": [item.model_dump(mode="json") for item in selected],
+            "next_cursor": next_cursor,
+        }
+
+    @app.get("/api/v1/projects/{project_id}/framework-results")
+    async def framework_results(
+        request: Request, project_id: UUID, run_id: UUID | None = None
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        return app.state.service.framework_results(
+            project_id, user_id, role=role, run_id=run_id
+        )
 
     @app.get("/api/v1/evidence-versions/{version_id}/viewer")
     async def viewer(request: Request, version_id: UUID) -> dict[str, Any]:
@@ -525,19 +572,28 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         request: Request,
         project_id: UUID,
         run_id: UUID,
+        report_state: Literal["DRAFT", "FINAL_INTERNAL"] = "DRAFT",
         idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     ) -> dict[str, Any]:
         user_id, role = current(request)
-        if role not in {"reviewer", "admin"}:
-            raise ServiceError("FORBIDDEN", "보고서 생성에는 검토자 역할이 필요합니다.", 403)
+        if role not in {"operator", "reviewer", "admin"}:
+            raise ServiceError("FORBIDDEN", "담당자, 검토자 또는 관리자 역할이 필요합니다.", 403)
         key = (
-            f"report:{project_id}:{run_id}:{user_id}:{idempotency_key}" if idempotency_key else None
+            f"report:{project_id}:{run_id}:{report_state}:{user_id}:{idempotency_key}"
+            if idempotency_key
+            else None
         )
         if key and key in app.state.service.store.idempotency:
             return app.state.service.store.idempotency[key].model_dump(
                 mode="json", exclude={"pdf_content", "html_content"}
             )
-        report = app.state.service.create_report(project_id, run_id, user_id, role=role)
+        report = app.state.service.create_report(
+            project_id,
+            run_id,
+            user_id,
+            role=role,
+            report_state=report_state,
+        )
         response = report.model_dump(mode="json", exclude={"pdf_content", "html_content"})
         if key:
             app.state.service.store.idempotency[key] = report

@@ -30,6 +30,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+  parser-queue-init:
+    build: .
+    profiles: ["worker"]
+    user: "0:0"
+    command:
+      ["sh", "-c", "mkdir -p /queue/requests /queue/processing /queue/responses && chown -R 10001:10001 /queue"]
+    volumes:
+      - parser-queue:/queue
+    restart: "no"
   assessment-worker:
     build: .
     profiles: ["worker"]
@@ -38,6 +47,8 @@ services:
       KSECPROOF_ENV: development
       KSECPROOF_OBJECT_ROOT: /app/var/objects
       KSECPROOF_OBJECT_KEY_B64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      KSECPROOF_PARSER_MODE: isolated
+      KSECPROOF_PARSER_QUEUE_ROOT: /app/parser-queue
       DATABASE_URL: postgresql://ksecproof_app:change-me-in-local-only@postgres:5432/ksecproof
     read_only: true
     cap_drop: ["ALL"]
@@ -48,14 +59,18 @@ services:
     pids_limit: 256
     volumes:
       - object-data:/app/var/objects:ro
+      - parser-queue:/app/parser-queue
     depends_on:
       postgres:
         condition: service_healthy
+      parser-queue-init:
+        condition: service_completed_successfully
   parser-worker:
     build:
       context: .
       dockerfile: docker/parser-worker.Dockerfile
     profiles: ["worker"]
+    command: ["--daemon", "--queue-root", "/worker/queue", "--object-root", "/worker/input"]
     network_mode: "none"
     read_only: true
     cap_drop: ["ALL"]
@@ -66,10 +81,16 @@ services:
     pids_limit: 256
     environment:
       KSECPROOF_ENV: development
+      KSECPROOF_OBJECT_ROOT: /worker/input
       KSECPROOF_OBJECT_KEY_B64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
     volumes:
       - object-data:/worker/input:ro
+      - parser-queue:/worker/queue
+    depends_on:
+      parser-queue-init:
+        condition: service_completed_successfully
 
 volumes:
   postgres-data:
   object-data:
+  parser-queue:

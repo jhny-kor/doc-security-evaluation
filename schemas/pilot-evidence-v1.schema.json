@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ksecproof.local/schema/pilot-evidence-v1.json",
+  "title": "K-SecProof Rules MVP/Pilot evidence v1",
+  "type": "object",
+  "required": ["materials", "experts", "parser", "security", "offline", "recovery", "uat"],
+  "properties": {
+    "materials": {
+      "type": "object",
+      "required": ["approved_non_drm_documents", "evidence_bundles", "rights_ledger_verified", "manual_baseline_procedure_verified"],
+      "properties": {
+        "approved_non_drm_documents": {"type": "integer", "minimum": 0},
+        "evidence_bundles": {"type": "integer", "minimum": 0},
+        "rights_ledger_verified": {"type": "boolean"},
+        "manual_baseline_procedure_verified": {"type": "boolean"}
+      },
+      "additionalProperties": true
+    },
+    "experts": {
+      "type": "object",
+      "required": ["independent_experts", "double_labeling_complete", "conflict_of_interest_checked"],
+      "properties": {
+        "independent_experts": {"type": "integer", "minimum": 0},
+        "double_labeling_complete": {"type": "boolean"},
+        "conflict_of_interest_checked": {"type": "boolean"}
+      },
+      "additionalProperties": true
+    },
+    "parser": {"type": "object", "additionalProperties": {"type": "boolean"}},
+    "security": {"type": "object", "additionalProperties": {"type": "boolean"}},
+    "offline": {"type": "object", "additionalProperties": {"type": "boolean"}},
+    "recovery": {"type": "object", "additionalProperties": true},
+    "uat": {"type": "object", "additionalProperties": true}
+    ,"evidence_artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["artifact_id", "kind", "path", "sha256"],
+        "properties": {
+          "artifact_id": {"type": "string", "minLength": 1},
+          "kind": {"type": "string", "minLength": 1},
+          "path": {"type": "string", "minLength": 1},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        },
+        "additionalProperties": true
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": ["algorithm", "key_id", "public_key", "value", "manifest_sha256"],
+      "properties": {
+        "algorithm": {"const": "ed25519"},
+        "key_id": {"type": "string"},
+        "public_key": {"type": "string"},
+        "value": {"type": "string"},
+        "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}

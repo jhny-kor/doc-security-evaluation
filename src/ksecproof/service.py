@@ -8,12 +8,14 @@ import shlex
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from .canonical import canonical_hash, sha256_bytes
-from .criteria import criteria_pack_hash, load_criteria_pack
+from .criteria import bundled_framework_pack_path, criteria_pack_hash, load_criteria_pack
 from .domain import (
     AssessmentRun,
+    ControlAssessment,
     EvidenceVersion,
     ExecutionManifest,
     IRWarning,
@@ -21,10 +23,19 @@ from .domain import (
     ParseState,
     Project,
     ReviewDecision,
+    ReviewState,
+    Verdict,
     WarningSeverity,
     utcnow,
 )
 from .facts import extract_facts
+from .frameworks import (
+    COMMON_QUALITY_FRAMEWORK_ID,
+    DEFAULT_FRAMEWORK_IDS,
+    framework_catalog,
+    framework_definition,
+)
+from .parser_ipc import ParserIPCError, submit_parse
 from .parsers import ParserRegistry, canonical_ir_hash
 from .reporting import Signer, build_report
 from .rules import RuleContext, assess_rules
@@ -58,6 +69,7 @@ class KSecProofService:
         production_store = os.getenv("KSECPROOF_ENV", "development") == "production" and getattr(
             self.store, "queue_runs", False
         )
+        production_environment = os.getenv("KSECPROOF_ENV", "development") == "production"
         if production_store and os.getenv("KSECPROOF_PARSER_MODE", "isolated") != "isolated":
             raise ServiceError(
                 "PARSER_ISOLATION_REQUIRED",
@@ -65,6 +77,28 @@ class KSecProofService:
                 503,
             )
         self.criteria_pack = load_criteria_pack(development=not production_store)
+        self.framework_packs = {}
+        self.framework_pack_errors: dict[str, str] = {}
+        for definition in framework_catalog():
+            configured_path = os.getenv(definition["criteria_pack_env"])
+            if not configured_path and not production_store and not production_environment:
+                bundled = bundled_framework_pack_path(definition["criteria_pack_id"])
+                configured_path = str(bundled) if bundled else None
+            if not configured_path:
+                continue
+            try:
+                pack = load_criteria_pack(configured_path, development=not production_environment)
+                if pack.pack_id != definition["criteria_pack_id"]:
+                    raise ValueError("criteria pack id does not match its evaluation track")
+                self.framework_packs[definition["framework_id"]] = pack
+            except Exception as exc:
+                self.framework_pack_errors[definition["framework_id"]] = "CONFIGURATION_ERROR"
+                if production_store:
+                    raise ServiceError(
+                        "CRITERIA_PACK_INVALID",
+                        "평가 기준팩 설정을 확인할 수 없습니다.",
+                        503,
+                    ) from exc
         self.signer = Signer()
         self.metrics: dict[str, int] = {
             "runs_total": 0,
@@ -74,6 +108,188 @@ class KSecProofService:
             "manual_review_total": 0,
         }
 
+    def framework_catalog(self) -> list[dict[str, Any]]:
+        result = []
+        for item in framework_catalog():
+            framework_id = item["framework_id"]
+            pack = self.framework_packs.get(framework_id)
+            item.pop("criteria_pack_env", None)
+            if pack:
+                item["criteria"] = [
+                    {
+                        "control_id": str(control.get("control_id", "")),
+                        "name": str(control.get("name", "")),
+                        "required": bool(control.get("required", False)),
+                    }
+                    for control in pack.controls
+                ]
+                item.update(
+                    execution_status="READY",
+                    criteria_pack_status=pack.status,
+                    criteria_pack_version=pack.version,
+                    criteria_pack_hash=criteria_pack_hash(pack),
+                    control_count=len(pack.controls),
+                )
+            elif framework_id in self.framework_pack_errors:
+                item["criteria"] = []
+                item.update(
+                    execution_status="CONFIGURATION_ERROR",
+                    criteria_pack_status="INVALID",
+                    criteria_pack_version=None,
+                    control_count=0,
+                )
+            else:
+                item["criteria"] = []
+                item.update(
+                    execution_status="UNMEASURED",
+                    criteria_pack_status="NOT_CONFIGURED",
+                    criteria_pack_version=None,
+                    control_count=0,
+                )
+            result.append(item)
+        return result
+
+    @staticmethod
+    def _verdict_counts(items: list[dict[str, Any]]) -> dict[str, int]:
+        counts = {
+            "COMPLIANT": 0,
+            "PARTIAL": 0,
+            "NON_COMPLIANT": 0,
+            "UNDETERMINED": 0,
+            "UNMEASURED": 0,
+        }
+        for item in items:
+            verdict = str(item.get("verdict", "UNMEASURED"))
+            counts[verdict] = counts.get(verdict, 0) + 1
+        return counts
+
+    @staticmethod
+    def _overall_verdict(items: list[dict[str, Any]], *, configured: bool) -> str:
+        if not configured:
+            return "UNMEASURED"
+        verdicts = {str(item.get("verdict")) for item in items}
+        if "UNDETERMINED" in verdicts:
+            return "UNDETERMINED"
+        if "NON_COMPLIANT" in verdicts:
+            return "NON_COMPLIANT"
+        if "PARTIAL" in verdicts:
+            return "PARTIAL"
+        if verdicts and verdicts <= {"COMPLIANT"}:
+            return "COMPLIANT"
+        return "UNDETERMINED"
+
+    def framework_results(
+        self,
+        project_id: UUID,
+        actor_id: str,
+        *,
+        role: str = "operator",
+        run_id: UUID | None = None,
+    ) -> dict[str, Any]:
+        project = self.assert_access(project_id, actor_id, role=role)
+        run = self.store.runs.get(run_id) if run_id else None
+        if run is not None and run.project_id != project.project_id:
+            raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
+        if run is None:
+            runs = [item for item in self.store.runs.values() if item.project_id == project_id]
+            run = max(runs, key=lambda item: item.created_at, default=None)
+        assessment_items: list[ControlAssessment] = []
+        if run:
+            assessment_items = [
+                self.store.effective_assessment(item.assessment_id)
+                for item in self.store.project_assessments(run.run_id)
+            ]
+
+        catalog = self.framework_catalog()
+        frameworks: list[dict[str, Any]] = []
+        for definition in catalog:
+            framework_id = definition["framework_id"]
+            pack = self.framework_packs.get(framework_id)
+            selected = framework_id in project.framework_ids
+            matched = [item for item in assessment_items if item.framework_id == framework_id]
+            by_control = {item.control_id: item for item in matched}
+            controls: list[dict[str, Any]] = []
+            if pack and selected:
+                for control in pack.controls:
+                    assessment = by_control.get(str(control.get("control_id", "")))
+                    controls.append(
+                        {
+                            "control_id": control.get("control_id", ""),
+                            "name": control.get("name", ""),
+                            "required": bool(control.get("required", False)),
+                            "verdict": assessment.verdict.value if assessment else "UNMEASURED",
+                            "review_state": assessment.review_state.value
+                            if assessment
+                            else "MANUAL_REVIEW_REQUIRED",
+                            "assessment_id": str(assessment.assessment_id)
+                            if assessment
+                            else None,
+                            "proposal_reason": assessment.proposal_reason
+                            if assessment
+                            else "실행된 기준팩 결과가 없습니다.",
+                            "finding_ids": [str(value) for value in assessment.finding_ids]
+                            if assessment
+                            else [],
+                            "evidence_link_ids": [
+                                str(value) for value in assessment.evidence_link_ids
+                            ]
+                            if assessment
+                            else [],
+                        }
+                    )
+            public_definition = next(
+                item for item in catalog if item["framework_id"] == framework_id
+            )
+            frameworks.append(
+                {
+                    **public_definition,
+                    "selected": selected,
+                    "overall_verdict": "OUT_OF_SCOPE"
+                    if not selected
+                    else self._overall_verdict(
+                        controls, configured=pack is not None and run is not None
+                    ),
+                    "counts": self._verdict_counts(controls),
+                    "controls": controls,
+                    "run_id": str(run.run_id) if run else None,
+                    "unmeasured_reason": None
+                    if pack and selected
+                    else (
+                        "이 프로젝트에서 선택하지 않은 평가 기준입니다."
+                        if not selected
+                        else (
+                        "승인된 실행 기준팩이 등록되지 않아 공식 기준별 준수 여부를 "
+                        "산출하지 않았습니다."
+                        )
+                    ),
+                }
+            )
+
+        common_items = [
+            item
+            for item in assessment_items
+            if item.framework_id == COMMON_QUALITY_FRAMEWORK_ID
+        ]
+        common_controls = [item.model_dump(mode="json") for item in common_items]
+        return {
+            "project_id": str(project.project_id),
+            "run_id": str(run.run_id) if run else None,
+            "frameworks": frameworks,
+            "common_quality_gate": {
+                "framework_id": COMMON_QUALITY_FRAMEWORK_ID,
+                "display_name": "공통 문서·증적 품질 게이트",
+                "overall_verdict": self._overall_verdict(
+                    common_controls, configured=bool(common_controls)
+                ),
+                "counts": self._verdict_counts(common_controls),
+                "controls": common_controls,
+            },
+            "disclaimer": (
+                "공식 인증·심사 결과가 아닙니다. 승인된 기준팩이 없는 트랙은 미측정이며, "
+                "공통 품질 게이트는 기준별 준수 판정을 대신하지 않습니다."
+            ),
+        }
+
     def _flush(self) -> None:
         try:
             self.store.flush()
@@ -81,6 +297,18 @@ class KSecProofService:
             raise ServiceError("PERSISTENCE_FAILED", "상태 저장에 실패했습니다.", 503) from exc
 
     def create_project(self, project: Project, actor_id: str) -> Project:
+        selected = list(dict.fromkeys(project.framework_ids or DEFAULT_FRAMEWORK_IDS))
+        if any(framework_definition(item) is None for item in selected):
+            raise ServiceError("INVALID_FRAMEWORK", "지원하지 않는 평가 기준입니다.", 400)
+        project.framework_ids = selected
+        project.criteria_pack_versions = [
+            f"{self.criteria_pack.pack_id}@{self.criteria_pack.version}",
+            *[
+                f"{self.framework_packs[framework_id].pack_id}@{self.framework_packs[framework_id].version}"
+                for framework_id in selected
+                if framework_id in self.framework_packs
+            ],
+        ]
         project.owner_user_id = actor_id
         self.store.add_project(project)
         self.store.audit.append(
@@ -140,23 +368,25 @@ class KSecProofService:
         supersedes_version_id: UUID | None = None,
     ) -> EvidenceVersion:
         project = self.assert_access(project_id, actor_id, role=role)
-        from .safety import MAX_FILE_BYTES, antivirus_scan
+        from .safety import MAX_FILE_BYTES, antivirus_scan, quarantine_bytes
 
         if len(data) > MAX_FILE_BYTES:
             raise ServiceError("LIMIT_EXCEEDED", "파일 크기 한도를 초과했습니다.", 413)
+        sha256 = sha256_bytes(data)
         try:
-            detect_bytes(data)
+            with quarantine_bytes(data) as quarantine:
+                quarantined = quarantine.read_bytes()
+                if sha256_bytes(quarantined) != sha256:
+                    raise ServiceError(
+                        "QUARANTINE_HASH_MISMATCH", "격리 파일 hash가 일치하지 않습니다.", 400
+                    )
+                detect_bytes(quarantined)
+                scan_status = antivirus_scan(quarantined)
+        except ServiceError:
+            raise
         except Exception as exc:
             code = getattr(exc, "code", "UNSUPPORTED_FORMAT")
             raise ServiceError(code, "지원되지 않거나 안전하지 않은 파일입니다.", 400) from exc
-        try:
-            scan_status = antivirus_scan(data)
-        except Exception as exc:
-            code = getattr(exc, "code", "AV_SCAN_FAILED")
-            raise ServiceError(
-                code, "안티바이러스 검사에 실패하여 반입을 중단했습니다.", 400
-            ) from exc
-        sha256 = sha256_bytes(data)
         existing_versions = [
             item for item in self.store.project_evidence(project_id) if item.sha256 == sha256
         ]
@@ -226,7 +456,10 @@ class KSecProofService:
             return self.store.idempotency[idem]
         if getattr(self.store, "queue_runs", False):
             run = AssessmentRun(
-                project_id=project.project_id, idempotency_key=idempotency_key, state="PENDING"
+                project_id=project.project_id,
+                idempotency_key=idempotency_key,
+                state="PENDING",
+                framework_ids=list(project.framework_ids),
             )
             self.store.add_run(run)
             self.store.audit.append(
@@ -251,7 +484,10 @@ class KSecProofService:
             self._flush()
             return run
         run = AssessmentRun(
-            project_id=project.project_id, idempotency_key=idempotency_key, state="RUNNING"
+            project_id=project.project_id,
+            idempotency_key=idempotency_key,
+            state="RUNNING",
+            framework_ids=list(project.framework_ids),
         )
         self.store.add_run(run)
         return self._execute_run(run, actor_id, idem)
@@ -306,12 +542,48 @@ class KSecProofService:
         )
 
     def _parse_evidence(
-        self, data: bytes, evidence_version_id: UUID, file_name: str
+        self,
+        data: bytes,
+        evidence_version_id: UUID,
+        file_name: str,
+        object_id: UUID | None = None,
     ) -> ParseArtifact:
         if os.getenv("KSECPROOF_PARSER_MODE", "inprocess") != "isolated":
             artifact = self.parsers.parse(
                 data, evidence_version_id=evidence_version_id, file_name=file_name
             )
+            return self._validate_parser_artifact(artifact, data, evidence_version_id, file_name)
+        queue_root = os.getenv("KSECPROOF_PARSER_QUEUE_ROOT")
+        if queue_root:
+            self.metrics["external_parser_attempts_total"] = (
+                self.metrics.get("external_parser_attempts_total", 0) + 1
+            )
+            if object_id is None:
+                return self._parser_failure(
+                    evidence_version_id,
+                    "PARSER_QUEUE_OBJECT_REQUIRED",
+                    "격리 parser queue에는 객체 식별자가 필요합니다.",
+                )
+            try:
+                artifact = submit_parse(
+                    queue_root,
+                    object_id=object_id,
+                    evidence_version_id=evidence_version_id,
+                    file_name=file_name,
+                    timeout_seconds=120.0,
+                )
+            except TimeoutError:
+                return self._parser_failure(
+                    evidence_version_id,
+                    "PARSER_TIMEOUT",
+                    "격리 parser worker가 시간 제한을 초과했습니다.",
+                )
+            except (ParserIPCError, OSError, ValueError):
+                return self._parser_failure(
+                    evidence_version_id,
+                    "PARSER_WORKER_FAILED",
+                    "격리 parser worker 결과가 올바르지 않습니다.",
+                )
             return self._validate_parser_artifact(artifact, data, evidence_version_id, file_name)
         command = os.getenv("KSECPROOF_PARSER_COMMAND")
         self.metrics["external_parser_attempts_total"] = (
@@ -459,7 +731,10 @@ class KSecProofService:
         for evidence in self.store.project_evidence(project.project_id):
             data = self.store.objects.read(evidence.object_id)
             artifact = self._parse_evidence(
-                data, evidence_version_id=evidence.evidence_version_id, file_name=evidence.file_name
+                data,
+                evidence_version_id=evidence.evidence_version_id,
+                file_name=evidence.file_name,
+                object_id=evidence.object_id,
             )
             self.metrics["parser_documents_total"] += 1
             self.metrics["parser_warnings_total"] += len(artifact.warnings)
@@ -489,21 +764,64 @@ class KSecProofService:
             artifacts=artifacts,
             facts=facts,
         )
+        loaded_packs = [(COMMON_QUALITY_FRAMEWORK_ID, self.criteria_pack)]
+        loaded_packs.extend(
+            (framework_id, self.framework_packs[framework_id])
+            for framework_id in project.framework_ids
+            if framework_id in self.framework_packs
+        )
+        assessments: list[ControlAssessment] = []
+        findings = []
+        links = []
         try:
-            pack_rule_ids = list(
-                dict.fromkeys(
-                    str(rule_id)
-                    for control in self.criteria_pack.controls
-                    for rule_id in control.get("rule_ids", [])
+            for framework_id, pack in loaded_packs:
+                pack_rule_ids = list(
+                    dict.fromkeys(
+                        str(rule_id)
+                        for control in pack.controls
+                        for rule_id in control.get("rule_ids", [])
+                    )
                 )
-            )
-            assessments, findings, links, _results = assess_rules(
-                context, rule_ids=pack_rule_ids, aggregation=self.criteria_pack.aggregation
-            )
+                pack_assessments, pack_findings, pack_links, _results = assess_rules(
+                    context,
+                    rule_ids=pack_rule_ids,
+                    aggregation=pack.aggregation,
+                    rule_definitions=pack.rules,
+                )
+                for assessment in pack_assessments:
+                    assessment.framework_id = framework_id
+                assessments.extend(pack_assessments)
+                findings.extend(pack_findings)
+                links.extend(pack_links)
         except (KeyError, ValueError) as exc:
             raise ServiceError(
                 "CRITERIA_RULE_UNSUPPORTED", "기준팩의 규칙을 실행할 수 없습니다.", 503
             ) from exc
+        common_quality = next(
+            (
+                item
+                for item in assessments
+                if item.framework_id == COMMON_QUALITY_FRAMEWORK_ID
+                and item.control_id == "R-QLT-001"
+            ),
+            None,
+        )
+        if common_quality and common_quality.verdict != Verdict.COMPLIANT:
+            quality_finding = next(
+                (item for item in findings if item.finding_id in common_quality.finding_ids),
+                None,
+            )
+            for assessment in assessments:
+                if assessment.verdict != Verdict.COMPLIANT:
+                    continue
+                assessment.verdict = Verdict.UNDETERMINED
+                assessment.review_state = ReviewState.MANUAL_REVIEW_REQUIRED
+                assessment.decision_confidence = 0.0
+                assessment.proposal_reason = (
+                    "공통 파서·locator 품질 게이트가 통과되지 않아 준수 제안을 보류했습니다."
+                )
+                if quality_finding and quality_finding.finding_id not in assessment.finding_ids:
+                    assessment.finding_ids.append(quality_finding.finding_id)
         self.metrics["manual_review_total"] += sum(
             item.review_state.value == "MANUAL_REVIEW_REQUIRED" for item in assessments
         )
@@ -535,11 +853,13 @@ class KSecProofService:
             ],
             criteria_packs=[
                 {
-                    "id": self.criteria_pack.pack_id,
-                    "version": self.criteria_pack.version,
-                    "sha256": criteria_pack_hash(self.criteria_pack),
+                    "id": pack.pack_id,
+                    "version": pack.version,
+                    "sha256": criteria_pack_hash(pack),
                 }
+                for _framework_id, pack in loaded_packs
             ],
+            frameworks=self.framework_catalog(),
             application_hash=_file_set_hash(Path(__file__).resolve().parent, (".py",)),
             db_schema_version=getattr(self.store, "schema_version", "003"),
             db_schema_hash=_file_set_hash(schema_root, (".sql",)),
@@ -553,7 +873,12 @@ class KSecProofService:
                     ),
                 }
             ],
-            rule_bundle_hash=canonical_hash(self.criteria_pack.rules),
+            rule_bundle_hash=canonical_hash(
+                [
+                    {"framework_id": framework_id, "rules": pack.rules}
+                    for framework_id, pack in loaded_packs
+                ]
+            ),
             started_at=run.created_at,
             finished_at=finished,
         )
@@ -634,18 +959,45 @@ class KSecProofService:
         return decision
 
     def create_report(
-        self, project_id: UUID, run_id: UUID, actor_id: str, *, role: str = "reviewer"
+        self,
+        project_id: UUID,
+        run_id: UUID,
+        actor_id: str,
+        *,
+        role: str = "operator",
+        report_state: str = "DRAFT",
     ) -> object:
         project = self.assert_access(project_id, actor_id, role=role)
         run = self.store.runs.get(run_id)
         if not run or run.project_id != project.project_id or not run.manifest:
             raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
+        if report_state not in {"DRAFT", "FINAL_INTERNAL"}:
+            raise ServiceError("INVALID_REPORT_STATE", "지원하지 않는 보고서 상태입니다.", 400)
         assessments = [
             self.store.effective_assessment(item.assessment_id)
             if item.assessment_id in self.store.assessments
             else item
             for item in self.store.project_assessments(run.run_id)
         ]
+        if report_state == "FINAL_INTERNAL":
+            if role not in {"reviewer", "admin"}:
+                raise ServiceError(
+                    "FORBIDDEN",
+                    "내부 최종 보고서는 검토자 또는 관리자만 생성할 수 있습니다.",
+                    403,
+                )
+            pending = [
+                item
+                for item in assessments
+                if str(getattr(item.review_state, "value", item.review_state))
+                not in {"REVIEW_APPROVED", "REVIEW_OVERRIDDEN"}
+            ]
+            if pending:
+                raise ServiceError(
+                    "REVIEW_REQUIRED",
+                    f"{len(pending)}개 통제가 아직 검토되지 않았습니다.",
+                    409,
+                )
         findings = [
             item
             for item in self.store.findings.values()
@@ -684,6 +1036,7 @@ class KSecProofService:
             run.manifest.model_dump(mode="json"),
             self.signer,
             revision,
+            report_state=report_state,
             links=[
                 self.store.links[link_id]
                 for assessment in assessments

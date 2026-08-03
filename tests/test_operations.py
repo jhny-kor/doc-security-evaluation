@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 
 from scripts.backup_restore import measure_recovery, snapshot_metadata, verify_restore
@@ -64,8 +66,18 @@ def test_bundle_gates_require_all_eight_artifact_families(tmp_path: Path) -> Non
     for name in names.values():
         path = tmp_path / name
         path.write_text("{}", encoding="utf-8")
+    artifacts = []
+    for path in sorted(tmp_path.iterdir()):
+        artifacts.append(
+            {
+                "name": path.name,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "size": path.stat().st_size,
+            }
+        )
     (tmp_path / "bundle-manifest.json").write_text(
-        '{"platform":"x86_64-linux","platform_verified":true}', encoding="utf-8"
+        json.dumps({"platform": "x86_64-linux", "platform_verified": True, "artifacts": artifacts}),
+        encoding="utf-8",
     )
     result = check_bundle(tmp_path)
     assert result["status"] == "PASS"

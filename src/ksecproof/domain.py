@@ -79,6 +79,7 @@ class FindingType(StrEnum):
     INVALID_QUOTE = "INVALID_QUOTE"
     FACT_CONFLICT = "FACT_CONFLICT"
     MANUAL_REVIEW = "MANUAL_REVIEW"
+    CONTROL_FAILURE = "CONTROL_FAILURE"
 
 
 class Locator(StrictModel):
@@ -281,6 +282,7 @@ class RuleResult(StrictModel):
 class ControlAssessment(StrictModel):
     assessment_id: UUID = Field(default_factory=uuid4)
     run_id: UUID
+    framework_id: str = "common-document-quality"
     control_id: str
     applicability: Applicability = Applicability.APPLICABLE
     verdict: Verdict
@@ -338,6 +340,12 @@ class Project(StrictModel):
     criteria_pack_versions: list[str] = Field(
         default_factory=lambda: ["org.ksecproof.dev-document-control@0.1.0"]
     )
+    framework_ids: list[str] = Field(
+        default_factory=lambda: [
+            "nis-cybersecurity-2026",
+            "isms-p-latest",
+        ]
+    )
     owner_user_id: str = "local-user"
     data_classification: Literal["GENERAL", "INTERNAL", "SENSITIVE", "ORG_DEFINED"] = "INTERNAL"
     status: str = "COLLECTING"
@@ -364,6 +372,7 @@ class ExecutionManifest(StrictModel):
     project_snapshot_hash: str
     evidence_versions: list[dict[str, str]]
     criteria_packs: list[dict[str, str]]
+    frameworks: list[dict[str, Any]] = Field(default_factory=list)
     application_version: str = "0.1.0"
     application_hash: str = ""
     db_schema_version: str = "001"
@@ -384,6 +393,7 @@ class AssessmentRun(StrictModel):
     state: Literal["PENDING", "RUNNING", "SUCCEEDED", "FAILED_PERMANENT"] = "PENDING"
     idempotency_key: str | None = None
     manifest: ExecutionManifest | None = None
+    framework_ids: list[str] = Field(default_factory=list)
     assessment_ids: list[UUID] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=utcnow)
     finished_at: datetime | None = None
@@ -395,6 +405,7 @@ class ReportSnapshot(StrictModel):
     project_id: UUID
     run_id: UUID
     revision: int = Field(ge=1)
+    report_state: Literal["DRAFT", "REVIEWED", "FINAL_INTERNAL", "SUPERSEDED", "REVOKED"] = "DRAFT"
     snapshot_hash: str
     signature: str
     public_key: str

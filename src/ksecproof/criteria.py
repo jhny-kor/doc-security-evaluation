@@ -30,6 +30,14 @@ def default_pack_path() -> Path:
     return candidates[0]
 
 
+def bundled_framework_pack_path(pack_id: str) -> Path | None:
+    candidates = [
+        Path.cwd() / "criteria-packs" / pack_id / "manifest.json",
+        Path(__file__).resolve().parents[2] / "criteria-packs" / pack_id / "manifest.json",
+    ]
+    return next((candidate for candidate in candidates if candidate.is_file()), None)
+
+
 def load_criteria_pack(
     path: str | Path | None = None, *, development: bool | None = None
 ) -> CriteriaPack:

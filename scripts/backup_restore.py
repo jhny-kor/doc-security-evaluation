@@ -13,6 +13,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 FORMAT = "ksecproof-backup-set-v1"
 KINDS = {"postgres", "objects", "keys"}
@@ -34,8 +35,9 @@ def _files(source: Path) -> list[Path]:
     return sorted(path for path in source.rglob("*") if path.is_file() and not path.is_symlink())
 
 
-def _entry(kind: str, source_root: Path, path: Path) -> dict[str, Any]:
+def _entry(kind: str, source_root: Path, path: Path, snapshot_id: str) -> dict[str, Any]:
     return {
+        "snapshot_id": snapshot_id,
         "kind": kind,
         "path": str(path.relative_to(source_root)) if source_root.is_dir() else path.name,
         "sha256": _sha256(path),
@@ -48,12 +50,14 @@ def snapshot_metadata(
     *, postgres: Path | None = None, objects: Path | None = None, keys: Path | None = None
 ) -> dict[str, Any]:
     sources = {"postgres": postgres, "objects": objects, "keys": keys}
+    snapshot_id = str(uuid4())
     entries: list[dict[str, Any]] = []
     for kind, source in sources.items():
         if source is not None:
-            entries.extend(_entry(kind, source, path) for path in _files(source))
+            entries.extend(_entry(kind, source, path, snapshot_id) for path in _files(source))
     return {
         "format": FORMAT,
+        "snapshot_id": snapshot_id,
         "created_at": datetime.now(UTC).isoformat(),
         "internet_required": False,
         "entries": entries,
@@ -78,7 +82,20 @@ def verify_restore(manifest: dict[str, Any], restore_root: Path) -> dict[str, An
         failures.append("unsupported manifest format")
     if manifest.get("complete") is not True:
         failures.append("backup set is missing postgres, objects, or keys input")
-    for entry in manifest.get("entries", []):
+    snapshot_id = manifest.get("snapshot_id")
+    if not isinstance(snapshot_id, str) or not snapshot_id:
+        failures.append("backup set snapshot_id is missing")
+    entries = manifest.get("entries", [])
+    if not isinstance(entries, list):
+        failures.append("backup set entries must be a list")
+        entries = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            failures.append(f"invalid manifest entry: {entry}")
+            continue
+        if entry.get("snapshot_id") != snapshot_id:
+            failures.append(f"snapshot_id mismatch: {entry}")
+            continue
         try:
             target = _restore_path(restore_root, entry)
         except ValueError as exc:

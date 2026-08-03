@@ -2,9 +2,15 @@
 
 ## Parser worker boundary
 
-The current FastAPI process exposes the adapter contract and safe input checks. Before institutional deployment, invoke parsers in the supplied worker profile with a rootless user, read-only root filesystem, network disabled, dropped capabilities, bounded `/tmp`, CPU/memory/PID/file limits, and a 120-second timeout. The worker must receive only a read-only UUID object and emit structured JSON; it must not receive a host path or credentials.
+The FastAPI process exposes the adapter contract and safe input checks. The
+supplied worker profile runs the parser daemon with a rootless user, read-only
+root filesystem, network disabled, dropped capabilities, bounded `/tmp`,
+CPU/memory/PID/file limits, and a 120-second timeout. The assessment worker
+places only an object UUID and evidence metadata in a shared file queue; the
+parser daemon reads the encrypted object and emits structured JSON. It never
+receives a host path or credentials.
 
-`KSECPROOF_RHWP_COMMAND` is an administrator-configured argv prefix. It is never executed through a shell. It is deliberately absent by default; HWP/HWPX cross-parser parity therefore remains a release gate.
+The default HWP adapter is an in-process OLE/record parser. `KSECPROOF_RHWP_COMMAND` and `KSECPROOF_RHWP_SHADOW_COMMAND` are optional administrator-configured argv prefixes for a shadow parser; they are never executed through a shell. They remain absent by default, so HWP/HWPX cross-parser parity is still a release gate.
 
 To run the isolated one-shot worker against an object already stored in the
 read-only object volume:
@@ -14,9 +20,10 @@ docker compose --profile worker run --rm parser-worker /worker/input/<object-uui
 ```
 
 The worker has no network, a read-only root, dropped capabilities, a rootless
-user, bounded temporary storage, and a 2 GiB memory/PID limit. The application
-does not yet dispatch jobs to it automatically; that wiring is a Rules MVP
-deployment gate.
+user, bounded temporary storage, and a 2 GiB memory/PID limit. The assessment
+worker is configured for this queue in `docker-compose.yml`. If the queue
+daemon is absent, the run fails closed with a parser timeout or worker error
+and cannot propose `COMPLIANT`.
 
 ## Antivirus
 

@@ -54,3 +54,19 @@ def test_claim_job_maps_row_and_uses_worker_lease() -> None:
     assert job.payload == {"evidence_version_id": "v1"}
     assert job.attempts == 1
     assert cursor.execute.call_args.args[1] == (60, "w1")
+
+
+def test_load_state_replaces_cached_runtime_objects_before_restore(tmp_path) -> None:
+    store = PostgresStore(object_root=tmp_path)
+    store.projects[uuid4()] = object()
+    store.runs[uuid4()] = object()
+
+    store._transaction = MagicMock(side_effect=RuntimeError("no database"))
+
+    try:
+        store.load_state()
+    except RuntimeError as exc:
+        assert str(exc) == "no database"
+
+    assert store.projects == {}
+    assert store.runs == {}

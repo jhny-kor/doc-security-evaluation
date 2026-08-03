@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+import base64
+import threading
+import time
+from uuid import uuid4
+
+from ksecproof.parser_ipc import process_one, submit_parse
+from ksecproof.storage import ObjectStore
+
+from .helpers import hwpx_bytes
+
+
+def test_isolated_parser_queue_round_trip(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv(
+        "KSECPROOF_OBJECT_KEY_B64",
+        base64.b64encode(b"0123456789abcdef0123456789abcdef").decode(),
+    )
+    object_root = tmp_path / "objects"
+    queue_root = tmp_path / "queue"
+    store = ObjectStore(object_root, require_encryption=True)
+    object_id = store.put(hwpx_bytes("queue input"))
+    evidence_version_id = uuid4()
+
+    def worker() -> None:
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            if process_one(queue_root, object_root):
+                return
+            time.sleep(0.01)
+
+    thread = threading.Thread(target=worker)
+    thread.start()
+    artifact = submit_parse(
+        queue_root,
+        object_id=object_id,
+        evidence_version_id=evidence_version_id,
+        file_name="queue.hwpx",
+        timeout_seconds=2,
+    )
+    thread.join(timeout=2)
+
+    assert artifact.state.value == "PARSED"
+    assert artifact.evidence_version_id == evidence_version_id

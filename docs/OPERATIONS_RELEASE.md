@@ -49,6 +49,15 @@ The output reports seconds and `PASS`/`FAILED` gates. The PRD defaults are RPO â
 24 hours and RTO â‰¤ 8 hours; the rehearsal record must also include the measured backup-set identity,
 operator, environment, and restore verification result.
 
+Verify the database runtime role separately in the disposable PostgreSQL
+environment. The command checks `has_table_privilege()` and fails if the app
+role can update or delete audit rows:
+
+```bash
+uv run python scripts/verify_postgres_privileges.py \
+  --database-url "$DATABASE_URL" --role ksecproof_app
+```
+
 ## Offline release gates
 
 Generate the reproducible local Python inventory before assembling the bundle:
@@ -83,3 +92,17 @@ uv run python scripts/release_gates.py --root bundle \
 necessary but not sufficient for production approval: signatures, CVE policy,
 rights review, parser isolation, outbound-network blocking, and the live
 PostgreSQL/restore rehearsal still require their own evidence.
+
+Rules MVP/Pilot readiness is evaluated separately from this bundle inventory:
+
+```bash
+uv run python scripts/pilot_metrics.py /rehearsal/labels.json --output /rehearsal/metrics.json
+uv run python scripts/pilot_readiness.py --stage pilot \
+  --evidence /rehearsal/pilot-evidence.json \
+  --metrics /rehearsal/metrics.json \
+  --pack /rehearsal/criteria-packs/nis/manifest.json \
+  --pack /rehearsal/criteria-packs/isms-p/manifest.json
+```
+
+This command does not accept the bundled Technical Alpha packs as production
+evidence and returns non-zero until every required gate is present and passing.

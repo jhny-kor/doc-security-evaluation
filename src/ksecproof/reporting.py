@@ -147,17 +147,32 @@ def build_report(
     signer: Signer,
     revision: int,
     *,
+    report_state: str = "DRAFT",
     links: list[EvidenceLink] | None = None,
 ) -> ReportSnapshot:
     links = links or []
     unresolved = sum(item.verdict == "UNDETERMINED" for item in assessments)
     manual = sum(item.review_state == "MANUAL_REVIEW_REQUIRED" for item in assessments)
+    framework_statuses = [item.get("execution_status") for item in manifest.get("frameworks", [])]
+    pack_statuses = [item.get("criteria_pack_status") for item in manifest.get("frameworks", [])]
+    criteria_status = (
+        "TECHNICAL_ALPHA_DRAFT"
+        if "DRAFT" in pack_statuses
+        else
+        "MIXED"
+        if "READY" in framework_statuses and any(item != "READY" for item in framework_statuses)
+        else "CONFIGURED"
+        if "READY" in framework_statuses
+        else "DEVELOPMENT_ONLY"
+    )
     payload: dict[str, Any] = {
         "project_id": str(project.project_id),
         "run_id": str(run.run_id),
         "revision": revision,
+        "report_state": report_state,
         "stage": "TECHNICAL_ALPHA",
-        "criteria_pack_status": "DEVELOPMENT_ONLY",
+        "criteria_pack_status": criteria_status,
+        "frameworks": manifest.get("frameworks", []),
         "disclaimer": DISCLAIMER,
         "unresolved_count": unresolved,
         "manual_review_count": manual,
@@ -165,6 +180,7 @@ def build_report(
         "assessments": [
             {
                 "control_id": item.control_id,
+                "framework_id": item.framework_id,
                 "verdict": item.verdict,
                 "review_state": item.review_state,
                 "finding_ids": [str(value) for value in item.finding_ids],
@@ -195,7 +211,7 @@ def build_report(
     }
     snapshot_hash = canonical_hash(payload)
     rows = "".join(
-        f"<tr><td>{html.escape(item['control_id'])}</td><td>{html.escape(str(item['verdict']))}</td><td>{html.escape(str(item['review_state']))}</td></tr>"
+        f"<tr><td>{html.escape(item['framework_id'])}</td><td>{html.escape(item['control_id'])}</td><td>{html.escape(str(item['verdict']))}</td><td>{html.escape(str(item['review_state']))}</td></tr>"
         for item in payload["assessments"]
     )
     finding_rows = "".join(
@@ -219,12 +235,53 @@ def build_report(
     manifest_html = html.escape(
         json.dumps(payload["execution_manifest"], ensure_ascii=False, sort_keys=True, indent=2)
     )
+    framework_html = html.escape(
+        json.dumps(payload["frameworks"], ensure_ascii=False, sort_keys=True, indent=2)
+    )
+    criteria_rows = []
+    assessments_by_key = {
+        (item["framework_id"], item["control_id"]): item for item in payload["assessments"]
+    }
+    for framework in payload["frameworks"]:
+        criteria = framework.get("criteria", [])
+        if not criteria:
+            display_name = str(
+                framework.get("display_name", framework.get("framework_id", ""))
+            )
+            criteria_rows.append(
+                "<tr>"
+                f"<td>{html.escape(display_name)}</td>"
+                "<td>-</td><td>공식 실행 기준팩 미등록</td><td>-</td>"
+                "<td>UNMEASURED</td><td>-</td></tr>"
+            )
+            continue
+        for criterion in criteria:
+            item = assessments_by_key.get(
+                (framework.get("framework_id"), criterion.get("control_id")), {}
+            )
+            criteria_rows.append(
+                "<tr>"
+                f"<td>{html.escape(str(framework.get('display_name', '')))}</td>"
+                f"<td>{html.escape(str(criterion.get('control_id', '')))}</td>"
+                f"<td>{html.escape(str(criterion.get('name', '')))}</td>"
+                f"<td>{'필수' if criterion.get('required') else '선택'}</td>"
+                f"<td>{html.escape(str(item.get('verdict', 'UNMEASURED')))}</td>"
+                f"<td>{html.escape(str(item.get('review_state', '-')))}</td>"
+                "</tr>"
+            )
+    criteria_html = "".join(criteria_rows)
     html_content = (
         "<!doctype html><html lang='ko'><meta charset='utf-8'>"
         "<title>K-SecProof report</title><h1>K-SecProof Technical Alpha</h1>"
+        f"<h2>보고서 상태: {html.escape(report_state)}</h2>"
         f"<p>{html.escape(DISCLAIMER)}</p>"
         f"<p>미해결: {unresolved} / 수동검토: {manual}</p>"
-        "<table><thead><tr><th>Control</th><th>Verdict</th>"
+        "<h2>Evaluation tracks</h2>"
+        f"<pre>{framework_html}</pre>"
+        "<h2>기준별 기준표</h2>"
+        "<table><thead><tr><th>기준</th><th>기준 ID</th><th>기준명</th>"
+        f"<th>적용</th><th>판정</th><th>검토상태</th></tr></thead><tbody>{criteria_html}</tbody></table>"
+        "<table><thead><tr><th>Framework</th><th>Control</th><th>Verdict</th>"
         f"<th>Review</th></tr></thead><tbody>{rows}</tbody></table>"
         "<h2>Findings</h2><table><thead><tr><th>ID</th><th>Type</th>"
         f"<th>Message</th><th>Rule</th></tr></thead><tbody>{finding_rows}</tbody></table>"
@@ -235,10 +292,20 @@ def build_report(
     )
     pdf_lines = [
         "K-SecProof Technical Alpha",
+        f"report_state={report_state}",
         DISCLAIMER,
         f"project={project.project_id} run={run.run_id}",
         f"unresolved={unresolved} manual_review={manual}",
-        *[f"{item.control_id}: {item.verdict} / {item.review_state}" for item in assessments],
+        *[
+            f"{item.framework_id} {item.control_id}: {item.verdict} / {item.review_state}"
+            for item in assessments
+        ],
+        *[
+            f"criteria={framework.get('framework_id')} {criterion.get('control_id')} "
+            f"{criterion.get('name')}"
+            for framework in payload["frameworks"]
+            for criterion in framework.get("criteria", [])
+        ],
         *[
             f"finding={item['finding_id']} type={item['finding_type']} "
             f"rule={item['rule_id']} {item['message']}"
@@ -270,6 +337,7 @@ def build_report(
         project_id=project.project_id,
         run_id=run.run_id,
         revision=revision,
+        report_state=report_state,
         snapshot_hash=snapshot_hash,
         signature=signature,
         public_key=public_key,

@@ -11,6 +11,9 @@ Set-Location $repo
 if ($env:OS -ne "Windows_NT") {
     throw "Run this script on an internet-connected Windows x86_64 computer."
 }
+if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne "X64") {
+    throw "The Windows installer must be built on an x86_64 Windows machine."
+}
 
 function Get-SupportedPythonInfo {
     param(
@@ -131,10 +134,19 @@ $pythonPrefix = @($pythonInfo.Prefix)
 Write-Host "Using $($pythonInfo.Version)"
 
 $venv = Join-Path $repo ".build-windows"
-if (-not (Test-Path (Join-Path $venv "Scripts\python.exe"))) {
+$venvPython = Join-Path $venv "Scripts\python.exe"
+$selectedMinor = [regex]::Match($pythonInfo.Version, "3\.(12|13|14)").Value
+$recreateVenv = $false
+if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
+    $venvVersion = (& $venvPython --version 2>$null | Out-String).Trim()
+    $recreateVenv = $venvVersion -notmatch "^Python $([regex]::Escape($selectedMinor))\."
+}
+if ($recreateVenv) {
+    Remove-Item -LiteralPath $venv -Recurse -Force
+}
+if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
     & $python @pythonPrefix -m venv $venv
 }
-$venvPython = Join-Path $venv "Scripts\python.exe"
 
 & $venvPython -m pip install --upgrade pip
 & $venvPython -m pip install --upgrade . pyinstaller
@@ -148,10 +160,15 @@ Copy-Item packaging\windows\config.example.env (Join-Path $dist "config.example.
 $bundleRoot = Join-Path $dist "K-SecProof"
 $criteriaCandidates = @(
     (Join-Path $bundleRoot "_internal\criteria-packs\org.ksecproof.dev-document-control\manifest.json"),
-    (Join-Path $bundleRoot "criteria-packs\org.ksecproof.dev-document-control\manifest.json")
+    (Join-Path $bundleRoot "criteria-packs\org.ksecproof.dev-document-control\manifest.json"),
+    (Join-Path $bundleRoot "_internal\criteria-packs\org.ksecproof.nis-cybersecurity-2026\manifest.json"),
+    (Join-Path $bundleRoot "criteria-packs\org.ksecproof.nis-cybersecurity-2026\manifest.json"),
+    (Join-Path $bundleRoot "_internal\criteria-packs\org.ksecproof.isms-p-latest\manifest.json"),
+    (Join-Path $bundleRoot "criteria-packs\org.ksecproof.isms-p-latest\manifest.json")
 )
-if (-not ($criteriaCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })) {
-    throw "PyInstaller bundle is missing the development criteria pack manifest."
+$presentCriteriaCandidates = @($criteriaCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+if ($presentCriteriaCandidates.Count -lt 3) {
+    throw "PyInstaller bundle is missing one or more registered criteria pack manifests."
 }
 
 & $venvPython scripts\windows_bundle_manifest.py --root $bundleRoot --output $dist

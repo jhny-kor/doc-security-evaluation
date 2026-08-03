@@ -17,6 +17,14 @@ import uvicorn
 CRITERIA_PACK_RELATIVE = Path(
     "criteria-packs/org.ksecproof.dev-document-control/manifest.json"
 )
+FRAMEWORK_CRITERIA_PACKS = {
+    "KSECPROOF_NIS_2026_CRITERIA_PACK": Path(
+        "criteria-packs/org.ksecproof.nis-cybersecurity-2026/manifest.json"
+    ),
+    "KSECPROOF_ISMS_P_CRITERIA_PACK": Path(
+        "criteria-packs/org.ksecproof.isms-p-latest/manifest.json"
+    ),
+}
 
 
 def _resource_candidates() -> list[Path]:
@@ -108,6 +116,13 @@ def configure_environment(root: Path) -> None:
     configured_criteria = os.getenv("KSECPROOF_CRITERIA_PACK")
     if not configured_criteria or not Path(configured_criteria).is_file():
         os.environ["KSECPROOF_CRITERIA_PACK"] = str(packaged_criteria)
+    for variable, relative_path in FRAMEWORK_CRITERIA_PACKS.items():
+        packaged_pack = packaged_root / relative_path
+        configured_pack = os.getenv(variable)
+        if packaged_pack.is_file() and (
+            not configured_pack or not Path(configured_pack).is_file()
+        ):
+            os.environ[variable] = str(packaged_pack)
     os.environ.setdefault("KSECPROOF_ENV", "development")
     os.environ.setdefault("KSECPROOF_STORE", "sqlite")
     os.environ.setdefault("KSECPROOF_DATA_ROOT", str(root))
@@ -131,9 +146,31 @@ def open_local_page(port: int) -> None:
     webbrowser.open(f"http://127.0.0.1:{port}/")
 
 
+def _startup_failure(root: Path, error: Exception) -> None:
+    message = f"K-SecProof를 시작할 수 없습니다.\n\n{error}\n\n로그: {root / 'startup-error.log'}"
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        (root / "startup-error.log").write_text(message, encoding="utf-8")
+    except OSError:
+        pass
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            ctypes.windll.user32.MessageBoxW(0, message, "K-SecProof", 0x10)
+            return
+        except (AttributeError, OSError):
+            pass
+    print(message, file=sys.stderr)
+
+
 def main() -> None:
     root = data_root()
-    configure_environment(root)
+    try:
+        configure_environment(root)
+    except Exception as exc:
+        _startup_failure(root, exc)
+        raise SystemExit(1) from None
     port = int(os.getenv("KSECPROOF_PORT", "8000"))
     if not 1 <= port <= 65535:
         raise ValueError("KSECPROOF_PORT must be between 1 and 65535")

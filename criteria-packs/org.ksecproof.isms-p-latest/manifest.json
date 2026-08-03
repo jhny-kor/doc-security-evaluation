@@ -1,0 +1,4625 @@
+{
+  "pack_id": "org.ksecproof.isms-p-latest",
+  "version": "0.1.0",
+  "status": "DRAFT",
+  "rights": {
+    "basis": "공식 원문에서 식별자·명칭을 추출한 Technical Alpha DRAFT. 기관별 이용·반입·변경 권리와 전문가 승인 전에는 Rules MVP로 승격하지 않음.",
+    "owner": "K-SecProof Technical Alpha",
+    "approved_for_execution": true,
+    "official_criteria_content": true,
+    "source_register": [
+      {
+        "source_id": "kisa-isms-p-2023-10-31",
+        "title": "ISMS-P 인증기준 세부점검항목(2023.10.31)",
+        "url": "https://www.isms-p.or.kr/ntcn/rcsrm/selectGnrlRcsrmList.do",
+        "sha256": "ab99cad99473eb8873d0000be42be4f13f098b26515c45a8a141d4625ff4bf2d",
+        "retrieved_at": "2026-08-03",
+        "license_notice": "공식 누리집의 공공누리 제4유형 안내 확인; 출처표시·상업적 이용금지·변경금지 조건과 기관별 반입권리 검토 필요"
+      }
+    ],
+    "approval": {
+      "status": "APPROVED",
+      "approver": "K-SecProof Technical Alpha owner",
+      "approved_at": "2026-08-03",
+      "scope": "TECHNICAL_ALPHA_ONLY"
+    }
+  },
+  "controls": [
+    {
+      "control_id": "ISMS-P-1.1.1",
+      "name": "경영진의 참여",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.1.1"
+      ],
+      "source_control_id": "1.1.1"
+    },
+    {
+      "control_id": "ISMS-P-1.1.2",
+      "name": "최고책임자의 지정",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.1.2"
+      ],
+      "source_control_id": "1.1.2"
+    },
+    {
+      "control_id": "ISMS-P-1.1.3",
+      "name": "조직 구성",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.1.3"
+      ],
+      "source_control_id": "1.1.3"
+    },
+    {
+      "control_id": "ISMS-P-1.1.4",
+      "name": "범위 설정",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.1.4"
+      ],
+      "source_control_id": "1.1.4"
+    },
+    {
+      "control_id": "ISMS-P-1.1.5",
+      "name": "정책 수립",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.1.5"
+      ],
+      "source_control_id": "1.1.5"
+    },
+    {
+      "control_id": "ISMS-P-1.1.6",
+      "name": "자원 할당",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.1.6"
+      ],
+      "source_control_id": "1.1.6"
+    },
+    {
+      "control_id": "ISMS-P-1.2.1",
+      "name": "정보자산 식별",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.2.1"
+      ],
+      "source_control_id": "1.2.1"
+    },
+    {
+      "control_id": "ISMS-P-1.2.2",
+      "name": "현황 및 흐름분석",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.2.2"
+      ],
+      "source_control_id": "1.2.2"
+    },
+    {
+      "control_id": "ISMS-P-1.2.3",
+      "name": "위험 평가",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.2.3"
+      ],
+      "source_control_id": "1.2.3"
+    },
+    {
+      "control_id": "ISMS-P-1.2.4",
+      "name": "보호대책 선정",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.2.4"
+      ],
+      "source_control_id": "1.2.4"
+    },
+    {
+      "control_id": "ISMS-P-1.3.1",
+      "name": "보호대책 구현",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.3.1"
+      ],
+      "source_control_id": "1.3.1"
+    },
+    {
+      "control_id": "ISMS-P-1.3.2",
+      "name": "보호대책 공유",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.3.2"
+      ],
+      "source_control_id": "1.3.2"
+    },
+    {
+      "control_id": "ISMS-P-1.3.3",
+      "name": "운영현황 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.3.3"
+      ],
+      "source_control_id": "1.3.3"
+    },
+    {
+      "control_id": "ISMS-P-1.4.1",
+      "name": "법적 요구사항 준수 검토",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.4.1"
+      ],
+      "source_control_id": "1.4.1"
+    },
+    {
+      "control_id": "ISMS-P-1.4.2",
+      "name": "관리체계 점검",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.4.2"
+      ],
+      "source_control_id": "1.4.2"
+    },
+    {
+      "control_id": "ISMS-P-1.4.3",
+      "name": "관리체계 개선",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-1.4.3"
+      ],
+      "source_control_id": "1.4.3"
+    },
+    {
+      "control_id": "ISMS-P-2.1.1",
+      "name": "정책의 유지관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.1.1"
+      ],
+      "source_control_id": "2.1.1"
+    },
+    {
+      "control_id": "ISMS-P-2.1.2",
+      "name": "조직의 유지관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.1.2"
+      ],
+      "source_control_id": "2.1.2"
+    },
+    {
+      "control_id": "ISMS-P-2.1.3",
+      "name": "정보자산 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.1.3"
+      ],
+      "source_control_id": "2.1.3"
+    },
+    {
+      "control_id": "ISMS-P-2.2.1",
+      "name": "주요 직무자 지정 및 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.2.1"
+      ],
+      "source_control_id": "2.2.1"
+    },
+    {
+      "control_id": "ISMS-P-2.2.2",
+      "name": "직무 분리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.2.2"
+      ],
+      "source_control_id": "2.2.2"
+    },
+    {
+      "control_id": "ISMS-P-2.2.3",
+      "name": "보안 서약",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.2.3"
+      ],
+      "source_control_id": "2.2.3"
+    },
+    {
+      "control_id": "ISMS-P-2.2.4",
+      "name": "인식제고 및 교육훈련",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.2.4"
+      ],
+      "source_control_id": "2.2.4"
+    },
+    {
+      "control_id": "ISMS-P-2.2.5",
+      "name": "퇴직 및 직무변경 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.2.5"
+      ],
+      "source_control_id": "2.2.5"
+    },
+    {
+      "control_id": "ISMS-P-2.2.6",
+      "name": "보안 위반 시 조치",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.2.6"
+      ],
+      "source_control_id": "2.2.6"
+    },
+    {
+      "control_id": "ISMS-P-2.3.1",
+      "name": "외부자 현황 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.3.1"
+      ],
+      "source_control_id": "2.3.1"
+    },
+    {
+      "control_id": "ISMS-P-2.3.2",
+      "name": "외부자 계약 시 보안",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.3.2"
+      ],
+      "source_control_id": "2.3.2"
+    },
+    {
+      "control_id": "ISMS-P-2.3.3",
+      "name": "외부자 보안 이행 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.3.3"
+      ],
+      "source_control_id": "2.3.3"
+    },
+    {
+      "control_id": "ISMS-P-2.3.4",
+      "name": "외부자 계약 변경 및 만료 시 보안",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.3.4"
+      ],
+      "source_control_id": "2.3.4"
+    },
+    {
+      "control_id": "ISMS-P-2.4.1",
+      "name": "보호구역 지정",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.4.1"
+      ],
+      "source_control_id": "2.4.1"
+    },
+    {
+      "control_id": "ISMS-P-2.4.2",
+      "name": "출입통제",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.4.2"
+      ],
+      "source_control_id": "2.4.2"
+    },
+    {
+      "control_id": "ISMS-P-2.4.3",
+      "name": "정보시스템 보호",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.4.3"
+      ],
+      "source_control_id": "2.4.3"
+    },
+    {
+      "control_id": "ISMS-P-2.4.4",
+      "name": "보호설비 운영",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.4.4"
+      ],
+      "source_control_id": "2.4.4"
+    },
+    {
+      "control_id": "ISMS-P-2.4.5",
+      "name": "보호구역 내 작업",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.4.5"
+      ],
+      "source_control_id": "2.4.5"
+    },
+    {
+      "control_id": "ISMS-P-2.4.6",
+      "name": "반출입 기기 통제",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.4.6"
+      ],
+      "source_control_id": "2.4.6"
+    },
+    {
+      "control_id": "ISMS-P-2.4.7",
+      "name": "업무환경 보안",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.4.7"
+      ],
+      "source_control_id": "2.4.7"
+    },
+    {
+      "control_id": "ISMS-P-2.5.1",
+      "name": "사용자 계정 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.5.1"
+      ],
+      "source_control_id": "2.5.1"
+    },
+    {
+      "control_id": "ISMS-P-2.5.2",
+      "name": "사용자 식별",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.5.2"
+      ],
+      "source_control_id": "2.5.2"
+    },
+    {
+      "control_id": "ISMS-P-2.5.3",
+      "name": "사용자 인증",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.5.3"
+      ],
+      "source_control_id": "2.5.3"
+    },
+    {
+      "control_id": "ISMS-P-2.5.4",
+      "name": "비밀번호 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.5.4"
+      ],
+      "source_control_id": "2.5.4"
+    },
+    {
+      "control_id": "ISMS-P-2.5.5",
+      "name": "특수 계정 및 권한 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.5.5"
+      ],
+      "source_control_id": "2.5.5"
+    },
+    {
+      "control_id": "ISMS-P-2.5.6",
+      "name": "접근권한 검토",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.5.6"
+      ],
+      "source_control_id": "2.5.6"
+    },
+    {
+      "control_id": "ISMS-P-2.6.1",
+      "name": "네트워크 접근",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.6.1"
+      ],
+      "source_control_id": "2.6.1"
+    },
+    {
+      "control_id": "ISMS-P-2.6.2",
+      "name": "정보시스템 접근",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.6.2"
+      ],
+      "source_control_id": "2.6.2"
+    },
+    {
+      "control_id": "ISMS-P-2.6.3",
+      "name": "응용프로그램 접근",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.6.3"
+      ],
+      "source_control_id": "2.6.3"
+    },
+    {
+      "control_id": "ISMS-P-2.6.4",
+      "name": "데이터베이스 접근",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.6.4"
+      ],
+      "source_control_id": "2.6.4"
+    },
+    {
+      "control_id": "ISMS-P-2.6.5",
+      "name": "무선 네트워크 접근",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.6.5"
+      ],
+      "source_control_id": "2.6.5"
+    },
+    {
+      "control_id": "ISMS-P-2.6.6",
+      "name": "원격접근 통제",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.6.6"
+      ],
+      "source_control_id": "2.6.6"
+    },
+    {
+      "control_id": "ISMS-P-2.6.7",
+      "name": "인터넷 접속 통제",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.6.7"
+      ],
+      "source_control_id": "2.6.7"
+    },
+    {
+      "control_id": "ISMS-P-2.7.1",
+      "name": "암호정책 적용",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.7.1"
+      ],
+      "source_control_id": "2.7.1"
+    },
+    {
+      "control_id": "ISMS-P-2.7.2",
+      "name": "암호키 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.7.2"
+      ],
+      "source_control_id": "2.7.2"
+    },
+    {
+      "control_id": "ISMS-P-2.8.1",
+      "name": "보안 요구사항 정의",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.8.1"
+      ],
+      "source_control_id": "2.8.1"
+    },
+    {
+      "control_id": "ISMS-P-2.8.2",
+      "name": "보안 요구사항 검토 및 시험",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.8.2"
+      ],
+      "source_control_id": "2.8.2"
+    },
+    {
+      "control_id": "ISMS-P-2.8.3",
+      "name": "시험과 운영 환경 분리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.8.3"
+      ],
+      "source_control_id": "2.8.3"
+    },
+    {
+      "control_id": "ISMS-P-2.8.4",
+      "name": "시험 데이터 보안",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.8.4"
+      ],
+      "source_control_id": "2.8.4"
+    },
+    {
+      "control_id": "ISMS-P-2.8.5",
+      "name": "소스 프로그램 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.8.5"
+      ],
+      "source_control_id": "2.8.5"
+    },
+    {
+      "control_id": "ISMS-P-2.8.6",
+      "name": "운영환경 이관",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.8.6"
+      ],
+      "source_control_id": "2.8.6"
+    },
+    {
+      "control_id": "ISMS-P-2.9.1",
+      "name": "변경관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.9.1"
+      ],
+      "source_control_id": "2.9.1"
+    },
+    {
+      "control_id": "ISMS-P-2.9.2",
+      "name": "성능 및 장애관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.9.2"
+      ],
+      "source_control_id": "2.9.2"
+    },
+    {
+      "control_id": "ISMS-P-2.9.3",
+      "name": "백업 및 복구관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.9.3"
+      ],
+      "source_control_id": "2.9.3"
+    },
+    {
+      "control_id": "ISMS-P-2.9.4",
+      "name": "로그 및 접속기록 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.9.4"
+      ],
+      "source_control_id": "2.9.4"
+    },
+    {
+      "control_id": "ISMS-P-2.9.5",
+      "name": "로그 및 접속기록 점검",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.9.5"
+      ],
+      "source_control_id": "2.9.5"
+    },
+    {
+      "control_id": "ISMS-P-2.9.6",
+      "name": "시간 동기화",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.9.6"
+      ],
+      "source_control_id": "2.9.6"
+    },
+    {
+      "control_id": "ISMS-P-2.9.7",
+      "name": "정보자산의 재사용 및 폐기",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.9.7"
+      ],
+      "source_control_id": "2.9.7"
+    },
+    {
+      "control_id": "ISMS-P-2.10.1",
+      "name": "보안시스템 운영",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.10.1"
+      ],
+      "source_control_id": "2.10.1"
+    },
+    {
+      "control_id": "ISMS-P-2.10.2",
+      "name": "클라우드 보안",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.10.2"
+      ],
+      "source_control_id": "2.10.2"
+    },
+    {
+      "control_id": "ISMS-P-2.10.3",
+      "name": "공개서버 보안",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.10.3"
+      ],
+      "source_control_id": "2.10.3"
+    },
+    {
+      "control_id": "ISMS-P-2.10.4",
+      "name": "전자거래 및 핀테크 보안",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.10.4"
+      ],
+      "source_control_id": "2.10.4"
+    },
+    {
+      "control_id": "ISMS-P-2.10.5",
+      "name": "정보전송 보안",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.10.5"
+      ],
+      "source_control_id": "2.10.5"
+    },
+    {
+      "control_id": "ISMS-P-2.10.6",
+      "name": "업무용 단말기기 보안",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.10.6"
+      ],
+      "source_control_id": "2.10.6"
+    },
+    {
+      "control_id": "ISMS-P-2.10.7",
+      "name": "보조저장매체 관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.10.7"
+      ],
+      "source_control_id": "2.10.7"
+    },
+    {
+      "control_id": "ISMS-P-2.10.8",
+      "name": "패치관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.10.8"
+      ],
+      "source_control_id": "2.10.8"
+    },
+    {
+      "control_id": "ISMS-P-2.10.9",
+      "name": "악성코드 통제",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.10.9"
+      ],
+      "source_control_id": "2.10.9"
+    },
+    {
+      "control_id": "ISMS-P-2.11.1",
+      "name": "사고 예방 및 대응체계 구축",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.11.1"
+      ],
+      "source_control_id": "2.11.1"
+    },
+    {
+      "control_id": "ISMS-P-2.11.2",
+      "name": "취약점 점검 및 조치",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.11.2"
+      ],
+      "source_control_id": "2.11.2"
+    },
+    {
+      "control_id": "ISMS-P-2.11.3",
+      "name": "이상행위 분석 및 모니터링",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.11.3"
+      ],
+      "source_control_id": "2.11.3"
+    },
+    {
+      "control_id": "ISMS-P-2.11.4",
+      "name": "사고 대응 훈련 및 개선",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.11.4"
+      ],
+      "source_control_id": "2.11.4"
+    },
+    {
+      "control_id": "ISMS-P-2.11.5",
+      "name": "사고 대응 및 복구",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.11.5"
+      ],
+      "source_control_id": "2.11.5"
+    },
+    {
+      "control_id": "ISMS-P-2.12.1",
+      "name": "재해∙재난 대비 안전조치",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.12.1"
+      ],
+      "source_control_id": "2.12.1"
+    },
+    {
+      "control_id": "ISMS-P-2.12.2",
+      "name": "재해 복구 시험 및 개선",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-2.12.2"
+      ],
+      "source_control_id": "2.12.2"
+    },
+    {
+      "control_id": "ISMS-P-3.1.1",
+      "name": "개인정보 수집∙이용",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.1.1"
+      ],
+      "source_control_id": "3.1.1"
+    },
+    {
+      "control_id": "ISMS-P-3.1.2",
+      "name": "개인정보 수집 제한",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.1.2"
+      ],
+      "source_control_id": "3.1.2"
+    },
+    {
+      "control_id": "ISMS-P-3.1.3",
+      "name": "주민등록번호 처리 제한",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.1.3"
+      ],
+      "source_control_id": "3.1.3"
+    },
+    {
+      "control_id": "ISMS-P-3.1.4",
+      "name": "민감정보 및 고유식별정보의 처리 제한",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.1.4"
+      ],
+      "source_control_id": "3.1.4"
+    },
+    {
+      "control_id": "ISMS-P-3.1.5",
+      "name": "개인정보 간접수집",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.1.5"
+      ],
+      "source_control_id": "3.1.5"
+    },
+    {
+      "control_id": "ISMS-P-3.1.6",
+      "name": "영상정보처리기기 설치∙운영",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.1.6"
+      ],
+      "source_control_id": "3.1.6"
+    },
+    {
+      "control_id": "ISMS-P-3.1.7",
+      "name": "마케팅 목적의 개인정보 수집∙이용",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.1.7"
+      ],
+      "source_control_id": "3.1.7"
+    },
+    {
+      "control_id": "ISMS-P-3.2.1",
+      "name": "개인정보 현황관리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.2.1"
+      ],
+      "source_control_id": "3.2.1"
+    },
+    {
+      "control_id": "ISMS-P-3.2.2",
+      "name": "개인정보 품질보장",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.2.2"
+      ],
+      "source_control_id": "3.2.2"
+    },
+    {
+      "control_id": "ISMS-P-3.2.3",
+      "name": "이용자 단말기 접근 보호",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.2.3"
+      ],
+      "source_control_id": "3.2.3"
+    },
+    {
+      "control_id": "ISMS-P-3.2.4",
+      "name": "개인정보 목적 외 이용 및 제공",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.2.4"
+      ],
+      "source_control_id": "3.2.4"
+    },
+    {
+      "control_id": "ISMS-P-3.2.5",
+      "name": "가명정보 처리",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.2.5"
+      ],
+      "source_control_id": "3.2.5"
+    },
+    {
+      "control_id": "ISMS-P-3.3.1",
+      "name": "개인정보 제3자 제공",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.3.1"
+      ],
+      "source_control_id": "3.3.1"
+    },
+    {
+      "control_id": "ISMS-P-3.3.2",
+      "name": "개인정보 처리 업무 위탁",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.3.2"
+      ],
+      "source_control_id": "3.3.2"
+    },
+    {
+      "control_id": "ISMS-P-3.3.3",
+      "name": "영업의 양도 등에 따른 개인정보 이전",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.3.3"
+      ],
+      "source_control_id": "3.3.3"
+    },
+    {
+      "control_id": "ISMS-P-3.3.4",
+      "name": "개인정보 국외이전",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.3.4"
+      ],
+      "source_control_id": "3.3.4"
+    },
+    {
+      "control_id": "ISMS-P-3.4.1",
+      "name": "개인정보 파기",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.4.1"
+      ],
+      "source_control_id": "3.4.1"
+    },
+    {
+      "control_id": "ISMS-P-3.4.2",
+      "name": "처리목적 달성 후 보유 시 조치",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.4.2"
+      ],
+      "source_control_id": "3.4.2"
+    },
+    {
+      "control_id": "ISMS-P-3.5.1",
+      "name": "개인정보 처리방침 공개",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.5.1"
+      ],
+      "source_control_id": "3.5.1"
+    },
+    {
+      "control_id": "ISMS-P-3.5.2",
+      "name": "정보주체 권리보장",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.5.2"
+      ],
+      "source_control_id": "3.5.2"
+    },
+    {
+      "control_id": "ISMS-P-3.5.3",
+      "name": "정보주체에 대한 통지",
+      "required": true,
+      "rule_ids": [
+        "ISMS-P-3.5.3"
+      ],
+      "source_control_id": "3.5.3"
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "ISMS-P-1.1.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "경영진",
+        "참여"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-1-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-1-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-1-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-1-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-1-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-1-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.1.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "최고책임자",
+        "지정"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-1-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-1-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-1-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-1-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-1-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-1-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.1.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "구성"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-1-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-1-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-1-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-1-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-1-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-1-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.1.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "범위",
+        "설정"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-1-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-1-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-1-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-1-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-1-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-1-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.1.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "수립"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-1-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-1-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-1-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-1-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-1-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-1-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.1.6",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "자원",
+        "할당"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-1-6-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-1-6-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-1-6-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-1-6-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-1-6-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-1-6-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.2.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "정보자산",
+        "식별"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-2-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-2-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-2-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-2-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-2-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-2-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.2.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "현황",
+        "흐름분석"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-2-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-2-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-2-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-2-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-2-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-2-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.2.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "위험"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-2-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-2-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-2-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-2-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-2-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-2-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.2.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "보호대책",
+        "선정"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-2-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-2-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-2-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-2-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-2-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-2-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.3.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "보호대책",
+        "구현"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-3-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-3-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-3-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-3-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-3-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-3-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.3.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "보호대책",
+        "공유"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-3-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-3-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-3-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-3-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-3-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-3-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.3.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "운영현황"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-3-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-3-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-3-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-3-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-3-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-3-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.4.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "법적",
+        "요구사항",
+        "준수",
+        "검토"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-4-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-4-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-4-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-4-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-4-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-4-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.4.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "관리체계",
+        "점검"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-4-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-4-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-4-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-4-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-4-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-4-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-1.4.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "관리체계",
+        "개선"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-1-4-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-1-4-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-1-4-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-1-4-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-1-4-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-1-4-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.1.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "유지관리"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-1-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-1-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-1-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-1-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-1-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-1-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.1.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "유지관리"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-1-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-1-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-1-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-1-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-1-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-1-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.1.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "정보자산"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-1-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-1-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-1-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-1-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-1-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-1-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.2.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "주요",
+        "직무자",
+        "지정"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-2-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-2-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-2-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-2-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-2-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-2-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.2.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "직무",
+        "분리"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-2-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-2-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-2-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-2-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-2-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-2-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.2.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "서약"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-2-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-2-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-2-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-2-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-2-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-2-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.2.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "인식제고",
+        "교육훈련"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-2-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-2-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-2-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-2-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-2-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-2-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.2.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "퇴직",
+        "직무변경"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-2-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-2-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-2-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-2-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-2-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-2-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.2.6",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "위반",
+        "조치"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-2-6-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-2-6-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-2-6-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-2-6-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-2-6-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-2-6-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.3.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "외부자",
+        "현황"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-3-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-3-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-3-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-3-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-3-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-3-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.3.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "외부자",
+        "계약"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-3-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-3-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-3-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-3-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-3-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-3-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.3.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "외부자",
+        "이행"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-3-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-3-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-3-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-3-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-3-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-3-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.3.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "외부자",
+        "계약",
+        "변경",
+        "만료"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-3-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-3-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-3-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-3-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-3-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-3-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.4.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "보호구역",
+        "지정"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-4-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-4-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-4-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-4-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-4-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-4-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.4.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "출입통제"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-4-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-4-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-4-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-4-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-4-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-4-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.4.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "정보시스템"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-4-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-4-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-4-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-4-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-4-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-4-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.4.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "보호설비"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-4-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-4-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-4-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-4-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-4-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-4-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.4.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "보호구역",
+        "작업"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-4-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-4-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-4-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-4-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-4-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-4-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.4.6",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "반출입",
+        "기기",
+        "통제"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-4-6-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-4-6-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-4-6-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-4-6-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-4-6-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-4-6-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.4.7",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "업무환경"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-4-7-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-4-7-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-4-7-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-4-7-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-4-7-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-4-7-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.5.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "사용자",
+        "계정"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-5-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-5-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-5-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-5-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-5-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-5-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.5.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "사용자",
+        "식별"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-5-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-5-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-5-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-5-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-5-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-5-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.5.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "사용자",
+        "인증"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-5-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-5-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-5-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-5-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-5-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-5-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.5.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "비밀번호"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-5-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-5-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-5-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-5-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-5-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-5-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.5.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "특수",
+        "계정",
+        "권한"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-5-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-5-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-5-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-5-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-5-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-5-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.5.6",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "접근권한",
+        "검토"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-5-6-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-5-6-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-5-6-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-5-6-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-5-6-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-5-6-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.6.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "네트워크",
+        "접근"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-6-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-6-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-6-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-6-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-6-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-6-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.6.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "정보시스템",
+        "접근"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-6-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-6-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-6-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-6-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-6-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-6-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.6.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "응용프로그램",
+        "접근"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-6-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-6-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-6-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-6-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-6-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-6-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.6.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "데이터베이스",
+        "접근"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-6-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-6-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-6-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-6-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-6-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-6-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.6.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "무선",
+        "네트워크",
+        "접근"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-6-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-6-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-6-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-6-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-6-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-6-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.6.6",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "원격접근",
+        "통제"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-6-6-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-6-6-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-6-6-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-6-6-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-6-6-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-6-6-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.6.7",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "인터넷",
+        "접속",
+        "통제"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-6-7-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-6-7-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-6-7-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-6-7-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-6-7-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-6-7-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.7.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "암호정책",
+        "적용"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-7-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-7-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-7-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-7-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-7-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-7-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.7.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "암호키"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-7-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-7-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-7-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-7-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-7-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-7-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.8.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "요구사항",
+        "정의"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-8-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-8-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-8-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-8-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-8-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-8-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.8.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "요구사항",
+        "검토",
+        "시험"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-8-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-8-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-8-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-8-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-8-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-8-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.8.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "시험",
+        "환경",
+        "분리"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-8-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-8-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-8-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-8-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-8-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-8-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.8.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "시험",
+        "데이터"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-8-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-8-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-8-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-8-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-8-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-8-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.8.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "소스",
+        "프로그램"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-8-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-8-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-8-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-8-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-8-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-8-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.8.6",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "운영환경",
+        "이관"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-8-6-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-8-6-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-8-6-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-8-6-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-8-6-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-8-6-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.9.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "변경관리"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-9-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-9-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-9-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-9-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-9-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-9-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.9.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "성능",
+        "장애관리"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-9-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-9-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-9-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-9-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-9-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-9-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.9.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "백업",
+        "복구관리"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-9-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-9-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-9-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-9-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-9-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-9-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.9.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "로그",
+        "접속기록"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-9-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-9-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-9-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-9-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-9-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-9-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.9.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "로그",
+        "접속기록",
+        "점검"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-9-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-9-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-9-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-9-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-9-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-9-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.9.6",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "시간",
+        "동기화"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-9-6-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-9-6-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-9-6-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-9-6-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-9-6-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-9-6-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.9.7",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "정보자산",
+        "재사용",
+        "폐기"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-9-7-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-9-7-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-9-7-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-9-7-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-9-7-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-9-7-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.10.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "보안시스템"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-10-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-10-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-10-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-10-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-10-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-10-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.10.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "클라우드"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-10-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-10-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-10-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-10-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-10-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-10-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.10.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "공개서버"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-10-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-10-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-10-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-10-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-10-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-10-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.10.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "전자거래",
+        "핀테크"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-10-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-10-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-10-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-10-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-10-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-10-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.10.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "정보전송"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-10-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-10-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-10-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-10-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-10-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-10-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.10.6",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "업무용",
+        "단말기기"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-10-6-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-10-6-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-10-6-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-10-6-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-10-6-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-10-6-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.10.7",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "보조저장매체"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-10-7-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-10-7-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-10-7-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-10-7-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-10-7-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-10-7-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.10.8",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "패치관리"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-10-8-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-10-8-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-10-8-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-10-8-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-10-8-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-10-8-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.10.9",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "악성코드",
+        "통제"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-10-9-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-10-9-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-10-9-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-10-9-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-10-9-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-10-9-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.11.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "사고",
+        "예방",
+        "대응체계",
+        "구축"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-11-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-11-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-11-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-11-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-11-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-11-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.11.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "취약점",
+        "점검",
+        "조치"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-11-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-11-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-11-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-11-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-11-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-11-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.11.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "이상행위",
+        "분석",
+        "모니터링"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-11-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-11-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-11-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-11-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-11-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-11-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.11.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "사고",
+        "대응",
+        "훈련",
+        "개선"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-11-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-11-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-11-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-11-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-11-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-11-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.11.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "사고",
+        "대응",
+        "복구"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-11-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-11-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-11-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-11-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-11-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-11-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.12.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "재해",
+        "재난",
+        "대비",
+        "안전조치"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-12-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-12-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-12-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-12-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-12-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-12-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-2.12.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "재해",
+        "복구",
+        "시험",
+        "개선"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-2-12-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-2-12-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-2-12-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-2-12-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-2-12-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-2-12-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.1.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "수집",
+        "이용"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-1-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-1-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-1-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-1-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-1-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-1-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.1.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "수집",
+        "제한"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-1-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-1-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-1-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-1-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-1-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-1-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.1.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "주민등록번호",
+        "처리",
+        "제한"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-1-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-1-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-1-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-1-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-1-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-1-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.1.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "민감정보",
+        "고유식별정보",
+        "처리",
+        "제한"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-1-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-1-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-1-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-1-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-1-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-1-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.1.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "간접수집"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-1-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-1-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-1-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-1-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-1-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-1-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.1.6",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "영상정보처리기기",
+        "설치"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-1-6-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-1-6-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-1-6-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-1-6-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-1-6-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-1-6-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.1.7",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "마케팅",
+        "목적",
+        "수집",
+        "이용"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-1-7-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-1-7-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-1-7-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-1-7-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-1-7-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-1-7-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.2.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "현황관리"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-2-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-2-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-2-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-2-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-2-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-2-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.2.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "품질보장"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-2-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-2-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-2-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-2-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-2-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-2-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.2.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "이용자",
+        "단말기",
+        "접근"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-2-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-2-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-2-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-2-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-2-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-2-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.2.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "목적",
+        "이용",
+        "제공"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-2-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-2-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-2-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-2-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-2-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-2-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.2.5",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "가명정보",
+        "처리"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-2-5-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-2-5-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-2-5-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-2-5-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-2-5-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-2-5-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.3.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "제3자",
+        "제공"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-3-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-3-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-3-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-3-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-3-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-3-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.3.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "처리",
+        "위탁"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-3-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-3-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-3-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-3-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-3-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-3-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.3.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "영업",
+        "양도",
+        "등에",
+        "따른"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-3-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-3-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-3-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-3-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-3-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-3-3-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.3.4",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "국외이전"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-3-4-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-3-4-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-3-4-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-3-4-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-3-4-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-3-4-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.4.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "파기"
+      ],
+      "minimum_matches": 1,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-4-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-4-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-4-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-4-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-4-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-4-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.4.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "처리목적",
+        "달성",
+        "보유",
+        "조치"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-4-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-4-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-4-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-4-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-4-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-4-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.5.1",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "처리방침",
+        "공개"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-5-1-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-5-1-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-5-1-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-5-1-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-5-1-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-5-1-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.5.2",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "정보주체",
+        "권리보장"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-5-2-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-5-2-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-5-2-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-5-2-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-5-2-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-5-2-regression"
+        ]
+      }
+    },
+    {
+      "rule_id": "ISMS-P-3.5.3",
+      "version": "1.0.0",
+      "category": "DOCUMENT_EVIDENCE_ASSERTION",
+      "severity": "high",
+      "operator": "document_evidence",
+      "provenance": {
+        "require_locator": true,
+        "source_id": "kisa-isms-p-2023-10-31"
+      },
+      "evidence_terms": [
+        "정보주체",
+        "통지"
+      ],
+      "minimum_matches": 2,
+      "tests": {
+        "positive": [
+          "isms-p-isms-p-3-5-3-positive"
+        ],
+        "negative": [
+          "isms-p-isms-p-3-5-3-negative"
+        ],
+        "boundary": [
+          "isms-p-isms-p-3-5-3-boundary"
+        ],
+        "ambiguous": [
+          "isms-p-isms-p-3-5-3-ambiguous"
+        ],
+        "parser-warning": [
+          "isms-p-isms-p-3-5-3-parser-warning"
+        ],
+        "regression": [
+          "isms-p-isms-p-3-5-3-regression"
+        ]
+      }
+    }
+  ],
+  "aggregation": {
+    "all_required_pass": "COMPLIANT",
+    "evidence_missing": "NON_COMPLIANT",
+    "partial": "PARTIAL",
+    "quality_error": "UNDETERMINED"
+  },
+  "fixtures": {
+    "positive": [
+      "isms-p-positive",
+      "isms-p-explicit-pass"
+    ],
+    "negative": [
+      "isms-p-explicit-fail",
+      "isms-p-missing"
+    ],
+    "boundary": [
+      "isms-p-boundary"
+    ],
+    "ambiguous": [
+      "isms-p-ambiguous"
+    ],
+    "parser-warning": [
+      "isms-p-parser-warning"
+    ],
+    "regression": [
+      "isms-p-regression"
+    ]
+  },
+  "compatibility": {
+    "application": ">=0.1.0,<0.2.0",
+    "document_ir": "1.1.0",
+    "python": ">=3.12,<3.15"
+  },
+  "signature": {
+    "algorithm": "ed25519",
+    "key_id": "criteria-alpha-2026-08-03",
+    "public_key": "uTIRdB/2pOiv3iyUKJJyNolWu2Y/cOFi5lslnH2ntP8=",
+    "value": "ukUd8PBgiwEh0tW8cJa4QEERF9KK8vBC2UWnm/8gYD8URvgSgFZprfWxQo3qcTI0ndwVk+5sHz1KpFiiIpa8Cg==",
+    "manifest_sha256": "f2fac84cfb2bb5d78dc47df724fdb48ff59e8cc1229e179d14ed95d421102095"
+  }
+}

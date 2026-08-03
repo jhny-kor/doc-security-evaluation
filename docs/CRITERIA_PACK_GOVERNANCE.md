@@ -14,13 +14,24 @@ Admission requires:
 - a valid Ed25519 signature for every non-development pack;
 - application, DocumentIR, and Python compatibility ranges matching the
   running versions; and
-- no official NIS/KISA content. Official material is not copied into this
-  repository.
+- source-register hashes for source-derived NIS/KISA content. Such packs may be
+  `DRAFT` only for Technical Alpha development; production activation still
+  requires an institution-approved `APPROVED` pack.
 
 The checked-in `org.ksecproof.dev-document-control` pack is synthetic,
 unsigned, and intentionally usable only with status `DEVELOPMENT_ONLY`. The
 registry may activate it only when the caller explicitly supplies
 `development=True`; it cannot be promoted implicitly.
+
+The checked-in NIS 2026 and ISMS-P packs are signed source-derived DRAFTs. They
+register 100 and 101 criteria so parser, rule, UI, and report flows are
+testable, but their `TECHNICAL_ALPHA_ONLY` approval scope prevents a production
+compliance claim.
+
+Rules MVP/Pilot promotion is checked by `src/ksecproof/readiness.py`. It accepts
+only a signed `APPROVED` replacement pack whose approval scope covers the
+requested stage, and separately requires the institution's rights ledger,
+independent labels, parser/security/offline evidence, and measured metrics.
 
 ## CLI
 

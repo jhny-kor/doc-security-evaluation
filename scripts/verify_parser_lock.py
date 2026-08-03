@@ -24,8 +24,12 @@ def verify_lock(lock: dict, artifacts: dict[str, Path], *, require_pinned: bool 
         path = artifacts.get(adapter_id)
         expected = candidate.get("wheel_sha256") or candidate.get("npm_tarball_sha256")
         if not expected:
-            status = "UNMEASURED"
-            detail = "immutable artifact digest is not recorded"
+            status = "FAILED" if require_pinned else "UNMEASURED"
+            detail = (
+                "immutable artifact digest is required by --require-pinned"
+                if require_pinned
+                else "immutable artifact digest is not recorded"
+            )
         elif path is None:
             status = "MISSING"
             detail = "local artifact was not supplied"

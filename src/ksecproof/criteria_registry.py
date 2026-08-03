@@ -8,6 +8,7 @@ import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from typing import Any
 
 from cryptography.exceptions import InvalidSignature
@@ -35,6 +36,7 @@ _SUPPORTED_OPERATORS = {
     "evidence_period_overlap",
     "frequency_execution_interval",
     "quality_gate",
+    "document_evidence",
 }
 
 
@@ -152,17 +154,43 @@ def _contains_official_content(value: Any) -> bool:
     return False
 
 
-def _approval_valid(pack: Mapping[str, Any], rights: Mapping[str, Any]) -> bool:
+def _approval_errors(pack: Mapping[str, Any], rights: Mapping[str, Any]) -> list[str]:
+    errors: list[str] = []
     if not rights.get("approved_for_execution", False):
-        return False
+        errors.append("approval: approved_for_execution is false")
     approval = rights.get("approval", pack.get("approval"))
     if isinstance(approval, Mapping):
-        return (
-            approval.get("status") in {"APPROVED", "approved"}
-            and bool(approval.get("approver") or approval.get("approved_by"))
-            and bool(approval.get("approved_at") or approval.get("approval_date"))
-        )
-    return bool(rights.get("approved_by") and rights.get("approval_date"))
+        if approval.get("status") not in {"APPROVED", "approved"}:
+            errors.append("approval: approval status is not APPROVED")
+        approver = str(approval.get("approver") or approval.get("approved_by") or "").strip()
+        if not approver:
+            errors.append("approval: approver is required")
+        if not (approval.get("approved_at") or approval.get("approval_date")):
+            errors.append("approval: approved_at is required")
+        owner = str(rights.get("owner", "")).strip()
+        if approver and owner and approver.casefold() == owner.casefold():
+            errors.append("approval: maker-checker self-approval is forbidden")
+        if approval.get("revoked_at"):
+            errors.append("approval: approval is revoked")
+        expires_at = approval.get("expires_at")
+        if expires_at:
+            try:
+                expiry = date.fromisoformat(str(expires_at)[:10])
+            except ValueError:
+                errors.append("approval: expires_at must be an ISO date")
+            else:
+                if expiry < datetime.now(UTC).date():
+                    errors.append("approval: approval has expired")
+    elif rights.get("approved_by") and rights.get("approval_date"):
+        if str(rights.get("approved_by")).casefold() == str(rights.get("owner", "")).casefold():
+            errors.append("approval: maker-checker self-approval is forbidden")
+    else:
+        errors.append("approval: approval record is required")
+    return errors
+
+
+def _approval_valid(pack: Mapping[str, Any], rights: Mapping[str, Any]) -> bool:
+    return not _approval_errors(pack, rights)
 
 
 def assess_pack(
@@ -245,16 +273,24 @@ def assess_pack(
         not isinstance(source_register, list) or not source_register
     ):
         errors.append("rights: non-development packs require a source register")
-    if status == "DEVELOPMENT_ONLY" and rights.get("official_criteria_content", True):
+    official_content = bool(rights.get("official_criteria_content", False))
+    if status == "DEVELOPMENT_ONLY" and official_content:
         errors.append("rights: development-only packs cannot contain official criteria content")
-    if _contains_official_content(manifest.get("controls", [])) or _contains_official_content(
-        manifest.get("rules", [])
+    if not official_content and (
+        _contains_official_content(manifest.get("controls", []))
+        or _contains_official_content(manifest.get("rules", []))
     ):
         errors.append("rights: official NIS/KISA content is forbidden")
+    if official_content and (
+        not isinstance(source_register, list)
+        or not source_register
+        or not all(isinstance(item, Mapping) and item.get("sha256") for item in source_register)
+    ):
+        errors.append("rights: official-content packs require hashed source register entries")
 
     approval_valid = _approval_valid(manifest, rights)
     if status in {"APPROVED", "DRAFT"} and not approval_valid:
-        errors.append("approval: approved_for_execution and maker-checker approval are required")
+        errors.extend(_approval_errors(manifest, rights))
     if status not in {"DEVELOPMENT_ONLY", "DRAFT", "APPROVED", "RETIRED"}:
         errors.append("status: unknown pack status")
 
@@ -291,7 +327,8 @@ def assess_pack(
             errors.append("compatibility: runtime versions are outside the pack range")
 
     activation_allowed = not errors and (
-        status == "APPROVED" or (status == "DEVELOPMENT_ONLY" and development)
+        status == "APPROVED"
+        or (development and status in {"DRAFT", "DEVELOPMENT_ONLY"})
     )
     return GovernanceStatus(
         pack_id=pack_id,
@@ -317,7 +354,13 @@ class CriteriaPackRegistry:
         result = assess_pack(manifest)
         if not result.valid:
             raise CriteriaRegistryError("; ".join(result.errors))
-        self.packs[f"{result.pack_id}@{result.version}"] = copy.deepcopy(dict(manifest))
+        key = f"{result.pack_id}@{result.version}"
+        existing = self.packs.get(key)
+        if existing is not None and manifest_hash(existing) != manifest_hash(manifest):
+            raise CriteriaRegistryError(
+                f"immutable criteria pack version already registered: {key}"
+            )
+        self.packs[key] = copy.deepcopy(dict(manifest))
         return result
 
     def status(self, pack_id: str, version: str) -> GovernanceStatus:

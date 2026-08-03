@@ -70,7 +70,7 @@ def main() -> int:
             args.output.write_text(
                 json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
-            print(f"signed {output}")
+            print(f"signed {args.output}")
             return 0
         valid = verify_manifest_signature(manifest, _public_key(args.key))
         status = assess_pack(manifest)

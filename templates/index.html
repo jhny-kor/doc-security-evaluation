@@ -3,91 +3,257 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>K-SecProof Technical Alpha</title>
+    <link rel="icon" href="data:,">
+    <title>K-SecProof 문서 사전점검</title>
     <style>
-      :root { color-scheme: light; font: 15px/1.5 system-ui, sans-serif; }
-      body { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #172033; background: #f6f8fb; }
+      :root {
+        color-scheme: light;
+        font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --ink: #162033;
+        --muted: #667085;
+        --line: #dbe3ef;
+        --surface: #ffffff;
+        --canvas: #f4f7fb;
+        --brand: #1457a6;
+        --brand-dark: #0e3f7a;
+        --blue-soft: #eef5ff;
+        --green: #16734b;
+        --amber: #9a6400;
+        --red: #a52c32;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; color: var(--ink); background: var(--canvas); }
+      a { color: var(--brand); }
+      button, input, select, textarea { font: inherit; }
+      button { cursor: pointer; }
+      button:disabled { cursor: not-allowed; opacity: .55; }
+      .app-shell { max-width: 1180px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+      .hero { display: flex; justify-content: space-between; gap: 1rem; align-items: end; padding: .75rem 0 1.5rem; }
+      .eyebrow { margin: 0 0 .25rem; color: var(--brand); font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+      h1, h2, h3, p { margin-top: 0; }
+      h1 { margin-bottom: .35rem; font-size: clamp(1.65rem, 3vw, 2.35rem); letter-spacing: -.03em; }
+      h2 { margin-bottom: .35rem; font-size: 1.2rem; }
+      h3 { margin-bottom: .2rem; font-size: 1rem; }
+      .hero p, .muted { color: var(--muted); }
+      .hero-links { display: flex; gap: .8rem; white-space: nowrap; }
+      .notice { margin-bottom: 1rem; padding: .75rem 1rem; border: 1px solid #c9dcf6; border-radius: 12px; color: #24466f; background: var(--blue-soft); }
+      .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: .55rem; margin-bottom: 1rem; }
+      .step { padding: .65rem .75rem; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: #edf1f6; font-size: .9rem; font-weight: 700; }
+      .step.active { border-color: #a8c8ef; color: var(--brand-dark); background: #e2efff; }
       main { display: grid; gap: 1rem; }
-      section { padding: 1rem; background: white; border: 1px solid #d9e0ea; border-radius: 10px; }
-      h1, h2 { margin-top: 0; }
-      form { display: grid; gap: .65rem; }
-      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .65rem; }
-      label { display: grid; gap: .25rem; font-weight: 600; }
-      input, select, textarea, button { box-sizing: border-box; padding: .55rem; border: 1px solid #b9c4d3; border-radius: 6px; font: inherit; }
-      textarea { min-height: 4rem; resize: vertical; }
-      button { cursor: pointer; background: #164e8a; color: white; border-color: #164e8a; }
-      button.secondary { background: white; color: #164e8a; }
-      button:disabled { cursor: wait; opacity: .55; }
-      .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-      .muted { color: #5d6878; }
-      .status { padding: .6rem; background: #eef4fb; border-radius: 6px; white-space: pre-wrap; }
-      .error { color: #a21c1c; background: #fff0f0; }
-      .assessment { padding: .8rem; margin-top: .7rem; border: 1px solid #d9e0ea; border-radius: 7px; }
-      .assessment p { margin: .25rem 0; }
-      pre { max-height: 22rem; overflow: auto; padding: .8rem; background: #111827; color: #e5e7eb; border-radius: 6px; white-space: pre-wrap; }
-      a { color: #164e8a; }
+      .panel { padding: 1.15rem; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 6px 22px rgb(33 61 99 / 5%); }
+      .panel-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; margin-bottom: 1rem; }
+      .panel-head p { margin-bottom: 0; color: var(--muted); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; }
+      label, legend { font-weight: 750; }
+      label { display: grid; gap: .3rem; }
+      input, select, textarea { width: 100%; padding: .62rem .7rem; border: 1px solid #b9c6d7; border-radius: 9px; color: var(--ink); background: #fff; }
+      input:focus, select:focus, textarea:focus, button:focus-visible, .drop-zone:focus-visible { outline: 3px solid #b9d7fb; outline-offset: 2px; }
+      textarea { min-height: 4.5rem; resize: vertical; }
+      .field-wide { margin-top: .75rem; }
+      .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: .9rem; }
+      button { padding: .62rem .9rem; border: 1px solid var(--brand); border-radius: 9px; color: #fff; background: var(--brand); font-weight: 750; }
+      button:hover:not(:disabled) { background: var(--brand-dark); }
+      button.secondary { color: var(--brand); background: #fff; }
+      .status { min-height: 2.35rem; flex: 1 1 280px; padding: .55rem .7rem; border-radius: 9px; color: #344054; background: #f3f5f8; white-space: pre-wrap; }
+      .status.error { color: var(--red); background: #fff0f1; }
+      .status.success { color: var(--green); background: #edf9f2; }
+      .framework-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .7rem; margin-top: .55rem; }
+      .choice-card { position: relative; display: grid; grid-template-columns: auto 1fr; gap: .65rem; align-items: start; padding: .85rem; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfe; }
+      .choice-card input { width: auto; margin-top: .25rem; }
+      .choice-card small { display: block; margin-top: .2rem; color: var(--muted); font-weight: 450; }
+      .choice-card .track-state { display: inline-block; margin-top: .45rem; color: var(--amber); font-size: .78rem; font-weight: 800; }
+      fieldset { min-width: 0; margin: 1rem 0 0; padding: .8rem; border: 1px solid var(--line); border-radius: 12px; }
+      legend { padding: 0 .35rem; }
+      .drop-zone { display: grid; place-items: center; min-height: 150px; padding: 1rem; border: 2px dashed #a8bfdc; border-radius: 14px; color: #31547d; background: #f5f9ff; text-align: center; }
+      .drop-zone strong { display: block; margin-bottom: .2rem; font-size: 1.05rem; }
+      .drop-zone.dragging { border-color: var(--brand); background: #e9f3ff; }
+      .file-list, .evidence-list, .control-list { display: grid; gap: .5rem; margin-top: .75rem; }
+      .criteria-table-wrap { overflow-x: auto; margin-top: .75rem; }
+      .criteria-table { width: 100%; border-collapse: collapse; min-width: 650px; font-size: .86rem; }
+      .criteria-table th, .criteria-table td { padding: .55rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+      .criteria-table th { color: #475467; background: #f5f7fa; font-size: .78rem; white-space: nowrap; }
+      .criteria-table td small { display: block; margin-top: .25rem; color: var(--muted); }
+      .criteria-detail { min-width: 180px; }
+      .criteria-detail .review-form { margin-top: .4rem; }
+      .file-row, .evidence-row { display: flex; justify-content: space-between; gap: .7rem; align-items: center; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: 10px; background: #fcfdff; }
+      .file-row small, .evidence-row small { color: var(--muted); }
+      .file-meta { min-width: 0; }
+      .file-meta strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .run-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: center; }
+      .run-state { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+      .framework-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: .8rem; }
+      .framework-card { padding: .95rem; border: 1px solid var(--line); border-radius: 13px; background: #fbfcff; }
+      .framework-card header { display: flex; justify-content: space-between; gap: .6rem; align-items: start; }
+      .framework-card p { margin: .45rem 0; color: var(--muted); font-size: .9rem; }
+      .framework-card .source { margin-top: .65rem; font-size: .82rem; }
+      .pill { display: inline-flex; align-items: center; min-height: 1.6rem; padding: .15rem .5rem; border-radius: 999px; font-size: .76rem; font-weight: 800; white-space: nowrap; }
+      .pill-blue { color: #174e91; background: #e3efff; }
+      .pill-green { color: var(--green); background: #e4f7eb; }
+      .pill-amber { color: var(--amber); background: #fff3d7; }
+      .pill-red { color: var(--red); background: #ffe5e7; }
+      .count-row { display: flex; flex-wrap: wrap; gap: .35rem; margin: .65rem 0; }
+      .count { padding: .2rem .45rem; border-radius: 6px; color: #475467; background: #edf0f4; font-size: .78rem; }
+      .control-row { padding: .75rem; border-top: 1px solid var(--line); }
+      .control-row:first-child { border-top: 0; }
+      .control-title { display: flex; justify-content: space-between; gap: .6rem; align-items: start; }
+      .control-title code { color: var(--muted); font-size: .78rem; }
+      .control-row p { margin: .3rem 0 0; color: var(--muted); font-size: .88rem; }
+      .review-form { display: grid; grid-template-columns: minmax(130px, .3fr) 1fr auto; gap: .45rem; align-items: start; margin-top: .6rem; }
+      .review-form textarea { min-height: 2.6rem; }
+      .review-form button { padding: .5rem .7rem; font-size: .86rem; }
+      .subpanel { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+      .empty { padding: .9rem; border-radius: 10px; color: var(--muted); background: #f6f7f9; }
+      pre { max-height: 22rem; overflow: auto; margin: .75rem 0 0; padding: .8rem; border-radius: 9px; color: #e5e7eb; background: #111827; white-space: pre-wrap; }
+      .report-links { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: .8rem; }
+      .hidden { display: none !important; }
+      @media (max-width: 720px) {
+        .hero, .panel-head, .run-grid { display: block; }
+        .hero-links { margin-top: .7rem; }
+        .steps { grid-template-columns: repeat(2, 1fr); }
+        .review-form { grid-template-columns: 1fr; }
+        .file-row, .evidence-row { align-items: start; }
+      }
     </style>
   </head>
   <body>
-    <header>
-      <h1>K-SecProof Technical Alpha</h1>
-      <p class="muted">개발용 기준팩 기반 문서 증적 사전점검입니다. 공식 인증·심사·ISMS-P 적합성 판단이 아닙니다.</p>
-      <p><a href="/docs">API 문서 열기</a></p>
-    </header>
+    <div class="app-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">K-SecProof Technical Alpha</p>
+          <h1>보안 문서 사전점검</h1>
+          <p>파일을 올리고, 두 평가 기준을 분리한 결과와 근거 품질을 한 곳에서 확인합니다.</p>
+        </div>
+        <nav class="hero-links" aria-label="도움말"><a href="/docs">API 문서 열기</a></nav>
+      </header>
 
-    <main>
-      <section>
-        <h2>1. 세션</h2>
-        <form id="login-form">
-          <div class="grid">
-            <label>사용자 ID<input id="user-id" value="local-user" required maxlength="100"></label>
-            <label>역할<select id="role"><option>operator</option><option>reviewer</option><option>admin</option><option>auditor</option></select></label>
-            <label>비밀번호<input id="password" type="password" autocomplete="current-password"></label>
+      <div class="notice">
+        공식 인증·심사 결과가 아닙니다. 승인된 기준팩이 없는 기준은 <strong>미측정</strong>으로 표시되며,
+        공통 문서·증적 품질 게이트는 국정원 또는 ISMS-P의 준수 판정을 대신하지 않습니다.
+      </div>
+
+      <nav class="steps" aria-label="진행 단계">
+        <div id="step-1" class="step active">1&nbsp; 프로젝트·기준</div>
+        <div id="step-2" class="step">2&nbsp; 파일 업로드</div>
+        <div id="step-3" class="step">3&nbsp; 파싱·실행</div>
+        <div id="step-4" class="step">4&nbsp; 결과·검토</div>
+      </nav>
+
+      <main>
+        <section class="panel" id="project-panel">
+          <div class="panel-head">
+            <div>
+              <h2>프로젝트 만들기</h2>
+              <p>평가 기간과 기준을 먼저 고정합니다. 실행 후에는 기존 결과를 수정하지 않습니다.</p>
+            </div>
+            <span id="session-badge" class="pill pill-blue">로컬 세션</span>
           </div>
-          <div class="actions"><button type="submit">로그인</button><span id="session-status" class="status">개발 모드에서는 로그인 없이도 진행할 수 있습니다.</span></div>
-        </form>
-      </section>
+          <form id="login-form">
+            <div class="grid">
+              <label>사용자 ID<input id="user-id" value="local-user" maxlength="100" autocomplete="username"></label>
+              <label>역할<select id="role"><option>operator</option><option>reviewer</option><option>admin</option><option>auditor</option></select></label>
+              <label>비밀번호<input id="password" type="password" autocomplete="current-password"></label>
+            </div>
+            <div class="actions"><button type="submit">세션 로그인</button><span id="session-status" class="status">개발 모드에서는 로그인 없이도 진행할 수 있습니다.</span></div>
+          </form>
+          <form id="project-form">
+            <div class="grid">
+              <label>프로젝트명<input id="project-name" value="문서 보안 사전점검" required maxlength="200"></label>
+              <label>평가 시작일<input id="period-start" type="date" required></label>
+              <label>평가 종료일<input id="period-end" type="date" required></label>
+            </div>
+            <label class="field-wide">평가 범위<textarea id="scope">보안 정책·절차와 수행 증적의 문서 품질 및 기간 정합성</textarea></label>
+            <fieldset>
+              <legend>평가 기준 선택</legend>
+              <p class="muted">프로젝트 생성 시 기준이 고정됩니다. 기준팩이 등록되지 않은 트랙은 미측정으로 남습니다.</p>
+              <div id="framework-options" class="framework-options"><div class="empty">기준 목록을 불러오는 중입니다.</div></div>
+            </fieldset>
+            <div class="actions">
+              <button type="submit">프로젝트 생성</button>
+              <span id="project-status" class="status" aria-live="polite">프로젝트를 생성하세요.</span>
+            </div>
+          </form>
+        </section>
 
-      <section>
-        <h2>2. 프로젝트·증적 업로드</h2>
-        <form id="project-form">
-          <div class="grid">
-            <label>프로젝트명<input id="project-name" value="Technical Alpha sample" required maxlength="200"></label>
-            <label>평가 시작일<input id="period-start" type="date" required></label>
-            <label>평가 종료일<input id="period-end" type="date" required></label>
+        <section class="panel" id="evidence-panel">
+          <div class="panel-head">
+            <div>
+              <h2>파일 업로드</h2>
+              <p>HWP 5.x, HWPX, 텍스트 PDF를 여러 개 선택하거나 이 영역으로 끌어오세요.</p>
+            </div>
+            <span id="evidence-count" class="pill pill-blue">0개 업로드</span>
           </div>
-          <label>범위 설명<textarea id="scope">문서 통제와 증적 기간 정합성</textarea></label>
-          <div class="actions"><button type="submit">프로젝트 생성</button><span id="project-status" class="status">프로젝트를 생성하세요.</span></div>
-        </form>
-        <form id="evidence-form" hidden>
-          <div class="grid">
-            <label>증적 유형<input id="evidence-type" value="policy" maxlength="100"></label>
-            <label>파일<input id="evidence-file" type="file" accept=".hwp,.hwpx,.pdf" required></label>
+          <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="파일 선택 영역">
+            <div>
+              <strong>파일을 여기에 놓으세요</strong>
+              <span>또는 아래 버튼으로 여러 파일을 선택합니다.</span>
+              <div class="actions" style="justify-content:center"><button type="button" id="choose-files" class="secondary">파일 선택</button></div>
+            </div>
+            <input id="evidence-file" type="file" accept=".hwp,.hwpx,.pdf,application/pdf" multiple hidden>
           </div>
-          <div class="actions"><button type="submit">증적 격리·업로드</button><span id="evidence-status" class="status"></span></div>
-        </form>
-      </section>
+          <div class="grid field-wide">
+            <label>증적 유형<select id="evidence-type"><option value="policy">정책·지침</option><option value="procedure">절차·운영문서</option><option value="result">수행 결과</option><option value="approval">승인·결재</option><option value="other">기타</option></select></label>
+            <div>
+              <strong>지원 포맷</strong>
+              <p class="muted">파일 확장자가 아니라 실제 파일 구조를 확인합니다. 스캔 PDF는 OCR_REQUIRED로 종료됩니다.</p>
+            </div>
+          </div>
+          <div id="file-list" class="file-list"><div class="empty">프로젝트 생성 후 파일을 선택할 수 있습니다.</div></div>
+          <div class="actions">
+            <button type="button" id="upload-button" disabled>선택 파일 업로드</button>
+            <span id="evidence-status" class="status" aria-live="polite">먼저 프로젝트를 생성하세요.</span>
+          </div>
+          <div id="evidence-list" class="evidence-list"></div>
+          <pre id="viewer" class="hidden" aria-live="polite"></pre>
+        </section>
 
-      <section>
-        <h2>3. 실행·파서 경고</h2>
-        <div class="actions"><button id="run-button" disabled>규칙 실행</button><button id="events-button" class="secondary" disabled>실행 이벤트</button><span id="run-status" class="status">업로드 후 실행할 수 있습니다.</span></div>
-        <pre id="events" hidden></pre>
-      </section>
+        <section class="panel" id="run-panel">
+          <div class="panel-head">
+            <div>
+              <h2>파싱·평가 실행</h2>
+              <p>반입 안전검사 → 파싱 → 근거 위치 검증 → 기준팩 평가 순서로 처리합니다.</p>
+            </div>
+          </div>
+          <div class="run-grid">
+            <div class="run-state"><span id="run-status" class="status" aria-live="polite">업로드 후 실행할 수 있습니다.</span></div>
+            <div class="actions">
+              <button type="button" id="run-button" disabled>평가 실행</button>
+              <button type="button" id="events-button" class="secondary" disabled>실행 이벤트</button>
+            </div>
+          </div>
+          <pre id="events" class="hidden"></pre>
+        </section>
 
-      <section>
-        <h2>4. 통제 매트릭스·근거·검토·보고서</h2>
-        <div class="actions"><button id="viewer-button" class="secondary" disabled>근거 위치 보기</button><button id="report-button" disabled>보고서 snapshot 생성</button></div>
-        <div id="controls" class="muted">실행 결과가 여기에 표시됩니다.</div>
-        <pre id="viewer" hidden></pre>
-        <div id="report-links"></div>
-      </section>
-    </main>
+        <section class="panel" id="results-panel">
+          <div class="panel-head">
+            <div>
+              <h2>기준별 결과</h2>
+              <p>두 기준은 별도 카드와 표로 표시됩니다. 초안은 담당자가 만들 수 있고, 내부 최종본은 검토자 승인이 필요합니다.</p>
+            </div>
+            <div class="actions">
+              <button type="button" id="report-button" disabled>초안 보고서 만들기</button>
+              <button type="button" id="final-report-button" class="secondary" disabled>내부 최종본 만들기</button>
+            </div>
+          </div>
+          <div id="framework-results" class="framework-grid"><div class="empty">실행 결과를 기다리고 있습니다.</div></div>
+          <div class="subpanel">
+            <h3>공통 문서·증적 품질 게이트</h3>
+            <p class="muted">파서 경고, 근거 위치, 문서·증적 정합성을 확인하는 개발용 검사입니다. 공식 기준 준수 결과가 아닙니다.</p>
+            <div id="common-results" class="control-list"><div class="empty">실행 결과가 여기에 표시됩니다.</div></div>
+          </div>
+          <div id="report-links" class="report-links"></div>
+        </section>
+      </main>
+    </div>
 
     <script>
-      const state = { projectId: null, evidenceId: null, runId: null };
+      const state = { projectId: null, runId: null, evidenceIds: [], selectedFiles: [], frameworks: [] };
       const $ = (id) => document.getElementById(id);
       const cookie = (name) => document.cookie.split('; ').find((item) => item.startsWith(name + '='))?.split('=').slice(1).join('=');
-      const setStatus = (id, text, error = false) => { const node = $(id); node.textContent = text; node.classList.toggle('error', error); };
+      const setStatus = (id, text, kind = '') => { const node = $(id); node.textContent = text; node.className = `status ${kind}`; };
+      const formatBytes = (value) => value < 1024 * 1024 ? `${Math.max(1, Math.round(value / 1024))} KB` : `${(value / 1024 / 1024).toFixed(1)} MB`;
+      const element = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
 
       async function api(path, options = {}) {
         const method = (options.method || 'GET').toUpperCase();
@@ -104,124 +270,258 @@
         return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
       }
 
+      function setStep(number) {
+        for (let index = 1; index <= 4; index += 1) $(`step-${index}`).classList.toggle('active', index <= number);
+      }
+
+      function updateReportButtons() {
+        const ready = Boolean(state.runId) && $('run-status').textContent.includes('SUCCEEDED');
+        $('report-button').disabled = !ready;
+        $('final-report-button').disabled = !ready || !['reviewer', 'admin'].includes($('role').value);
+      }
+
+      function verdictLabel(value) {
+        return { COMPLIANT: '준수 제안', PARTIAL: '부분 준수 제안', NON_COMPLIANT: '미준수 제안', UNDETERMINED: '검토 필요', UNMEASURED: '미측정', OUT_OF_SCOPE: '선택 안 함' }[value] || value;
+      }
+
+      function pillClass(value) {
+        if (value === 'COMPLIANT') return 'pill pill-green';
+        if (value === 'NON_COMPLIANT') return 'pill pill-red';
+        if (value === 'UNMEASURED' || value === 'UNDETERMINED') return 'pill pill-amber';
+        return 'pill pill-blue';
+      }
+
+      function renderFrameworkOptions() {
+        const root = $('framework-options');
+        root.textContent = '';
+        for (const item of state.frameworks) {
+          const label = element('label', 'choice-card');
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox'; checkbox.value = item.framework_id; checkbox.checked = true;
+          const body = element('span');
+          body.append(element('strong', '', item.display_name));
+          body.append(element('small', '', `${item.official_name} · ${item.version_label}`));
+          const status = item.execution_status === 'READY' ? `기준팩 등록됨 · ${item.criteria_pack_status}` : '기준팩 미등록 · 실행 결과 미측정';
+          body.append(element('span', 'track-state', status));
+          label.append(checkbox, body); root.append(label);
+        }
+        if (!state.frameworks.length) root.append(element('div', 'empty', '기준 목록을 불러오지 못했습니다.'));
+      }
+
+      function selectedFrameworkIds() {
+        return [...document.querySelectorAll('#framework-options input:checked')].map((node) => node.value);
+      }
+
+      async function loadFrameworks() {
+        try { state.frameworks = (await api('/api/v1/frameworks')).items || []; renderFrameworkOptions(); }
+        catch (error) { $('framework-options').textContent = ''; $('framework-options').append(element('div', 'empty', error.message)); }
+      }
+
       async function showProject(project) {
         state.projectId = project.project_id;
-        $('evidence-form').hidden = false;
-        $('run-button').disabled = !state.evidenceId;
-        setStatus('project-status', `프로젝트 생성 완료: ${project.name} (${project.project_id})`);
+        document.querySelectorAll('#framework-options input').forEach((node) => { node.disabled = true; });
+        $('upload-button').disabled = state.selectedFiles.length === 0;
+        $('run-button').disabled = state.evidenceIds.length === 0;
+        setStep(2);
+        setStatus('project-status', `프로젝트 생성 완료: ${project.name}`, 'success');
+        setStatus('evidence-status', '파일을 선택해 업로드하세요. 여러 파일을 한 번에 처리할 수 있습니다.');
       }
 
       $('login-form').addEventListener('submit', async (event) => {
         event.preventDefault();
         try {
           const result = await api('/api/v1/auth/login', jsonOptions('POST', { user_id: $('user-id').value, role: $('role').value, password: $('password').value || null }));
-          setStatus('session-status', `세션 생성 완료: ${result.user_id} / ${result.role}`);
-        } catch (error) { setStatus('session-status', error.message, true); }
+          $('session-badge').textContent = `${result.user_id} · ${result.role}`; setStatus('session-status', '세션이 생성되었습니다.', 'success');
+        } catch (error) { setStatus('session-status', error.message, 'error'); }
       });
+      $('role').addEventListener('change', updateReportButtons);
 
-      $('project-form').addEventListener('submit', async (event) => {
-        event.preventDefault();
-        try {
-          const project = await api('/api/v1/projects', jsonOptions('POST', {
-            name: $('project-name').value,
-            assessment_period_start: $('period-start').value,
-            assessment_period_end: $('period-end').value,
-            scope_statement: $('scope').value
-          }));
-          await showProject(project);
-        } catch (error) { setStatus('project-status', error.message, true); }
-      });
+      function renderSelectedFiles() {
+        const root = $('file-list'); root.textContent = '';
+        if (!state.selectedFiles.length) { root.append(element('div', 'empty', '선택된 파일이 없습니다.')); $('upload-button').disabled = !state.projectId || state.selectedFiles.length === 0; return; }
+        for (const file of state.selectedFiles) {
+          const row = element('div', 'file-row');
+          const meta = element('div', 'file-meta'); meta.append(element('strong', '', file.name)); meta.append(element('small', '', formatBytes(file.size)));
+          row.append(meta, element('span', 'pill pill-blue', '업로드 대기')); root.append(row);
+        }
+        $('upload-button').disabled = !state.projectId;
+      }
 
-      $('evidence-form').addEventListener('submit', async (event) => {
-        event.preventDefault();
+      function setSelectedFiles(files) { state.selectedFiles = [...files]; renderSelectedFiles(); }
+
+      async function loadEvidence() {
         if (!state.projectId) return;
-        const file = $('evidence-file').files[0];
-        if (!file) return;
-        const form = new FormData();
-        form.append('file', file);
-        form.append('evidence_type', $('evidence-type').value);
-        try {
-          const evidence = await api(`/api/v1/projects/${state.projectId}/evidence`, { method: 'POST', body: form });
-          state.evidenceId = evidence.evidence_version_id;
-          $('run-button').disabled = false;
-          $('viewer-button').disabled = false;
-          setStatus('evidence-status', `업로드·격리 완료: ${evidence.file_name} / ${evidence.scan_status}`);
-        } catch (error) { setStatus('evidence-status', error.message, true); }
-      });
-
-      async function loadControls() {
-        const result = await api(`/api/v1/projects/${state.projectId}/controls`);
-        const root = $('controls');
-        root.textContent = '';
-        if (!result.items.length) { root.textContent = '통제 평가가 없습니다.'; return; }
+        const result = await api(`/api/v1/projects/${state.projectId}/evidence`);
+        state.evidenceIds = result.items.map((item) => item.evidence_version_id);
+        $('evidence-count').textContent = `${result.items.length}개 업로드`;
+        $('run-button').disabled = result.items.length === 0;
+        const root = $('evidence-list'); root.textContent = '';
         for (const item of result.items) {
-          const card = document.createElement('article');
-          card.className = 'assessment';
-          const title = document.createElement('strong');
-          title.textContent = `${item.control_id}: ${item.verdict} / ${item.review_state}`;
+          const row = element('div', 'evidence-row');
+          const meta = element('div', 'file-meta'); meta.append(element('strong', '', item.file_name)); meta.append(element('small', '', `${item.evidence_type} · ${item.scan_status} · ${item.parse_state}`));
+          const view = document.createElement('button'); view.type = 'button'; view.className = 'secondary'; view.textContent = '근거 보기'; view.addEventListener('click', () => showViewer(item.evidence_version_id));
+          row.append(meta, view); root.append(row);
+        }
+        if (!result.items.length) root.append(element('div', 'empty', '아직 업로드된 증적이 없습니다.'));
+      }
+
+      async function showViewer(evidenceId) {
+        try { $('viewer').classList.remove('hidden'); $('viewer').textContent = JSON.stringify(await api(`/api/v1/evidence-versions/${evidenceId}/viewer`), null, 2); }
+        catch (error) { setStatus('evidence-status', error.message, 'error'); }
+      }
+
+      function renderCounts(root, counts) {
+        const row = element('div', 'count-row');
+        for (const key of ['COMPLIANT', 'PARTIAL', 'NON_COMPLIANT', 'UNDETERMINED', 'UNMEASURED']) {
+          if (counts[key]) row.append(element('span', 'count', `${verdictLabel(key)} ${counts[key]}`));
+        }
+        root.append(row);
+      }
+
+      function appendReviewForm(card, item, refresh) {
+        if (!item.assessment_id || !['reviewer', 'admin'].includes($('role').value)) return;
+        const form = element('form', 'review-form');
+        const select = document.createElement('select');
+        for (const value of ['COMPLIANT', 'PARTIAL', 'NON_COMPLIANT', 'UNDETERMINED']) { const option = document.createElement('option'); option.value = value; option.textContent = verdictLabel(value); select.append(option); }
+        select.value = ['COMPLIANT', 'PARTIAL', 'NON_COMPLIANT', 'UNDETERMINED'].includes(item.verdict) ? item.verdict : 'UNDETERMINED';
+        const reason = document.createElement('textarea'); reason.required = true; reason.placeholder = '검토 사유'; reason.maxLength = 2000;
+        const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = '검토 결정 추가';
+        form.append(select, reason, submit);
+        form.addEventListener('submit', async (event) => { event.preventDefault(); submit.disabled = true; try { await api(`/api/v1/control-assessments/${item.assessment_id}/review-decisions`, jsonOptions('POST', { action: 'OVERRIDE', final_verdict: select.value, reason: reason.value })); await refresh(); } catch (error) { setStatus('run-status', error.message, 'error'); } finally { submit.disabled = false; } });
+        card.append(form);
+      }
+
+      function renderControls(root, controls, refresh) {
+        for (const item of controls) {
+          const card = element('div', 'control-row');
+          const title = element('div', 'control-title');
+          const heading = element('div'); heading.append(element('strong', '', item.name || item.control_id)); heading.append(element('div', '', item.control_id));
+          title.append(heading, element('span', pillClass(item.verdict), verdictLabel(item.verdict)));
           card.append(title);
-          const reason = document.createElement('p');
-          reason.textContent = item.proposal_reason || '판정 사유 없음';
-          card.append(reason);
-          if (['reviewer', 'admin'].includes($('role').value)) {
-            const form = document.createElement('form');
-            form.innerHTML = '<select name="verdict"><option>COMPLIANT</option><option>PARTIAL</option><option>NON_COMPLIANT</option><option>UNDETERMINED</option></select><textarea name="reason" required placeholder="검토 사유"></textarea><button>검토 결정 추가</button>';
-            form.addEventListener('submit', async (event) => {
-              event.preventDefault();
-              try {
-                await api(`/api/v1/control-assessments/${item.assessment_id}/review-decisions`, jsonOptions('POST', { action: 'OVERRIDE', final_verdict: form.verdict.value, reason: form.reason.value }));
-                await loadControls();
-              } catch (error) { setStatus('run-status', error.message, true); }
-            });
-            card.append(form);
-          }
+          card.append(element('p', '', `${item.review_state || 'SYSTEM_PROPOSED'} · ${item.proposal_reason || '판정 사유 없음'}`));
+          appendReviewForm(card, item, refresh); root.append(card);
+        }
+      }
+
+      function renderCriteriaTable(card, item, refresh) {
+        const controls = new Map((item.controls || []).map((control) => [control.control_id, control]));
+        const criteria = item.criteria?.length ? item.criteria : (item.controls || []).map((control) => ({ control_id: control.control_id, name: control.name, required: control.required }));
+        const rows = criteria.length ? criteria : [{ control_id: '-', name: '공식 실행 기준팩 미등록', required: false }];
+        const wrap = element('div', 'criteria-table-wrap');
+        const table = document.createElement('table'); table.className = 'criteria-table';
+        const head = document.createElement('thead'); const headRow = document.createElement('tr');
+        for (const label of ['기준 ID', '기준명', '적용', '판정', '검토상태·설명']) { const cell = document.createElement('th'); cell.textContent = label; headRow.append(cell); }
+        head.append(headRow); table.append(head);
+        const body = document.createElement('tbody');
+        for (const criterion of rows) {
+          const control = controls.get(criterion.control_id);
+          const row = document.createElement('tr');
+          const id = document.createElement('td'); id.textContent = criterion.control_id; row.append(id);
+          const name = document.createElement('td'); name.textContent = criterion.name || '-'; row.append(name);
+          const required = document.createElement('td'); required.textContent = criterion.required ? '필수' : '선택'; row.append(required);
+          const verdictValue = item.selected === false ? 'OUT_OF_SCOPE' : (control?.verdict || 'UNMEASURED');
+          const verdict = document.createElement('td'); verdict.append(element('span', pillClass(verdictValue), verdictLabel(verdictValue))); row.append(verdict);
+          const detail = element('td', 'criteria-detail');
+          detail.append(element('span', '', item.selected === false ? '선택 안 함' : (control?.review_state || (criterion.control_id === '-' ? '기준팩 미등록' : '미실행'))));
+          if (control?.proposal_reason) detail.append(element('small', '', control.proposal_reason));
+          if (control) appendReviewForm(detail, control, refresh);
+          row.append(detail); body.append(row);
+        }
+        table.append(body); wrap.append(table); card.append(wrap);
+      }
+
+      function renderFrameworkResults(result) {
+        const root = $('framework-results'); root.textContent = '';
+        for (const item of result.frameworks || []) {
+          const card = element('article', 'framework-card');
+          const header = document.createElement('header');
+          const title = element('div'); title.append(element('h3', '', item.display_name)); title.append(element('p', '', `${item.official_name} · ${item.version_label}`));
+          header.append(title, element('span', pillClass(item.overall_verdict), verdictLabel(item.overall_verdict))); card.append(header);
+          card.append(element('p', '', item.unmeasured_reason || item.description));
+          renderCounts(card, item.counts || {});
+          if (item.source_url) { const source = element('div', 'source'); const link = document.createElement('a'); link.href = item.source_url; link.target = '_blank'; link.rel = 'noreferrer'; link.textContent = `${item.source_name} 원문 페이지`; source.append(link); card.append(source); }
+          renderCriteriaTable(card, item, loadFrameworkResults);
           root.append(card);
         }
+        if (!result.frameworks?.length) root.append(element('div', 'empty', '선택된 평가 기준이 없습니다.'));
+        const common = $('common-results'); common.textContent = '';
+        const gate = result.common_quality_gate || { controls: [] };
+        common.append(element('div', pillClass(gate.overall_verdict), verdictLabel(gate.overall_verdict))); renderCounts(common, gate.counts || {});
+        if (gate.controls?.length) renderControls(common, gate.controls, loadFrameworkResults); else common.append(element('div', 'empty', '아직 실행 결과가 없습니다.'));
+        setStep(4);
+      }
+
+      async function loadFrameworkResults() {
+        if (!state.projectId) return;
+        const suffix = state.runId ? `?run_id=${state.runId}` : '';
+        try { renderFrameworkResults(await api(`/api/v1/projects/${state.projectId}/framework-results${suffix}`)); }
+        catch (error) { setStatus('run-status', error.message, 'error'); }
       }
 
       async function pollRun() {
         const run = await api(`/api/v1/runs/${state.runId}`);
-        setStatus('run-status', `실행 상태: ${run.state}${run.error_code ? ` / ${run.error_code}` : ''}`);
+        setStatus('run-status', `실행 상태: ${run.state}${run.error_code ? ` / ${run.error_code}` : ''}`, run.state === 'SUCCEEDED' ? 'success' : '');
         if (run.state === 'PENDING' || run.state === 'RUNNING') return setTimeout(pollRun, 1000);
-        $('events-button').disabled = false;
-        $('report-button').disabled = run.state !== 'SUCCEEDED';
-        if (run.state === 'SUCCEEDED') await loadControls();
+        $('events-button').disabled = false; updateReportButtons();
+        if (run.state === 'SUCCEEDED') await loadFrameworkResults();
       }
 
-      $('run-button').addEventListener('click', async () => {
+      $('project-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const frameworkIds = selectedFrameworkIds();
+        if (!frameworkIds.length) return setStatus('project-status', '평가 기준을 하나 이상 선택하세요.', 'error');
         try {
-          const run = await api(`/api/v1/projects/${state.projectId}/runs`, { method: 'POST' });
-          state.runId = run.run_id;
-          $('run-button').disabled = true;
-          setStatus('run-status', `실행 등록: ${run.run_id} / ${run.state}`);
-          await pollRun();
-        } catch (error) { setStatus('run-status', error.message, true); }
+          const project = await api('/api/v1/projects', jsonOptions('POST', { name: $('project-name').value, assessment_period_start: $('period-start').value, assessment_period_end: $('period-end').value, scope_statement: $('scope').value, framework_ids: frameworkIds }));
+          await showProject(project); await loadEvidence();
+        } catch (error) { setStatus('project-status', error.message, 'error'); }
       });
 
-      $('events-button').addEventListener('click', async () => {
-        try { $('events').hidden = false; $('events').textContent = JSON.stringify(await api(`/api/v1/runs/${state.runId}/events`), null, 2); }
-        catch (error) { setStatus('run-status', error.message, true); }
+      $('choose-files').addEventListener('click', () => { if (!state.projectId) return setStatus('evidence-status', '먼저 프로젝트를 생성하세요.', 'error'); $('evidence-file').click(); });
+      $('evidence-file').addEventListener('change', (event) => setSelectedFiles(event.target.files));
+      ['dragenter', 'dragover'].forEach((name) => $('drop-zone').addEventListener(name, (event) => { event.preventDefault(); $('drop-zone').classList.add('dragging'); }));
+      ['dragleave', 'drop'].forEach((name) => $('drop-zone').addEventListener(name, (event) => { event.preventDefault(); $('drop-zone').classList.remove('dragging'); }));
+      $('drop-zone').addEventListener('drop', (event) => { if (state.projectId) setSelectedFiles(event.dataTransfer.files); else setStatus('evidence-status', '먼저 프로젝트를 생성하세요.', 'error'); });
+      $('drop-zone').addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); $('choose-files').click(); } });
+
+      $('upload-button').addEventListener('click', async () => {
+        if (!state.projectId || !state.selectedFiles.length) return;
+        const files = [...state.selectedFiles]; $('upload-button').disabled = true;
+        let uploaded = 0;
+        try {
+          for (const file of files) {
+            const form = new FormData(); form.append('file', file); form.append('evidence_type', $('evidence-type').value);
+            const evidence = await api(`/api/v1/projects/${state.projectId}/evidence`, { method: 'POST', body: form }); uploaded += 1;
+            setStatus('evidence-status', `${uploaded}/${files.length}개 업로드 완료 · 마지막: ${evidence.file_name}`, 'success');
+          }
+          state.selectedFiles = []; $('evidence-file').value = ''; renderSelectedFiles(); await loadEvidence(); setStep(3);
+        } catch (error) { setStatus('evidence-status', `${uploaded}개 업로드 후 중단: ${error.message}`, 'error'); await loadEvidence(); }
+        finally { $('upload-button').disabled = !state.projectId || !state.selectedFiles.length; }
       });
 
-      $('viewer-button').addEventListener('click', async () => {
-        try { $('viewer').hidden = false; $('viewer').textContent = JSON.stringify(await api(`/api/v1/evidence-versions/${state.evidenceId}/viewer`), null, 2); }
-        catch (error) { setStatus('evidence-status', error.message, true); }
+      $('run-button').addEventListener('click', async () => {
+        try { const run = await api(`/api/v1/projects/${state.projectId}/runs`, { method: 'POST' }); state.runId = run.run_id; $('run-button').disabled = true; setStep(3); setStatus('run-status', `실행 등록: ${run.run_id} / ${run.state}`); await pollRun(); }
+        catch (error) { setStatus('run-status', error.message, 'error'); }
       });
 
+      $('events-button').addEventListener('click', async () => { try { $('events').classList.remove('hidden'); $('events').textContent = JSON.stringify(await api(`/api/v1/runs/${state.runId}/events`), null, 2); } catch (error) { setStatus('run-status', error.message, 'error'); } });
       $('report-button').addEventListener('click', async () => {
         try {
-          const report = await api(`/api/v1/projects/${state.projectId}/reports?run_id=${state.runId}`, { method: 'POST' });
-          const root = $('report-links'); root.textContent = '';
-          const title = document.createElement('p'); title.textContent = `보고서 revision ${report.revision} / ${report.snapshot_hash}`; root.append(title);
-          for (const format of ['json', 'html', 'pdf']) {
-            const link = document.createElement('a'); link.href = `/api/v1/reports/${report.report_id}/download?format=${format}`; link.textContent = `${format.toUpperCase()} 다운로드`; link.style.marginRight = '1rem'; root.append(link);
-          }
-        } catch (error) { setStatus('run-status', error.message, true); }
+          const report = await api(`/api/v1/projects/${state.projectId}/reports?run_id=${state.runId}&report_state=DRAFT`, { method: 'POST' });
+          const root = $('report-links'); root.textContent = ''; root.append(element('span', 'pill pill-green', `초안 · revision ${report.revision} · ${report.snapshot_hash}`));
+          for (const format of ['json', 'html', 'pdf']) { const link = document.createElement('a'); link.href = `/api/v1/reports/${report.report_id}/download?format=${format}`; link.textContent = `${format.toUpperCase()} 다운로드`; root.append(link); }
+        } catch (error) { setStatus('run-status', error.message, 'error'); }
       });
 
-      const today = new Date();
-      $('period-end').value = today.toISOString().slice(0, 10);
-      $('period-start').value = new Date(today.getTime() - 30 * 86400000).toISOString().slice(0, 10);
+      $('final-report-button').addEventListener('click', async () => {
+        try {
+          const report = await api(`/api/v1/projects/${state.projectId}/reports?run_id=${state.runId}&report_state=FINAL_INTERNAL`, { method: 'POST' });
+          const root = $('report-links'); root.textContent = ''; root.append(element('span', 'pill pill-green', `내부 최종본 · revision ${report.revision} · ${report.snapshot_hash}`));
+          for (const format of ['json', 'html', 'pdf']) { const link = document.createElement('a'); link.href = `/api/v1/reports/${report.report_id}/download?format=${format}`; link.textContent = `${format.toUpperCase()} 다운로드`; root.append(link); }
+        } catch (error) { setStatus('run-status', error.message, 'error'); }
+      });
+
+      const today = new Date(); $('period-end').value = today.toISOString().slice(0, 10); $('period-start').value = new Date(today.getTime() - 30 * 86400000).toISOString().slice(0, 10);
+      loadFrameworks(); renderSelectedFiles(); updateReportButtons();
     </script>
   </body>
 </html>

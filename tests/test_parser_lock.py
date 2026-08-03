@@ -14,6 +14,6 @@ def test_parser_lock_reports_unmeasured_and_digest_mismatch(tmp_path: Path) -> N
         ],
     }
     result = verify_lock(lock, {"pinned": artifact}, require_pinned=True)
-    assert result["overall"] == "UNMEASURED"
+    assert result["overall"] == "FAILED"
     assert result["results"][0]["status"] == "PASS"
-    assert result["results"][1]["status"] == "UNMEASURED"
+    assert result["results"][1]["status"] == "FAILED"

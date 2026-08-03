@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from ksecproof.criteria_registry import sign_manifest
+from ksecproof.pilot import PilotDataError, compute_metrics
+from ksecproof.readiness import check_readiness
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _records() -> list[dict[str, object]]:
+    verdicts = ["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED"] * 2
+    records = []
+    for index, verdict in enumerate(verdicts):
+        system = "UNDETERMINED" if index == 3 else verdict
+        records.append(
+            {
+                "case_id": f"case-{index}",
+                "control_id": f"1.{index}",
+                "expert_a": verdict,
+                "expert_b": verdict,
+                "gold": {"verdict": verdict, "evidence_spans": [f"span-{index}"]},
+                "system": {
+                    "verdict": system,
+                    "evidence_spans": [f"span-{index}"],
+                    "manual_review_required": system == "UNDETERMINED",
+                },
+                "gold_missing_elements": [f"missing-{index}"],
+                "system_missing_elements": [f"missing-{index}"],
+                "baseline_seconds": 100,
+                "system_seconds": 60,
+                "parse_success": True,
+                "locator_valid": True,
+                "critical_silent_omissions": 0,
+            }
+        )
+    return records
+
+
+def _approved_packs(tmp_path: Path) -> list[Path]:
+    paths = []
+    for pack_id in (
+        "org.ksecproof.nis-cybersecurity-2026",
+        "org.ksecproof.isms-p-latest",
+    ):
+        manifest = json.loads(
+            (ROOT / f"criteria-packs/{pack_id}/manifest.json").read_text()
+        )
+        manifest["status"] = "APPROVED"
+        manifest["rights"]["owner"] = "criteria-owner"
+        manifest["rights"]["approved_for_execution"] = True
+        manifest["rights"]["approval"] = {
+            "status": "APPROVED",
+            "approver": "independent-reviewer",
+            "approved_at": "2026-08-03",
+            "scope": "RULES_MVP_AND_PILOT",
+        }
+        signed = sign_manifest(manifest, Ed25519PrivateKey.generate(), key_id="pilot-key")
+        path = tmp_path / f"{pack_id}.json"
+        path.write_text(json.dumps(signed), encoding="utf-8")
+        paths.append(path)
+    return paths
+
+
+def _evidence() -> dict[str, object]:
+    return {
+        "materials": {
+            "approved_non_drm_documents": 30,
+            "evidence_bundles": 5,
+            "rights_ledger_verified": True,
+            "manual_baseline_procedure_verified": True,
+        },
+        "experts": {
+            "independent_experts": 2,
+            "double_labeling_complete": True,
+            "conflict_of_interest_checked": True,
+        },
+        "parser": {
+            "fixture_parse_gate_passed": True,
+            "critical_silent_omission_zero": True,
+            "locator_replay_100_percent": True,
+            "resource_limits_verified": True,
+        },
+        "security": {
+            "av_fail_closed_verified": True,
+            "parser_egress_blocked_verified": True,
+            "acl_security_suite_passed": True,
+            "supply_chain_gate_passed": True,
+        },
+        "offline": {
+            "windows_x86_64_installer_smoke_passed": True,
+            "air_gapped_install_update_rollback_passed": True,
+            "linux_bundle_gate_passed": True,
+        },
+        "recovery": {
+            "restore_verified": True,
+            "audit_chain_verified": True,
+            "rpo_hours": 24,
+            "rto_hours": 8,
+        },
+        "uat": {
+            "organizations": 3,
+            "e2e_scenarios_passed": True,
+            "user_training_completed": True,
+        },
+    }
+
+
+def test_metrics_are_conservative_and_cover_pilot_targets() -> None:
+    result = compute_metrics(_records())
+    assert result["inter_rater"]["cohen_kappa"] == 1.0
+    assert result["evidence_link"]["precision"] == 1.0
+    assert result["missing_evidence"]["recall"] == 1.0
+    assert result["operations"]["time_reduction"] == 0.4
+    assert result["operations"]["manual_review_rate"] == 0.25
+    assert result["parser"]["m02_critical_silent_omissions"] == 0
+
+
+def test_metrics_reject_incomplete_or_invalid_labels() -> None:
+    with pytest.raises(PilotDataError):
+        compute_metrics([])
+    incomplete = _records()
+    del incomplete[0]["gold"]
+    with pytest.raises(PilotDataError):
+        compute_metrics(incomplete)
+
+
+def test_rules_mvp_and_pilot_readiness_pass_only_with_explicit_evidence(tmp_path: Path) -> None:
+    packs = _approved_packs(tmp_path)
+    metrics = compute_metrics(_records())
+    rules = check_readiness(
+        evidence=_evidence(), pack_paths=packs, metrics=metrics, stage="rules-mvp"
+    )
+    assert rules["status"] == "PASS"
+    pilot = check_readiness(
+        evidence=_evidence(), pack_paths=packs, metrics=metrics, stage="pilot"
+    )
+    assert pilot["status"] == "PASS"
+
+
+def test_bundled_draft_pack_cannot_pass_mvp_readiness() -> None:
+    result = check_readiness(
+        evidence=_evidence(),
+        pack_paths=[ROOT / "criteria-packs/org.ksecproof.nis-cybersecurity-2026/manifest.json"],
+        metrics=compute_metrics(_records()),
+        stage="rules-mvp",
+    )
+    assert result["status"] == "FAIL"
+    assert result["rules_mvp"]["gates"]["criteria_packs"]["status"] == "FAIL"
+
+
+def test_readiness_cli_fails_closed_when_evidence_is_missing(tmp_path: Path) -> None:
+    packs = _approved_packs(tmp_path)
+    evidence = tmp_path / "evidence.json"
+    evidence.write_text("{}", encoding="utf-8")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "scripts/pilot_readiness.py",
+            "--stage",
+            "rules-mvp",
+            "--evidence",
+            str(evidence),
+            *sum((["--pack", str(path)] for path in packs), []),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert '"status": "UNMEASURED"' in result.stdout

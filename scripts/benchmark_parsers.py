@@ -18,7 +18,9 @@ TARGET_FILES = 45
 TARGET_COMPOSITION = {"hwp": 12, "hwpx": 12, "pdf": 12, "malicious": 9}
 MAX_CORPUS_BYTES = 2_000_000_000
 MAX_RUN_SECONDS = 120.0
+MAX_P95_DURATION_MS = 120_000.0
 SUPPORTED_TYPES = {"hwp", "hwpx", "pdf", "malicious"}
+TABLE_F1_THRESHOLDS = {"hwp": 0.98, "hwpx": 0.98, "pdf": 0.95}
 
 
 def _manifest(path: Path | None) -> dict[str, dict[str, object]]:
@@ -52,12 +54,17 @@ def _files(corpus: Path, manifest: dict[str, dict[str, object]]) -> list[Path]:
     if manifest:
         paths = []
         for relative in manifest:
-            candidate = (corpus / relative).resolve()
+            raw_candidate = corpus / relative
+            if raw_candidate.is_symlink():
+                raise ValueError(f"manifest path is symlinked: {relative}")
+            candidate = raw_candidate.resolve()
             if corpus.resolve() not in candidate.parents:
                 raise ValueError(f"manifest path escapes corpus: {relative}")
             paths.append(candidate)
         return paths
-    return sorted(path for path in corpus.rglob("*") if path.is_file())
+    return sorted(
+        path for path in corpus.rglob("*") if path.is_file() and not path.is_symlink()
+    )
 
 
 def _record(
@@ -73,6 +80,7 @@ def _record(
     locator_valid = 0
     critical_anchor_recall = None
     table_cell_f1 = None
+    warning_levels = []
     error = None
     for _ in range(3):
         started = time.monotonic()
@@ -82,6 +90,7 @@ def _record(
             )
             states.append(artifact.state.value)
             warnings.extend(item.code for item in artifact.warnings)
+            warning_levels.extend(item.severity.value for item in artifact.warnings)
             if artifact.ir:
                 hashes.append(artifact.ir.canonical_hash)
                 actual_text = "\n".join(block.normalized_text for block in artifact.ir.blocks)
@@ -122,6 +131,7 @@ def _record(
         "parse_states": states,
         "state": states[0] if len(set(states)) == 1 else "FAILED",
         "warnings": sorted(set(warnings)),
+        "warning_levels": sorted(set(warning_levels)),
         "canonical_hashes": hashes,
         "canonical_hash_repeatable": bool(hashes) and len(set(hashes)) == 1,
         "locator_coverage": {
@@ -140,6 +150,17 @@ def _record(
 
 def _gate(status: str, detail: str) -> dict[str, str]:
     return {"status": status, "detail": detail}
+
+
+def _overall(gates: dict[str, dict[str, str]]) -> str:
+    statuses = {item["status"] for item in gates.values()}
+    if "FAIL" in statuses:
+        return "FAILED"
+    return "PASS" if statuses == {"PASS"} else "UNMEASURED"
+
+
+def _exit_code(overall: str) -> int:
+    return {"PASS": 0, "FAILED": 1, "UNMEASURED": 2}.get(overall, 1)
 
 
 def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
@@ -162,7 +183,7 @@ def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
             )
     elapsed = time.monotonic() - started
     total_bytes = sum(int(record.get("size_bytes", 0)) for record in records)
-    complete = len(paths) >= TARGET_FILES
+    complete = len(paths) == TARGET_FILES
     failed = sum(record.get("state") == "FAILED" for record in records)
     composition = {
         kind: sum(record.get("expected_type") == kind for record in records)
@@ -175,6 +196,9 @@ def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
         record for record in records if record.get("critical_anchor_recall") is not None
     ]
     table_records = [record for record in records if record.get("table_cell_f1") is not None]
+    malicious_records = [
+        record for record in records if record.get("expected_type") == "malicious"
+    ]
     hash_repeatable_count = sum(
         bool(record.get("canonical_hash_repeatable")) for record in supported_records
     )
@@ -184,6 +208,16 @@ def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
         for record in supported_records
     )
     hash_ok = all(record.get("canonical_hash_repeatable") for record in supported_records)
+    composition_ok = composition == TARGET_COMPOSITION
+    corpus_ready = complete and composition_ok
+    silent_omissions = sum(
+        max(0, int(round((1.0 - float(record["critical_anchor_recall"])) * len(
+            record.get("expected", {}).get("critical_anchors", [])
+        ))))
+        for record in golden_records
+        if float(record["critical_anchor_recall"]) < 1.0
+        and not set(record.get("warning_levels", [])) & {"ERROR", "FATAL"}
+    )
     durations = [item for record in records for item in record.get("duration_ms", [])]
     p95 = (
         round(
@@ -195,60 +229,81 @@ def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
     )
     gates = {
         "corpus_45_files": _gate(
-            "MEASURED" if complete else "UNMEASURED", f"{len(paths)}/{TARGET_FILES} files"
+            "PASS" if complete else "FAIL" if len(paths) > TARGET_FILES else "UNMEASURED",
+            f"{len(paths)}/{TARGET_FILES} files exactly",
         ),
         "corpus_size_2gb": _gate(
             "PASS"
-            if complete and total_bytes <= MAX_CORPUS_BYTES
-            else ("UNMEASURED" if not complete else "FAILED"),
+            if corpus_ready and total_bytes <= MAX_CORPUS_BYTES
+            else ("UNMEASURED" if not complete else "FAIL"),
             f"{total_bytes} bytes / {MAX_CORPUS_BYTES} maximum",
         ),
         "corpus_composition": _gate(
-            "MEASURED" if composition == TARGET_COMPOSITION else "UNMEASURED",
+            "PASS" if corpus_ready else "UNMEASURED" if not complete else "FAIL",
             f"{composition} / target {TARGET_COMPOSITION}",
         ),
         "run_time_120s": _gate(
             "PASS"
-            if complete and elapsed <= MAX_RUN_SECONDS
-            else ("UNMEASURED" if not complete else "FAILED"),
+            if corpus_ready and elapsed <= MAX_RUN_SECONDS
+            else ("UNMEASURED" if not complete else "FAIL"),
             f"{elapsed:.3f}s / {MAX_RUN_SECONDS:.0f}s maximum",
         ),
         "parse_failures": _gate(
-            "PASS" if complete and failed == 0 else ("UNMEASURED" if not complete else "FAILED"),
+            "PASS" if corpus_ready and failed == 0 else ("UNMEASURED" if not complete else "FAIL"),
             f"{failed} failed records",
         ),
         "canonical_hash_3x": _gate(
-            "PASS" if complete and hash_ok else ("UNMEASURED" if not complete else "FAILED"),
+            "PASS" if corpus_ready and hash_ok else ("UNMEASURED" if not complete else "FAIL"),
             (f"{hash_repeatable_count} / {len(supported_records)} supported records"),
         ),
         "locator_reverse_resolution": _gate(
-            "PASS" if complete and locator_ok else ("UNMEASURED" if not complete else "FAILED"),
+            "PASS" if corpus_ready and locator_ok else ("UNMEASURED" if not complete else "FAIL"),
             "all parsed supported records must have 100% locator coverage",
         ),
         "critical_text_recall": _gate(
-            "MEASURED"
-            if complete and len(golden_records) == len(supported_records)
-            else "UNMEASURED",
-            "requires critical_anchors in every supported manifest entry",
+            "PASS"
+            if corpus_ready
+            and len(golden_records) == len(supported_records)
+            and all(record.get("critical_anchor_recall") == 1.0 for record in golden_records)
+            else ("UNMEASURED" if not complete else "FAIL"),
+            "requires critical_anchors and 100% recall in every supported manifest entry",
+        ),
+        "critical_silent_omission_zero": _gate(
+            "PASS" if corpus_ready and silent_omissions == 0 else (
+                "UNMEASURED" if not complete else "FAIL"
+            ),
+            f"{silent_omissions} silent omissions",
         ),
         "table_cell_f1": _gate(
-            "MEASURED" if complete and len(table_records) else "UNMEASURED",
-            "requires table_cells golden references",
+            "PASS"
+            if corpus_ready
+            and table_records
+            and all(
+                record.get("table_cell_f1", 0.0)
+                >= TABLE_F1_THRESHOLDS.get(str(record.get("expected_type")), 1.0)
+                for record in table_records
+            )
+            else ("UNMEASURED" if not complete or not table_records else "FAIL"),
+            "requires table_cells golden references and HWP/HWPX >= .98, PDF >= .95",
         ),
         "malicious_warning_coverage": _gate(
             "PASS"
-            if complete
+            if corpus_ready
+            and malicious_records
             and all(
                 record.get("state") == "FAILED" or record.get("warnings")
-                for record in records
-                if record.get("expected_type") == "malicious"
+                for record in malicious_records
             )
-            else ("UNMEASURED" if not complete else "FAILED"),
+            else ("UNMEASURED" if not complete else "FAIL"),
             "malicious/corrupt inputs must fail or emit a warning",
         ),
         "p95_duration": _gate(
-            "MEASURED" if complete else "UNMEASURED",
-            "reported per record and across the run" if complete else "requires the 45-file corpus",
+            "PASS" if corpus_ready and p95 is not None and p95 <= MAX_P95_DURATION_MS else (
+                "UNMEASURED" if not complete else "FAIL"
+            ),
+            f"{p95}ms / {MAX_P95_DURATION_MS:.0f}ms maximum"
+            if p95 is not None
+            else "requires the 45-file corpus",
         ),
     }
     return {
@@ -270,7 +325,7 @@ def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
             "failed_records": failed,
         },
         "gates": gates,
-        "overall": "MEASURED" if complete else "UNMEASURED",
+        "overall": _overall(gates),
     }
 
 
@@ -288,7 +343,7 @@ def main() -> int:
     if args.output:
         args.output.write_text(output, encoding="utf-8")
     print(output, end="")
-    return 0
+    return _exit_code(result["overall"])
 
 
 if __name__ == "__main__":

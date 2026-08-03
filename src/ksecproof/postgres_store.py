@@ -404,6 +404,19 @@ class PostgresStore(MemoryStore):
 
     def load_state(self) -> None:
         """Restore only validated domain objects from the runtime tables."""
+        self.projects.clear()
+        self.evidence.clear()
+        self.evidence_by_project.clear()
+        self.artifacts.clear()
+        self.facts.clear()
+        self.runs.clear()
+        self.assessments.clear()
+        self.findings.clear()
+        self.links.clear()
+        self.reviews.clear()
+        self.reports.clear()
+        self.project_acl.clear()
+        self.idempotency.clear()
         with self._transaction() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT kind, object_id, payload FROM runtime_objects")

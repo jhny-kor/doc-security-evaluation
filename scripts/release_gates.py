@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from collections.abc import Iterable
 from pathlib import Path
@@ -40,6 +41,46 @@ def _matches(root: Path, patterns: Iterable[str]) -> list[str]:
     return sorted(found)
 
 
+def _verify_manifest_artifacts(root: Path, manifest: dict[str, object]) -> list[str]:
+    failures: list[str] = []
+    artifacts = manifest.get("artifacts")
+    if not isinstance(artifacts, list) or not artifacts:
+        return ["bundle manifest has no artifacts list"]
+    seen: set[str] = set()
+    for item in artifacts:
+        if not isinstance(item, dict):
+            failures.append("bundle manifest artifact is not an object")
+            continue
+        relative = str(item.get("path") or item.get("name") or "")
+        if not relative or relative in seen:
+            failures.append(f"invalid or duplicate artifact path: {relative}")
+            continue
+        seen.add(relative)
+        raw_candidate = root / relative
+        if raw_candidate.is_symlink():
+            failures.append(f"artifact missing or symlinked: {relative}")
+            continue
+        candidate = raw_candidate.resolve()
+        try:
+            candidate.relative_to(root.resolve())
+        except ValueError:
+            failures.append(f"artifact escapes bundle root: {relative}")
+            continue
+        if candidate.is_symlink() or not candidate.is_file():
+            failures.append(f"artifact missing or symlinked: {relative}")
+            continue
+        digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+        if digest != item.get("sha256"):
+            failures.append(f"artifact sha256 mismatch: {relative}")
+        try:
+            expected_size = int(item.get("size", item.get("size_bytes", -1)))
+        except (TypeError, ValueError):
+            expected_size = -1
+        if expected_size != candidate.stat().st_size:
+            failures.append(f"artifact size mismatch: {relative}")
+    return failures
+
+
 def check_bundle(root: Path, explicit: dict[str, list[str]] | None = None) -> dict[str, object]:
     if root.is_symlink() or not root.is_dir():
         raise ValueError(f"bundle root must be a directory: {root}")
@@ -48,19 +89,29 @@ def check_bundle(root: Path, explicit: dict[str, list[str]] | None = None) -> di
     for gate in GATES:
         paths = []
         for value in explicit.get(gate, []):
-            candidate = (root / value).resolve()
-            if root not in candidate.parents or not candidate.is_file():
+            raw_candidate = root / value
+            candidate = raw_candidate.resolve()
+            if (
+                raw_candidate.is_symlink()
+                or root.resolve() not in candidate.parents
+                or not candidate.is_file()
+            ):
                 continue
             paths.append(str(candidate.relative_to(root)))
         paths = sorted(set(paths) | set(_matches(root, DEFAULT_PATTERNS[gate])))
         status = "PASS" if paths else "FAIL"
         if gate == "PLATFORM" and paths:
             try:
-                manifest = json.loads((root / paths[0]).read_text(encoding="utf-8"))
+                manifest_path = root / paths[0]
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
                 if manifest.get("platform") != "x86_64-linux" or not manifest.get(
                     "platform_verified", False
                 ):
                     status = "FAIL"
+                manifest_failures = _verify_manifest_artifacts(root, manifest)
+                if manifest_failures:
+                    status = "FAIL"
+                    paths.extend(f"! {failure}" for failure in manifest_failures)
             except (OSError, json.JSONDecodeError):
                 status = "FAIL"
         gates[gate] = {"status": status, "artifacts": paths}

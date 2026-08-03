@@ -11,6 +11,9 @@ from .service import KSecProofService
 
 
 def process_one(store: PostgresStore, service: KSecProofService, worker_id: str) -> bool:
+    # The API and worker are separate processes.  Refresh the durable snapshot
+    # before claiming so runs created after worker startup are visible.
+    store.load_state()
     job = store.claim_run_job(worker_id)
     if job is None:
         return False

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from time import monotonic
@@ -79,10 +79,12 @@ def _result(
     fact: ExtractedFact | None = None,
     confidence_basis: str = "DETERMINISTIC",
     severity: str = "MEDIUM",
+    source_span_ids: list[str] | None = None,
+    rule_version: str = "1.0.0",
 ) -> RuleResult:
     started = monotonic()
     fact_ids = [fact.fact_id] if fact else []
-    source_spans = fact.source_span_ids if fact else []
+    source_spans = fact.source_span_ids if fact else list(source_span_ids or [])
     finding = None
     if finding_type:
         finding = Finding(
@@ -96,6 +98,7 @@ def _result(
         )
     return RuleResult(
         rule_id=rule_id,
+        rule_version=rule_version,
         status=status,  # type: ignore[arg-type]
         requirement_status=requirement_status,  # type: ignore[arg-type]
         finding=finding,
@@ -104,6 +107,131 @@ def _result(
         message=message,
         confidence_basis=confidence_basis,  # type: ignore[arg-type]
         execution_ms=max(0, int((monotonic() - started) * 1000)),
+    )
+
+
+def _span_link(
+    context: RuleContext, source_span_ids: list[str], control_id: str
+) -> EvidenceLink | None:
+    for version_id, artifact in context.artifacts.items():
+        if not artifact.ir:
+            continue
+        for span_id in source_span_ids:
+            block = next((item for item in artifact.ir.blocks if item.block_id == span_id), None)
+            if block and block.locator.points_to_source():
+                return EvidenceLink(
+                    control_id=control_id,
+                    evidence_version_id=version_id,
+                    locator=block.locator,
+                    quote=block.raw_text[:500],
+                )
+    return None
+
+
+def _normalized_text(value: str) -> str:
+    return re.sub(r"\s+", " ", value.casefold()).strip()
+
+
+_PASS_STATUS = re.compile(
+    r"(?:판정|결과|상태|준수여부|이행여부|충족여부|점검결과|평가결과)\s*[:：]?\s*"
+    r"(?:준수|적합|충족|이행|예|yes|pass|완료|적용|운영)"
+    r"(?=$|[\s,.;!?，。、:：/()\[\]])",
+    re.I,
+)
+_PASS_DIRECT = re.compile(
+    r"(?:준수함|이행함|충족함|적용함|운영함|완료함|정상(?:적으로)?\s*(?:운영|이행|수행))",
+    re.I,
+)
+_FAIL_STATUS = re.compile(
+    r"(?:판정|결과|상태|준수여부|이행여부|충족여부|점검결과|평가결과)\s*[:：]?\s*"
+    r"(?:미준수|미이행|미적용|미실시|부적합|미흡|아니오|no|fail)"
+    r"(?=$|[\s,.;!?，。、:：/()\[\]])",
+    re.I,
+)
+
+
+def rule_document_evidence(
+    context: RuleContext, rule_id: str, definition: Mapping[str, object]
+) -> RuleResult:
+    terms = [str(item) for item in definition.get("evidence_terms", []) if str(item).strip()]
+    minimum_matches = max(1, int(definition.get("minimum_matches", min(2, len(terms))) or 1))
+    if not terms:
+        return _result(
+            context,
+            rule_id,
+            "UNDETERMINED",
+            "undetermined",
+            "기준팩에 문서 근거 검색어가 없습니다.",
+            finding_type=FindingType.MANUAL_REVIEW,
+            confidence_basis="AMBIGUOUS",
+            rule_version=str(definition.get("version", "1.0.0")),
+        )
+
+    matched_spans: list[str] = []
+    pass_spans: list[str] = []
+    fail_spans: list[str] = []
+    for artifact in context.artifacts.values():
+        if not artifact.ir:
+            continue
+        for block in artifact.ir.blocks:
+            text = _normalized_text(block.raw_text)
+            if not text:
+                continue
+            matches = sum(term.casefold() in text for term in terms)
+            if matches < minimum_matches:
+                continue
+            matched_spans.append(block.block_id)
+            if _FAIL_STATUS.search(text):
+                fail_spans.append(block.block_id)
+            elif _PASS_STATUS.search(text) or _PASS_DIRECT.search(text):
+                pass_spans.append(block.block_id)
+
+    version = str(definition.get("version", "1.0.0"))
+    if fail_spans:
+        return _result(
+            context,
+            rule_id,
+            "FAIL",
+            "fail",
+            "기준 관련 근거에서 명시적 미준수 상태를 확인했습니다.",
+            finding_type=FindingType.CONTROL_FAILURE,
+            confidence_basis="DETERMINISTIC",
+            severity="HIGH",
+            source_span_ids=fail_spans,
+            rule_version=version,
+        )
+    if pass_spans:
+        return _result(
+            context,
+            rule_id,
+            "PASS",
+            "pass",
+            "기준 관련 근거와 명시적 준수 상태를 확인했습니다.",
+            confidence_basis="DETERMINISTIC",
+            source_span_ids=pass_spans,
+            rule_version=version,
+        )
+    if matched_spans:
+        return _result(
+            context,
+            rule_id,
+            "UNDETERMINED",
+            "undetermined",
+            "기준 관련 표현은 있으나 준수 상태를 명시적으로 확정할 수 없습니다.",
+            finding_type=FindingType.MANUAL_REVIEW,
+            confidence_basis="AMBIGUOUS",
+            source_span_ids=matched_spans,
+            rule_version=version,
+        )
+    return _result(
+        context,
+        rule_id,
+        "UNDETERMINED",
+        "undetermined",
+        "기준 관련 문서 근거를 찾지 못했습니다.",
+        finding_type=FindingType.MISSING_EVIDENCE,
+        confidence_basis="AMBIGUOUS",
+        rule_version=version,
     )
 
 
@@ -484,6 +612,7 @@ def assess_rules(
     *,
     rule_ids: Iterable[str] | None = None,
     aggregation: dict[str, str] | None = None,
+    rule_definitions: Iterable[Mapping[str, object]] | None = None,
 ) -> tuple[list[ControlAssessment], list[Finding], list[EvidenceLink], list[RuleResult]]:
     assessments: list[ControlAssessment] = []
     findings: list[Finding] = []
@@ -491,12 +620,27 @@ def assess_rules(
     results: list[RuleResult] = []
     aggregation = aggregation or {}
     selected_rule_ids = list(rule_ids) if rule_ids is not None else list(RULES)
-    unknown = [rule_id for rule_id in selected_rule_ids if rule_id not in RULES]
+    definitions = {
+        str(item.get("rule_id")): item for item in (rule_definitions or []) if item.get("rule_id")
+    }
+    operator_rules = {"document_evidence": rule_document_evidence}
+    unknown = [
+        rule_id
+        for rule_id in selected_rule_ids
+        if rule_id not in RULES
+        and (
+            rule_id not in definitions
+            or definitions[rule_id].get("operator") not in operator_rules
+        )
+    ]
     if unknown:
         raise ValueError(f"unsupported rule ids: {', '.join(unknown)}")
     for rule_id in selected_rule_ids:
-        function = RULES[rule_id]
-        result = function(context)
+        if rule_id in RULES:
+            result = RULES[rule_id](context)
+        else:
+            definition = definitions[rule_id]
+            result = operator_rules[str(definition["operator"])](context, rule_id, definition)
         results.append(result)
         if result.finding:
             findings.append(result.finding)
@@ -510,6 +654,10 @@ def assess_rules(
                 result_link = _link(context, source_fact, rule_id)
                 if result_link:
                     links.append(result_link)
+        elif result.source_span_ids:
+            result_link = _span_link(context, result.source_span_ids, rule_id)
+            if result_link:
+                links.append(result_link)
         if result.status == "PASS":
             verdict = Verdict(aggregation.get("all_required_pass", "COMPLIANT"))
             review_state = ReviewState.SYSTEM_PROPOSED

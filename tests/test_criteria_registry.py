@@ -141,6 +141,32 @@ def test_cli_requires_explicit_key_and_round_trips(tmp_path: Path) -> None:
     assert b"signature: VALID" in verified.stdout
 
 
+def test_bundled_official_track_packs_are_executable_only_in_development() -> None:
+    expected = {
+        "org.ksecproof.nis-cybersecurity-2026": 100,
+        "org.ksecproof.isms-p-latest": 101,
+    }
+    for pack_id, control_count in expected.items():
+        path = ROOT / "criteria-packs" / pack_id / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        development = assess_pack(manifest, development=True)
+        production = assess_pack(manifest, development=False)
+        assert development.valid and development.activation_allowed
+        assert not production.activation_allowed
+        assert len(manifest["controls"]) == control_count
+        assert len(manifest["rules"]) == control_count
+        for rule in manifest["rules"]:
+            assert set(rule["tests"]) == {
+                "positive",
+                "negative",
+                "boundary",
+                "ambiguous",
+                "parser-warning",
+                "regression",
+            }
+            assert all(rule["tests"][category] for category in rule["tests"])
+
+
 @pytest.mark.parametrize("field", ["controls", "rules"])
 def test_official_nis_kisa_content_is_rejected(field: str) -> None:
     pack = json.loads(json.dumps(PACK))
