@@ -14,10 +14,10 @@ import os
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 try:  # Optional for Technical Alpha and documentation builds.
     import psycopg
@@ -46,6 +46,7 @@ from .storage import MemoryStore
 
 ConnectionFactory = Callable[[str], Any]
 _BYTES_KEY = "__ksecproof_bytes_b64__"
+_PROJECTION_NAMESPACE = UUID("d9c5bc4f-2d1e-4d1f-8f7c-0f0c0d7b8a19")
 
 
 @dataclass(frozen=True)
@@ -101,10 +102,18 @@ def _encoded(value: Any) -> str:
     return json.dumps(_json_safe(value), separators=(",", ":"), ensure_ascii=False)
 
 
+def _projection_uuid(kind: str, external_id: str) -> UUID:
+    """Keep string-domain identities stable in the UUID normalized contract."""
+    try:
+        return UUID(str(external_id))
+    except (AttributeError, TypeError, ValueError):
+        return uuid5(_PROJECTION_NAMESPACE, f"{kind}:{external_id}")
+
+
 class PostgresStore(MemoryStore):
     """Durable store with an atomic PostgreSQL polling queue."""
 
-    schema_version = "008"
+    schema_version = "009"
 
     def __init__(
         self,
@@ -332,6 +341,475 @@ class PostgresStore(MemoryStore):
             (kind, object_id, _encoded(value)),
         )
 
+    def _flush_normalized_cursor(self, cursor: Any) -> None:
+        """Project validated runtime state into the PostgreSQL reporting contract."""
+        organizations = {project.organization_id for project in self.projects.values()}
+        user_roles: dict[str, set[str]] = {}
+        user_created: dict[str, datetime] = {}
+
+        def remember_user(
+            user_id: str, role: str = "operator", created_at: datetime | None = None
+        ) -> None:
+            if not user_id:
+                return
+            user_roles.setdefault(user_id, set()).add(role)
+            if created_at is not None:
+                user_created[user_id] = min(
+                    created_at, user_created.get(user_id, created_at)
+                )
+
+        for user_id, user in self.users.items():
+            for role in user.roles:
+                remember_user(user_id, role, user.created_at)
+        for project_id, members in self.project_acl.items():
+            project = self.projects.get(project_id)
+            if project:
+                remember_user(project.owner_user_id, "owner", project.created_at)
+                for reviewer_id in project.reviewer_user_ids:
+                    remember_user(reviewer_id, "reviewer", project.created_at)
+            for user_id, role in members.items():
+                remember_user(user_id, role, project.created_at if project else None)
+        for project in self.projects.values():
+            remember_user(project.owner_user_id, "owner", project.created_at)
+            for reviewer_id in project.reviewer_user_ids:
+                remember_user(reviewer_id, "reviewer", project.created_at)
+        for review in self.reviews.values():
+            remember_user(review.reviewer_id)
+        for remediation in self.remediations.values():
+            remember_user(remediation.assignee_id)
+            remember_user(remediation.created_by)
+        for request in self.destruction_requests.values():
+            remember_user(request.requested_by)
+            for user_id in request.approved_by:
+                remember_user(user_id)
+        for event in self.audit.events:
+            remember_user(event.actor_id)
+
+        for organization_id in organizations:
+            projected_id = _projection_uuid("organization", organization_id)
+            cursor.execute(
+                """
+                INSERT INTO organizations (organization_id, name)
+                VALUES (%s, %s)
+                ON CONFLICT (organization_id)
+                DO UPDATE SET name = EXCLUDED.name
+                """,
+                (projected_id, organization_id),
+            )
+        for user_id, roles in user_roles.items():
+            projected_id = _projection_uuid("user", user_id)
+            cursor.execute(
+                """
+                INSERT INTO users (user_id, external_id, role, active, created_at)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (external_id)
+                DO UPDATE SET role = EXCLUDED.role, active = EXCLUDED.active
+                """,
+                (
+                    projected_id,
+                    user_id,
+                    ",".join(sorted(roles)),
+                    self.users.get(user_id).active if user_id in self.users else True,
+                    user_created.get(user_id) or datetime.now(UTC),
+                ),
+            )
+
+        for project in self.projects.values():
+            cursor.execute(
+                """
+                INSERT INTO projects (
+                    project_id, organization_id, name, assessment_type, scope_statement,
+                    assessment_period_start, assessment_period_end, criteria_pack_versions,
+                    owner_user_id, data_classification, status, created_at,
+                    reviewer_user_ids, assets, retention_policy_id
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s,
+                        %s::jsonb, %s::jsonb, %s)
+                ON CONFLICT (project_id)
+                DO UPDATE SET organization_id = EXCLUDED.organization_id,
+                    name = EXCLUDED.name, assessment_type = EXCLUDED.assessment_type,
+                    scope_statement = EXCLUDED.scope_statement,
+                    assessment_period_start = EXCLUDED.assessment_period_start,
+                    assessment_period_end = EXCLUDED.assessment_period_end,
+                    criteria_pack_versions = EXCLUDED.criteria_pack_versions,
+                    owner_user_id = EXCLUDED.owner_user_id,
+                    data_classification = EXCLUDED.data_classification,
+                    status = EXCLUDED.status,
+                    reviewer_user_ids = EXCLUDED.reviewer_user_ids,
+                    assets = EXCLUDED.assets,
+                    retention_policy_id = EXCLUDED.retention_policy_id
+                """,
+                (
+                    project.project_id,
+                    _projection_uuid("organization", project.organization_id),
+                    project.name,
+                    project.assessment_type,
+                    project.scope_statement,
+                    project.assessment_period.start,
+                    project.assessment_period.end,
+                    _encoded(project.criteria_pack_versions),
+                    _projection_uuid("user", project.owner_user_id),
+                    project.data_classification,
+                    project.status,
+                    project.created_at,
+                    _encoded(project.reviewer_user_ids),
+                    _encoded(project.assets),
+                    project.retention_policy_id,
+                ),
+            )
+            members = dict(self.project_acl.get(project.project_id, {}))
+            members.setdefault(project.owner_user_id, "owner")
+            for reviewer_id in project.reviewer_user_ids:
+                members.setdefault(reviewer_id, "reviewer")
+            for user_id, role in members.items():
+                cursor.execute(
+                    """
+                    INSERT INTO project_members (project_id, user_id, role, created_at)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (project_id, user_id)
+                    DO UPDATE SET role = EXCLUDED.role
+                    """,
+                    (
+                        project.project_id,
+                        _projection_uuid("user", user_id),
+                        role,
+                        project.created_at,
+                    ),
+                )
+
+        for evidence in self.evidence.values():
+            cursor.execute(
+                """
+                INSERT INTO evidence (evidence_id, project_id, evidence_type, created_at)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (evidence_id)
+                DO UPDATE SET project_id = EXCLUDED.project_id,
+                              evidence_type = EXCLUDED.evidence_type
+                """,
+                (
+                    evidence.evidence_id,
+                    evidence.project_id,
+                    evidence.evidence_type,
+                    evidence.created_at,
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO evidence_versions (
+                    evidence_version_id, evidence_id, object_id, file_name, sha256,
+                    size_bytes, scan_status, parse_state, ingest_status,
+                    supersedes_version_id, created_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (evidence_version_id)
+                DO UPDATE SET evidence_id = EXCLUDED.evidence_id,
+                    object_id = EXCLUDED.object_id, file_name = EXCLUDED.file_name,
+                    sha256 = EXCLUDED.sha256, size_bytes = EXCLUDED.size_bytes,
+                    scan_status = EXCLUDED.scan_status, parse_state = EXCLUDED.parse_state,
+                    ingest_status = EXCLUDED.ingest_status,
+                    supersedes_version_id = EXCLUDED.supersedes_version_id
+                """,
+                (
+                    evidence.evidence_version_id,
+                    evidence.evidence_id,
+                    evidence.object_id,
+                    evidence.file_name,
+                    evidence.sha256,
+                    evidence.size_bytes,
+                    evidence.scan_status,
+                    evidence.parse_state.value,
+                    evidence.ingest_status,
+                    evidence.supersedes_version_id,
+                    evidence.created_at,
+                ),
+            )
+
+        for evidence_version_id, artifact in self.artifacts.items():
+            cursor.execute(
+                """
+                INSERT INTO parse_artifacts (
+                    parse_artifact_id, evidence_version_id, adapter_id, adapter_version,
+                    state, ir_object_id, canonical_hash, warnings, created_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s)
+                ON CONFLICT (parse_artifact_id)
+                DO UPDATE SET adapter_id = EXCLUDED.adapter_id,
+                    adapter_version = EXCLUDED.adapter_version, state = EXCLUDED.state,
+                    ir_object_id = EXCLUDED.ir_object_id,
+                    canonical_hash = EXCLUDED.canonical_hash,
+                    warnings = EXCLUDED.warnings
+                """,
+                (
+                    _projection_uuid("parse-artifact", str(evidence_version_id)),
+                    evidence_version_id,
+                    artifact.adapter_id,
+                    artifact.adapter_version,
+                    artifact.state.value,
+                    artifact.ir.document_id if artifact.ir else None,
+                    artifact.ir.canonical_hash if artifact.ir else None,
+                    _encoded([item.model_dump(mode="json") for item in artifact.warnings]),
+                    self.evidence.get(evidence_version_id).created_at
+                    if evidence_version_id in self.evidence
+                    else None,
+                ),
+            )
+
+        for evidence_version_id, facts in self.facts.items():
+            evidence = self.evidence.get(evidence_version_id)
+            for fact in facts.facts:
+                cursor.execute(
+                    """
+                    INSERT INTO extracted_facts (
+                        fact_id, evidence_version_id, document_ir_hash, fact_type,
+                        raw_value, normalized_value, source_span_ids, confidence, created_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s)
+                    ON CONFLICT (fact_id)
+                    DO UPDATE SET raw_value = EXCLUDED.raw_value,
+                        normalized_value = EXCLUDED.normalized_value,
+                        source_span_ids = EXCLUDED.source_span_ids,
+                        confidence = EXCLUDED.confidence
+                    """,
+                    (
+                        fact.fact_id,
+                        evidence_version_id,
+                        fact.document_ir_hash,
+                        fact.fact_type,
+                        fact.raw_value,
+                        _encoded(fact.normalized_value),
+                        _encoded(fact.source_span_ids),
+                        fact.confidence,
+                        evidence.created_at if evidence else None,
+                    ),
+                )
+
+        for run in self.runs.values():
+            cursor.execute(
+                """
+                INSERT INTO assessment_runs (
+                    run_id, project_id, state, idempotency_key, manifest,
+                    created_at, finished_at, cancel_requested_at, cancelled_by,
+                    retry_of_run_id, error_code
+                )
+                VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (run_id)
+                DO UPDATE SET state = EXCLUDED.state,
+                    idempotency_key = EXCLUDED.idempotency_key,
+                    manifest = EXCLUDED.manifest, finished_at = EXCLUDED.finished_at,
+                    cancel_requested_at = EXCLUDED.cancel_requested_at,
+                    cancelled_by = EXCLUDED.cancelled_by,
+                    retry_of_run_id = EXCLUDED.retry_of_run_id,
+                    error_code = EXCLUDED.error_code
+                """,
+                (
+                    run.run_id,
+                    run.project_id,
+                    run.state,
+                    run.idempotency_key,
+                    _encoded(run.manifest) if run.manifest else None,
+                    run.created_at,
+                    run.finished_at,
+                    run.cancel_requested_at,
+                    run.cancelled_by,
+                    run.retry_of_run_id,
+                    run.error_code,
+                ),
+            )
+        for finding in self.findings.values():
+            cursor.execute(
+                """
+                INSERT INTO findings (
+                    finding_id, rule_id, finding_type, severity, message,
+                    source_fact_ids, source_span_ids, created_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
+                ON CONFLICT (finding_id)
+                DO UPDATE SET rule_id = EXCLUDED.rule_id,
+                    finding_type = EXCLUDED.finding_type, severity = EXCLUDED.severity,
+                    message = EXCLUDED.message, source_fact_ids = EXCLUDED.source_fact_ids,
+                    source_span_ids = EXCLUDED.source_span_ids
+                """,
+                (
+                    finding.finding_id,
+                    finding.rule_id,
+                    finding.finding_type.value,
+                    finding.severity,
+                    finding.message,
+                    _encoded([str(item) for item in finding.source_fact_ids]),
+                    _encoded(finding.source_span_ids),
+                    finding.updated_at,
+                ),
+            )
+        for link in self.links.values():
+            cursor.execute(
+                """
+                INSERT INTO evidence_links (
+                    link_id, control_id, evidence_version_id, locator, quote, relation,
+                    score, origin, locked, excluded, created_by, created_at
+                )
+                VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (link_id)
+                DO UPDATE SET locator = EXCLUDED.locator, quote = EXCLUDED.quote,
+                    relation = EXCLUDED.relation, score = EXCLUDED.score,
+                    origin = EXCLUDED.origin, locked = EXCLUDED.locked,
+                    excluded = EXCLUDED.excluded
+                """,
+                (
+                    link.link_id,
+                    link.control_id,
+                    link.evidence_version_id,
+                    _encoded(link.locator),
+                    link.quote,
+                    link.relation,
+                    link.score,
+                    link.origin,
+                    link.locked,
+                    link.excluded,
+                    link.created_by,
+                    link.created_at,
+                ),
+            )
+        for assessment in self.assessments.values():
+            cursor.execute(
+                """
+                INSERT INTO control_assessments (
+                    assessment_id, run_id, control_id, applicability, verdict, review_state,
+                    evidence_link_ids, finding_ids, decision_confidence, proposal_reason,
+                    reason_code
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s)
+                ON CONFLICT (assessment_id)
+                DO UPDATE SET applicability = EXCLUDED.applicability,
+                    verdict = EXCLUDED.verdict, review_state = EXCLUDED.review_state,
+                    evidence_link_ids = EXCLUDED.evidence_link_ids,
+                    finding_ids = EXCLUDED.finding_ids,
+                    decision_confidence = EXCLUDED.decision_confidence,
+                    proposal_reason = EXCLUDED.proposal_reason,
+                    reason_code = EXCLUDED.reason_code
+                """,
+                (
+                    assessment.assessment_id,
+                    assessment.run_id,
+                    assessment.control_id,
+                    assessment.applicability.value,
+                    assessment.verdict.value,
+                    assessment.review_state.value,
+                    _encoded([str(item) for item in assessment.evidence_link_ids]),
+                    _encoded([str(item) for item in assessment.finding_ids]),
+                    assessment.decision_confidence,
+                    assessment.proposal_reason,
+                    assessment.reason_code,
+                ),
+            )
+        for review in self.reviews.values():
+            cursor.execute(
+                """
+                INSERT INTO review_decisions (
+                    decision_id, assessment_id, reviewer_id, action, final_verdict,
+                    reason, reason_code, final_applicability, created_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (decision_id)
+                DO UPDATE SET action = EXCLUDED.action,
+                    final_verdict = EXCLUDED.final_verdict, reason = EXCLUDED.reason,
+                    reason_code = EXCLUDED.reason_code,
+                    final_applicability = EXCLUDED.final_applicability
+                """,
+                (
+                    review.decision_id,
+                    review.assessment_id,
+                    _projection_uuid("user", review.reviewer_id),
+                    review.action,
+                    review.final_verdict.value,
+                    review.reason,
+                    review.reason_code,
+                    review.final_applicability.value if review.final_applicability else None,
+                    review.created_at,
+                ),
+            )
+        for remediation in self.remediations.values():
+            cursor.execute(
+                """
+                INSERT INTO remediation_requests (
+                    remediation_id, project_id, finding_id, assignee_id, due_date,
+                    request_text, required_evidence_type, response_text,
+                    response_evidence_version_ids, state, resolution_reason,
+                    created_by, created_at, updated_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s)
+                ON CONFLICT (remediation_id)
+                DO UPDATE SET assignee_id = EXCLUDED.assignee_id,
+                    due_date = EXCLUDED.due_date, response_text = EXCLUDED.response_text,
+                    response_evidence_version_ids = EXCLUDED.response_evidence_version_ids,
+                    state = EXCLUDED.state, resolution_reason = EXCLUDED.resolution_reason,
+                    updated_at = EXCLUDED.updated_at
+                """,
+                (
+                    remediation.remediation_id,
+                    remediation.project_id,
+                    remediation.finding_id,
+                    remediation.assignee_id,
+                    remediation.due_date,
+                    remediation.request_text,
+                    remediation.required_evidence_type,
+                    remediation.response_text,
+                    _encoded([str(item) for item in remediation.response_evidence_version_ids]),
+                    remediation.state,
+                    remediation.resolution_reason,
+                    remediation.created_by,
+                    remediation.created_at,
+                    remediation.updated_at,
+                ),
+            )
+        for report in self.reports.values():
+            object_ids = report.artifact_object_ids
+            if not all(key in object_ids for key in ("json", "html", "pdf")):
+                continue
+            cursor.execute(
+                """
+                INSERT INTO reports (
+                    report_id, project_id, run_id, revision, snapshot_hash, signature,
+                    public_key, json_object_id, html_object_id, pdf_object_id, created_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (report_id) DO NOTHING
+                """,
+                (
+                    report.report_id,
+                    report.project_id,
+                    report.run_id,
+                    report.revision,
+                    report.snapshot_hash,
+                    report.signature,
+                    report.public_key,
+                    object_ids["json"],
+                    object_ids["html"],
+                    object_ids["pdf"],
+                    report.created_at,
+                ),
+            )
+        for event in self.audit.events:
+            cursor.execute(
+                """
+                INSERT INTO audit_events (
+                    event_id, event_type, actor_id, project_id, payload,
+                    previous_hash, event_hash, created_at
+                )
+                VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s)
+                ON CONFLICT (event_id) DO NOTHING
+                """,
+                (
+                    event.event_id,
+                    event.event_type,
+                    _projection_uuid("user", event.actor_id),
+                    event.project_id,
+                    _encoded(event.payload),
+                    event.previous_hash,
+                    event.event_hash,
+                    event.created_at,
+                ),
+            )
+
     def _flush_cursor(self, cursor: Any) -> None:
         for kind, values in (
             ("project", self.projects),
@@ -422,6 +900,7 @@ class PostgresStore(MemoryStore):
                 """,
                 (canonical_hash(checkpoint), _encoded(checkpoint)),
             )
+        self._flush_normalized_cursor(cursor)
 
     def flush(self) -> None:
         """Write the complete in-process snapshot in one transaction.

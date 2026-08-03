@@ -19,6 +19,7 @@
 - JSON/HTML/PDF Technical Alpha 보고서 snapshot, SHA-256, Ed25519 서명, 감사 hash chain
 - 프로젝트·실행 매니페스트·Finding 조회 API와 출시 단계명 fail-closed 검증
 - PostgreSQL 16 runtime snapshot·polling queue·assessment worker, Docker Compose
+- PostgreSQL normalized reporting projection for projects, evidence, parser artifacts, facts, runs, assessments, findings, reviews, reports, and audit events; runtime snapshots remain the lossless restore source
 - Windows x86_64 Technical Alpha용 SQLite runtime snapshot, 암호화 객체 폴더, PyInstaller/Inno Setup 배포 경로
 - AES-GCM 객체 암호화, HMAC 세션·PBKDF2 local auth·CSRF, ACL·metrics·감사 checkpoint API
 - rootless/no-network parser worker profile와 암호화 객체 read path

@@ -104,7 +104,8 @@ path traversal, never invokes a shell, and does not delete an earlier version.
 
 Verify the database runtime role separately in the disposable PostgreSQL
 environment. The command checks `has_table_privilege()` and fails if the app
-role can update or delete audit rows:
+role can read, update, or delete normalized audit rows. INSERT is allowed only
+to append the projection:
 
 ```bash
 uv run python scripts/verify_postgres_privileges.py \

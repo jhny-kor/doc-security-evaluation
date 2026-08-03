@@ -482,6 +482,7 @@ class ReportSnapshot(StrictModel):
     signature: str
     public_key: str
     artifact_hashes: dict[str, str] = Field(default_factory=dict)
+    artifact_object_ids: dict[str, UUID] = Field(default_factory=dict)
     disclaimer: str
     unresolved_count: int = Field(ge=0)
     manual_review_count: int = Field(ge=0)

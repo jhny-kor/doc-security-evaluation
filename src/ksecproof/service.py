@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from .auth import password_hash, verify_password
-from .canonical import canonical_hash, sha256_bytes
+from .canonical import canonical_bytes, canonical_hash, sha256_bytes
 from .criteria import (
     bundled_framework_pack_path,
     criteria_pack_hash,
@@ -2675,6 +2675,11 @@ class KSecProofService:
                 if link_id in self.store.links and not self.store.links[link_id].excluded
             ],
         )
+        report.artifact_object_ids = {
+            "json": self.store.objects.put(canonical_bytes(report.json_content)),
+            "html": self.store.objects.put(report.html_content.encode("utf-8")),
+            "pdf": self.store.objects.put(report.pdf_content),
+        }
         self.store.reports[report.report_id] = report
         self.store.audit.append(
             "REPORT_SNAPSHOT_CREATED",

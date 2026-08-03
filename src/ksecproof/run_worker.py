@@ -6,6 +6,7 @@ import argparse
 import time
 from uuid import UUID
 
+from .domain import utcnow
 from .postgres_store import PostgresStore
 from .service import KSecProofService
 
@@ -17,15 +18,35 @@ def process_one(store: PostgresStore, service: KSecProofService, worker_id: str)
     job = store.claim_run_job(worker_id)
     if job is None:
         return False
+    run_id: UUID | None = None
     try:
         if job.kind != "assessment_run":
             raise ValueError(f"unsupported job kind: {job.kind}")
+        run_id = UUID(str(job.payload["run_id"]))
         service.execute_run(
-            UUID(str(job.payload["run_id"])),
+            run_id,
             str(job.payload["actor_id"]),
             role=str(job.payload.get("role", "operator")),
         )
     except Exception as exc:
+        run = store.runs.get(run_id) if run_id else None
+        if run and run.state not in {"SUCCEEDED", "FAILED_PERMANENT", "CANCELLED"}:
+            # A failure before KSecProofService.execute_run reaches its domain
+            # guard must still close the durable run, not only the queue row.
+            run.state = "FAILED_PERMANENT"
+            run.error_code = "WORKER_RUN_FAILED"
+            run.finished_at = utcnow()
+            store.audit.append(
+                "RUN_FAILED",
+                worker_id,
+                {
+                    "run_id": str(run.run_id),
+                    "state": run.state,
+                    "error_code": run.error_code,
+                },
+                run.project_id,
+            )
+            store.flush()
         store.finish_run_job(job, worker_id, success=False, error=type(exc).__name__)
     else:
         store.finish_run_job(job, worker_id, success=True)

@@ -151,6 +151,6 @@ CREATE TABLE IF NOT EXISTS audit_events (
   created_at timestamptz NOT NULL
 );
 
--- PUBLIC has no UPDATE/DELETE rights on audit_events. Migration 003 grants the
--- separate runtime role only SELECT/INSERT after the bootstrap role owns tables.
+-- PUBLIC has no UPDATE/DELETE rights on audit_events. Migration 009 grants the
+-- separate runtime role INSERT only for the normalized audit projection.
 REVOKE UPDATE, DELETE ON audit_events FROM PUBLIC;

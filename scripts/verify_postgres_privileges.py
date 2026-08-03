@@ -15,7 +15,7 @@ TABLES = {
     "runtime_audit_checkpoints": ("SELECT", "INSERT", "UPDATE", "DELETE"),
 }
 EXPECTED = {
-    "audit_events": {"SELECT": False, "INSERT": False, "UPDATE": False, "DELETE": False},
+    "audit_events": {"SELECT": False, "INSERT": True, "UPDATE": False, "DELETE": False},
     "runtime_audit_events": {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": False},
     "runtime_audit_checkpoints": {
         "SELECT": True,
