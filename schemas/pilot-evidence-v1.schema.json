@@ -3,7 +3,7 @@
   "$id": "https://ksecproof.local/schema/pilot-evidence-v1.json",
   "title": "K-SecProof Rules MVP/Pilot evidence v1",
   "type": "object",
-  "required": ["materials", "experts", "parser", "security", "offline", "recovery", "uat"],
+  "required": ["materials", "experts", "parser", "security", "offline", "recovery", "uat", "evidence_artifacts", "signature"],
   "properties": {
     "materials": {
       "type": "object",
@@ -30,8 +30,8 @@
     "security": {"type": "object", "additionalProperties": {"type": "boolean"}},
     "offline": {"type": "object", "additionalProperties": {"type": "boolean"}},
     "recovery": {"type": "object", "additionalProperties": true},
-    "uat": {"type": "object", "additionalProperties": true}
-    ,"evidence_artifacts": {
+    "uat": {"type": "object", "additionalProperties": true},
+    "evidence_artifacts": {
       "type": "array",
       "items": {
         "type": "object",

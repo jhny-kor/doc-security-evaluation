@@ -152,5 +152,5 @@ CREATE TABLE IF NOT EXISTS audit_events (
 );
 
 -- PUBLIC has no UPDATE/DELETE rights on audit_events. Migration 009 grants the
--- separate runtime role INSERT only for the normalized audit projection.
+-- separate runtime role SELECT/INSERT for idempotent normalized projection.
 REVOKE UPDATE, DELETE ON audit_events FROM PUBLIC;

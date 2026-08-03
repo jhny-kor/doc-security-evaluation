@@ -1,6 +1,6 @@
 {
   "pack_id": "org.ksecproof.isms-p-latest",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "status": "DRAFT",
   "rights": {
     "basis": "공식 원문에서 식별자·명칭을 추출한 Technical Alpha DRAFT. 기관별 이용·반입·변경 권리와 전문가 승인 전에는 Rules MVP로 승격하지 않음.",
@@ -9,11 +9,11 @@
     "official_criteria_content": true,
     "source_register": [
       {
-        "source_id": "kisa-isms-p-2023-10-31",
-        "title": "ISMS-P 인증기준 세부점검항목(2023.10.31)",
+        "source_id": "kisa-isms-p-annex-7-2026-05-12",
+        "title": "[별표 7] 인증기준(제23조 관련) (2026-05-12 게시)",
         "url": "https://www.isms-p.or.kr/ntcn/rcsrm/selectGnrlRcsrmList.do",
-        "sha256": "ab99cad99473eb8873d0000be42be4f13f098b26515c45a8a141d4625ff4bf2d",
-        "retrieved_at": "2026-08-03",
+        "sha256": "b5299b64a838d8e3f468ee60c738163e8bf5bb55ac951aca134da6fa8f2c9b88",
+        "retrieved_at": "2026-08-04",
         "license_notice": "공식 누리집의 공공누리 제4유형 안내 확인; 출처표시·상업적 이용금지·변경금지 조건과 기관별 반입권리 검토 필요"
       }
     ],
@@ -729,7 +729,7 @@
     },
     {
       "control_id": "ISMS-P-2.12.1",
-      "name": "재해∙재난 대비 안전조치",
+      "name": "재해ㆍ재난 대비 안전조치",
       "required": true,
       "rule_ids": [
         "ISMS-P-2.12.1"
@@ -747,7 +747,7 @@
     },
     {
       "control_id": "ISMS-P-3.1.1",
-      "name": "개인정보 수집∙이용",
+      "name": "개인정보 수집ㆍ이용",
       "required": true,
       "rule_ids": [
         "ISMS-P-3.1.1"
@@ -792,7 +792,7 @@
     },
     {
       "control_id": "ISMS-P-3.1.6",
-      "name": "영상정보처리기기 설치∙운영",
+      "name": "영상정보처리기기 설치ㆍ운영",
       "required": true,
       "rule_ids": [
         "ISMS-P-3.1.6"
@@ -801,7 +801,7 @@
     },
     {
       "control_id": "ISMS-P-3.1.7",
-      "name": "마케팅 목적의 개인정보 수집∙이용",
+      "name": "마케팅 목적의 개인정보 수집ㆍ이용",
       "required": true,
       "rule_ids": [
         "ISMS-P-3.1.7"
@@ -944,7 +944,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "경영진",
@@ -980,7 +980,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "최고책임자",
@@ -1016,7 +1016,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "구성"
@@ -1051,7 +1051,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "범위",
@@ -1087,7 +1087,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "수립"
@@ -1122,7 +1122,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "자원",
@@ -1158,7 +1158,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "정보자산",
@@ -1194,7 +1194,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "현황",
@@ -1230,7 +1230,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "위험"
@@ -1265,7 +1265,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "보호대책",
@@ -1301,7 +1301,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "보호대책",
@@ -1337,7 +1337,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "보호대책",
@@ -1373,7 +1373,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "운영현황"
@@ -1408,7 +1408,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "법적",
@@ -1446,7 +1446,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "관리체계",
@@ -1482,7 +1482,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "관리체계",
@@ -1518,7 +1518,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "유지관리"
@@ -1553,7 +1553,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "유지관리"
@@ -1588,7 +1588,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "정보자산"
@@ -1623,7 +1623,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "주요",
@@ -1660,7 +1660,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "직무",
@@ -1696,7 +1696,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "서약"
@@ -1731,7 +1731,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "인식제고",
@@ -1767,7 +1767,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "퇴직",
@@ -1803,7 +1803,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "위반",
@@ -1839,7 +1839,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "외부자",
@@ -1875,7 +1875,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "외부자",
@@ -1911,7 +1911,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "외부자",
@@ -1947,7 +1947,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "외부자",
@@ -1985,7 +1985,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "보호구역",
@@ -2021,7 +2021,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "출입통제"
@@ -2056,7 +2056,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "정보시스템"
@@ -2091,7 +2091,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "보호설비"
@@ -2126,7 +2126,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "보호구역",
@@ -2162,7 +2162,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "반출입",
@@ -2199,7 +2199,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "업무환경"
@@ -2234,7 +2234,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "사용자",
@@ -2270,7 +2270,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "사용자",
@@ -2306,7 +2306,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "사용자",
@@ -2342,7 +2342,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "비밀번호"
@@ -2377,7 +2377,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "특수",
@@ -2414,7 +2414,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "접근권한",
@@ -2450,7 +2450,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "네트워크",
@@ -2486,7 +2486,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "정보시스템",
@@ -2522,7 +2522,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "응용프로그램",
@@ -2558,7 +2558,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "데이터베이스",
@@ -2594,7 +2594,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "무선",
@@ -2631,7 +2631,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "원격접근",
@@ -2667,7 +2667,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "인터넷",
@@ -2704,7 +2704,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "암호정책",
@@ -2740,7 +2740,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "암호키"
@@ -2775,7 +2775,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "요구사항",
@@ -2811,7 +2811,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "요구사항",
@@ -2848,7 +2848,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "시험",
@@ -2885,7 +2885,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "시험",
@@ -2921,7 +2921,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "소스",
@@ -2957,7 +2957,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "운영환경",
@@ -2993,7 +2993,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "변경관리"
@@ -3028,7 +3028,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "성능",
@@ -3064,7 +3064,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "백업",
@@ -3100,7 +3100,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "로그",
@@ -3136,7 +3136,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "로그",
@@ -3173,7 +3173,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "시간",
@@ -3209,7 +3209,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "정보자산",
@@ -3246,7 +3246,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "보안시스템"
@@ -3281,7 +3281,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "클라우드"
@@ -3316,7 +3316,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "공개서버"
@@ -3351,7 +3351,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "전자거래",
@@ -3387,7 +3387,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "정보전송"
@@ -3422,7 +3422,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "업무용",
@@ -3458,7 +3458,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "보조저장매체"
@@ -3493,7 +3493,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "패치관리"
@@ -3528,7 +3528,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "악성코드",
@@ -3564,7 +3564,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "사고",
@@ -3602,7 +3602,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "취약점",
@@ -3639,7 +3639,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "이상행위",
@@ -3676,7 +3676,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "사고",
@@ -3714,7 +3714,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "사고",
@@ -3751,7 +3751,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "재해",
@@ -3789,7 +3789,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "재해",
@@ -3827,7 +3827,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "수집",
@@ -3863,7 +3863,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "수집",
@@ -3899,7 +3899,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "주민등록번호",
@@ -3936,7 +3936,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "민감정보",
@@ -3974,7 +3974,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "간접수집"
@@ -4009,7 +4009,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "영상정보처리기기",
@@ -4045,7 +4045,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "마케팅",
@@ -4083,7 +4083,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "현황관리"
@@ -4118,7 +4118,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "품질보장"
@@ -4153,7 +4153,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "이용자",
@@ -4190,7 +4190,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "목적",
@@ -4227,7 +4227,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "가명정보",
@@ -4263,7 +4263,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "제3자",
@@ -4299,7 +4299,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "처리",
@@ -4335,7 +4335,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "영업",
@@ -4373,7 +4373,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "국외이전"
@@ -4408,7 +4408,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "파기"
@@ -4443,7 +4443,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "처리목적",
@@ -4481,7 +4481,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "처리방침",
@@ -4517,7 +4517,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "정보주체",
@@ -4553,7 +4553,7 @@
       "operator": "document_evidence",
       "provenance": {
         "require_locator": true,
-        "source_id": "kisa-isms-p-2023-10-31"
+        "source_id": "kisa-isms-p-annex-7-2026-05-12"
       },
       "evidence_terms": [
         "정보주체",
@@ -4617,9 +4617,9 @@
   },
   "signature": {
     "algorithm": "ed25519",
-    "key_id": "criteria-alpha-2026-08-03",
-    "public_key": "uTIRdB/2pOiv3iyUKJJyNolWu2Y/cOFi5lslnH2ntP8=",
-    "value": "ukUd8PBgiwEh0tW8cJa4QEERF9KK8vBC2UWnm/8gYD8URvgSgFZprfWxQo3qcTI0ndwVk+5sHz1KpFiiIpa8Cg==",
-    "manifest_sha256": "f2fac84cfb2bb5d78dc47df724fdb48ff59e8cc1229e179d14ed95d421102095"
+    "key_id": "criteria-alpha-2026-08-04",
+    "public_key": "VesqRxPaXtJ0W5Qh/c+/zW2H4OqzOQzKc4vvzf2b0hU=",
+    "value": "Hoq7sFuqTZMjLVe3HC1H+6ea17bqsYh+5wPzG/M8Yskj6yFpjI8zaEWGupWt+5LA64FflZ5XlzYM9UGdZrg0Dw==",
+    "manifest_sha256": "99f2105703c5031630fc3b9082d917a9fe97f38b67739f1c590d5d07c75b7b43"
   }
 }

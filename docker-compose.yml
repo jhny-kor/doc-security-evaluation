@@ -22,11 +22,14 @@ services:
       KSECPROOF_OBJECT_ROOT: /app/var/objects
       KSECPROOF_SESSION_SECRET: change-me-in-local-only
       KSECPROOF_OBJECT_KEY_B64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      KSECPROOF_PARSER_MODE: isolated
+      KSECPROOF_PARSER_QUEUE_ROOT: /app/parser-queue
       DATABASE_URL: postgresql://ksecproof_app:change-me-in-local-only@postgres:5432/ksecproof
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - object-data:/app/var/objects
+      - parser-queue:/app/parser-queue
     depends_on:
       postgres:
         condition: service_healthy

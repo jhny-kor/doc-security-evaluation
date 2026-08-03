@@ -48,6 +48,7 @@ def _inside(root: Path, candidate: Path) -> bool:
 
 
 def _has_symlink_between(root: Path, candidate: Path) -> bool:
+    """Reject symlink components before resolving an artifact path."""
     current = candidate
     while current != root:
         if current.is_symlink():
@@ -74,7 +75,7 @@ def verify_evidence_manifest(
             "checked": 0,
             "failures": [],
         }
-    raw_root = Path(root)
+    raw_root = Path(root).absolute()
     root_path = raw_root.resolve()
     if raw_root.is_symlink() or not root_path.is_dir():
         return {
@@ -129,8 +130,9 @@ def verify_evidence_manifest(
         if not isinstance(relative, str) or not relative or not kind:
             failures.append(f"invalid artifact metadata: {artifact_id}")
             continue
-        candidate = (root_path / relative).resolve()
-        if not _inside(root_path, candidate) or _has_symlink_between(root_path, candidate):
+        raw_candidate = raw_root / relative
+        candidate = raw_candidate.resolve()
+        if not _inside(root_path, candidate) or _has_symlink_between(raw_root, raw_candidate):
             failures.append(f"artifact path escapes root or is symlinked: {relative}")
             continue
         if not candidate.is_file():

@@ -12,7 +12,7 @@ BEGIN
   IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'ksecproof_app') THEN
     EXECUTE 'GRANT SELECT, INSERT, UPDATE ON organizations, users, projects, project_members, evidence, evidence_versions, parse_artifacts, extracted_facts, assessment_runs, evidence_links, control_assessments, findings, review_decisions, remediation_requests TO ksecproof_app';
     EXECUTE 'GRANT SELECT, INSERT ON reports TO ksecproof_app';
-    EXECUTE 'GRANT INSERT ON audit_events TO ksecproof_app';
+    EXECUTE 'GRANT SELECT, INSERT ON audit_events TO ksecproof_app';
     EXECUTE 'REVOKE UPDATE, DELETE ON audit_events FROM ksecproof_app';
   END IF;
 END

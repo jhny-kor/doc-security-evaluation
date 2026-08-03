@@ -3,6 +3,7 @@ import json
 from base64 import b64decode
 from pathlib import Path
 
+import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
     Ed25519PublicKey,
@@ -73,6 +74,29 @@ def test_strict_evidence_verification_requires_a_trusted_key(tmp_path: Path) -> 
 
     assert untrusted["status"] == "FAIL"
     assert trusted["status"] == "PASS"
+
+
+def test_symlinked_artifact_inside_root_is_rejected(tmp_path: Path) -> None:
+    evidence = _signed_evidence(tmp_path)
+    target = tmp_path / "metrics.json"
+    link = tmp_path / "metrics-link.json"
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        pytest.skip(f"symlink is unavailable: {exc}")
+    for artifact in evidence["evidence_artifacts"]:
+        if artifact["kind"] == "metrics":
+            artifact["path"] = link.name
+    evidence = sign_manifest(
+        {key: value for key, value in evidence.items() if key != "signature"},
+        Ed25519PrivateKey.generate(),
+        key_id="symlink-test",
+    )
+
+    result = verify_evidence_manifest(evidence, root=tmp_path, stage="rules-mvp")
+
+    assert result["status"] == "FAIL"
+    assert any("symlinked" in item for item in result["failures"])
 
 
 def _public_key(evidence: dict):

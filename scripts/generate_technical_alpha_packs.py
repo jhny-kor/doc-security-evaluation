@@ -16,6 +16,9 @@ import subprocess
 from datetime import date
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
+
+from ksecproof.parsers import HwpAdapter
 
 NIS_HEADER = re.compile(r"^\d{5}\s+\d{5}$")
 NIS_YEAR = re.compile(r"^2026년(?:\s|$)")
@@ -161,7 +164,26 @@ def parse_nis(path: Path) -> list[dict[str, str]]:
     return rows
 
 
+def _parse_isms_hwp(path: Path) -> list[dict[str, str]]:
+    artifact = HwpAdapter().parse(
+        path.read_bytes(), evidence_version_id=uuid4(), file_name=path.name
+    )
+    if artifact.ir is None or artifact.state != "PARSED":
+        raise ValueError(f"could not parse ISMS-P HWP source: {path}")
+    rows = [
+        {"control_id": match.group(1), "name": match.group(2).strip()}
+        for match in re.finditer(
+            r"(?m)^(\d+\.\d+\.\d+)\n([^\n]+)\n", artifact.ir.source_text()
+        )
+    ]
+    if len(rows) != 101 or len({row["control_id"] for row in rows}) != 101:
+        raise ValueError(f"expected 101 ISMS-P controls in HWP, got {len(rows)}")
+    return rows
+
+
 def parse_isms(path: Path) -> list[dict[str, str]]:
+    if path.suffix.lower() == ".hwp":
+        return _parse_isms_hwp(path)
     try:
         from openpyxl import load_workbook
     except ImportError as exc:  # pragma: no cover - development tool only
@@ -210,6 +232,7 @@ def _common_pack(
     controls: list[dict[str, Any]],
     owner: str,
     fixtures_prefix: str,
+    version: str = "0.1.0",
 ) -> dict[str, Any]:
     rules = []
     for control in controls:
@@ -240,7 +263,7 @@ def _common_pack(
         )
     return {
         "pack_id": pack_id,
-        "version": "0.1.0",
+        "version": version,
         "status": "DRAFT",
         "rights": _rights(source, owner=owner),
         "controls": controls,
@@ -299,9 +322,18 @@ def build_nis(path: Path) -> dict[str, Any]:
 
 
 def build_isms(path: Path) -> dict[str, Any]:
+    is_hwp = path.suffix.lower() == ".hwp"
     source = {
-        "source_id": "kisa-isms-p-2023-10-31",
-        "title": "ISMS-P 인증기준 세부점검항목(2023.10.31)",
+        "source_id": (
+            "kisa-isms-p-annex-7-2026-05-12"
+            if is_hwp
+            else "kisa-isms-p-2023-10-31"
+        ),
+        "title": (
+            "[별표 7] 인증기준(제23조 관련) (2026-05-12 게시)"
+            if is_hwp
+            else "ISMS-P 인증기준 세부점검항목(2023.10.31)"
+        ),
         "url": "https://www.isms-p.or.kr/ntcn/rcsrm/selectGnrlRcsrmList.do",
         "sha256": sha256(path),
         "retrieved_at": date.today().isoformat(),
@@ -326,16 +358,19 @@ def build_isms(path: Path) -> dict[str, Any]:
         controls=controls,
         owner="K-SecProof Technical Alpha",
         fixtures_prefix="isms-p",
+        version="0.2.0" if is_hwp else "0.1.0",
     )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--nis-pdf", required=True, type=Path)
-    parser.add_argument("--isms-xlsx", required=True, type=Path)
+    isms_group = parser.add_mutually_exclusive_group(required=True)
+    isms_group.add_argument("--isms-xlsx", type=Path)
+    isms_group.add_argument("--isms-hwp", type=Path)
     parser.add_argument("--output", type=Path, default=Path("criteria-packs"))
     args = parser.parse_args()
-    packs = [build_nis(args.nis_pdf), build_isms(args.isms_xlsx)]
+    packs = [build_nis(args.nis_pdf), build_isms(args.isms_hwp or args.isms_xlsx)]
     for pack in packs:
         destination = args.output / pack["pack_id"] / "manifest.json"
         destination.parent.mkdir(parents=True, exist_ok=True)

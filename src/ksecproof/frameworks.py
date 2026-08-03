@@ -34,14 +34,14 @@ _FRAMEWORKS: tuple[dict[str, Any], ...] = (
         "framework_id": "isms-p-latest",
         "display_name": "ISMS-P 인증기준 최신 확인본",
         "official_name": "ISMS-P 인증기준 및 세부점검항목",
-        "version_label": "세부점검항목 2023.10.31(101개) · 2026-08-03 공식 자료실 재확인",
+        "version_label": "별표 7 인증기준 2026-05-12 게시(101개) · 2026-08-04 공식 자료실 확인",
         "source_name": "한국인터넷진흥원 ISMS-P 누리집",
         "source_url": "https://www.isms-p.or.kr/ntcn/rcsrm/selectGnrlRcsrmList.do",
-        "source_verified_at": "2026-08-03",
+        "source_verified_at": "2026-08-04",
         "criteria_pack_env": "KSECPROOF_ISMS_P_CRITERIA_PACK",
         "criteria_pack_id": "org.ksecproof.isms-p-latest",
         "description": (
-            "현재 확인한 공식 자료의 항목을 Technical Alpha 기준팩으로 등록해 "
+            "현재 공식 자료실의 별표 7 인증기준을 Technical Alpha 기준팩으로 등록해 "
             "통제별 근거 검색과 상태 제안을 수행합니다."
         ),
     },

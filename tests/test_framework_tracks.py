@@ -51,7 +51,7 @@ def test_project_run_returns_track_results_and_common_quality_gate(tmp_path: Pat
     assert project.json()["criteria_pack_versions"] == [
         "org.ksecproof.dev-document-control@0.1.0",
         "org.ksecproof.nis-cybersecurity-2026@0.1.0",
-        "org.ksecproof.isms-p-latest@0.1.0",
+        "org.ksecproof.isms-p-latest@0.2.0",
     ]
     project_id = project.json()["project_id"]
 

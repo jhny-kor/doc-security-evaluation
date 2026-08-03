@@ -68,6 +68,22 @@ python scripts/criteria_pack.py sign manifest.json \
 python scripts/criteria_pack.py verify signed.json --key public-ed25519.key
 ```
 
+공식 ISMS-P 자료를 갱신할 때는 101개 기준이 들어 있는 `별표 7` HWP를
+원문으로 사용한다. HWP 원문은 저장소에 커밋하지 않고 출처 URL·SHA-256만
+기준팩에 기록하며, 갱신 후 새 버전으로 서명한다.
+
+```sh
+uv run python scripts/generate_technical_alpha_packs.py \
+  --nis-pdf /path/to/nis-2026.pdf \
+  --isms-hwp "/path/to/[별표 7] 인증기준.hwp" \
+  --output /tmp/criteria-packs
+uv run python scripts/criteria_pack.py sign \
+  /tmp/criteria-packs/org.ksecproof.isms-p-latest/manifest.json \
+  --key /path/to/criteria-ed25519.key \
+  --key-id criteria-key-01 \
+  --output criteria-packs/org.ksecproof.isms-p-latest/manifest.json
+```
+
 Signing writes a new manifest only to the explicit `--output` path. Verification
 returns exit status 0 only when both the signature and all governance gates
 pass.

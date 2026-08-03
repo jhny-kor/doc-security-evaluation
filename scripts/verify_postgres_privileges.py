@@ -15,7 +15,9 @@ TABLES = {
     "runtime_audit_checkpoints": ("SELECT", "INSERT", "UPDATE", "DELETE"),
 }
 EXPECTED = {
-    "audit_events": {"SELECT": False, "INSERT": True, "UPDATE": False, "DELETE": False},
+    # INSERT ... ON CONFLICT requires SELECT on the conflict target, while
+    # append-only audit data remains protected from UPDATE and DELETE.
+    "audit_events": {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": False},
     "runtime_audit_events": {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": False},
     "runtime_audit_checkpoints": {
         "SELECT": True,
