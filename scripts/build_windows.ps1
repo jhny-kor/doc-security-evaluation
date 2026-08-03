@@ -10,21 +10,68 @@ if ($env:OS -ne "Windows_NT") {
     throw "Run this script on an internet-connected Windows x86_64 computer."
 }
 
-$python = $null
-$pythonPrefix = @()
-if (Get-Command py -ErrorAction SilentlyContinue) {
-    $python = "py"
-    $pythonPrefix = @("-3.12")
-} elseif (Get-Command python -ErrorAction SilentlyContinue) {
-    $python = "python"
-} else {
-    throw "Python 3.12 is required. Install it from python.org or the Microsoft Store."
+function Find-Python312 {
+    $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
+    if ($pyLauncher) {
+        $probe = ""
+        $exitCode = -1
+        try {
+            $probe = (& py -3.12 --version 2>$null | Out-String).Trim()
+            $exitCode = $LASTEXITCODE
+        } catch {
+            $probe = ""
+        }
+        if ($exitCode -eq 0 -and $probe -match "^Python 3\.12\.") {
+            return [pscustomobject]@{
+                Command = "py"
+                Prefix = @("-3.12")
+                Version = $probe
+            }
+        }
+    }
+
+    $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+    if ($pythonCommand) {
+        $probe = ""
+        $exitCode = -1
+        try {
+            $probe = (& python --version 2>$null | Out-String).Trim()
+            $exitCode = $LASTEXITCODE
+        } catch {
+            $probe = ""
+        }
+        if ($exitCode -eq 0 -and $probe -match "^Python 3\.12\.") {
+            return [pscustomobject]@{
+                Command = "python"
+                Prefix = @()
+                Version = $probe
+            }
+        }
+    }
+
+    $installed = "Python launcher is not installed."
+    if ($pyLauncher) {
+        try {
+            $installed = (& py -0p 2>$null | Out-String).Trim()
+        } catch {
+            $installed = "Python launcher could not enumerate runtimes."
+        }
+    }
+    throw @"
+Python 3.12 was not found.
+Install it on this internet-connected Windows machine, then open a new PowerShell:
+  winget install --id Python.Python.3.12 -e
+or install Python 3.12 from https://www.python.org/downloads/windows/.
+
+Detected runtimes:
+$installed
+"@
 }
 
-$version = (& $python @pythonPrefix --version 2>&1 | Out-String).Trim()
-if ($version -notmatch "Python 3\.12\.") {
-    throw "Python 3.12 is required; found: $version"
-}
+$pythonInfo = Find-Python312
+$python = $pythonInfo.Command
+$pythonPrefix = @($pythonInfo.Prefix)
+Write-Host "Using $($pythonInfo.Version)"
 
 $venv = Join-Path $repo ".build-windows"
 if (-not (Test-Path (Join-Path $venv "Scripts\python.exe"))) {

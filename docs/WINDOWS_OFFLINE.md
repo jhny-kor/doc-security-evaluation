@@ -17,6 +17,15 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\build_windows.ps1
 ```
 
+`Python 3.12 was not found`가 나오면 Python 3.12를 설치한 뒤 PowerShell을 새로 열어 다시 실행한다.
+
+```powershell
+winget install --id Python.Python.3.12 -e
+py -3.12 --version
+```
+
+Python 3.13·3.14만 설치되어 있으면 이 프로젝트의 `requires-python` 범위와 맞지 않으므로 3.12를 별도로 설치해야 한다.
+
 결과물은 `dist\windows`에 생성된다.
 
 - `K-SecProof-Setup-0.1.0.exe`: 설치파일
