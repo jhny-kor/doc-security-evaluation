@@ -81,7 +81,11 @@ class MemoryStore:
         self.reviews: dict[UUID, ReviewDecision] = {}
         self.reports: dict[UUID, ReportSnapshot] = {}
         self.idempotency: dict[str, Any] = {}
-        self.audit = AuditLog()
+        self.audit = AuditLog(
+            require_configured=(
+                require_encryption and os.getenv("KSECPROOF_ENV", "development") == "production"
+            )
+        )
 
     def flush(self) -> None:
         """Persist a mutation when a durable store supplies that boundary."""

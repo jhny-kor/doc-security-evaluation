@@ -47,7 +47,7 @@ def _safe_zip_name(name: str) -> bool:
 
 def _xml_is_safe(data: bytes) -> bool:
     # DTD/ENTITY processing is not needed by HWPX and is an XXE boundary.
-    return not bool(re.search(rb"<!\s*(?:DOCTYPE|ENTITY)\b", data[:1_000_000], re.I))
+    return not bool(re.search(rb"<!\s*(?:DOCTYPE|ENTITY)\b", data, re.I))
 
 
 def validate_zip(data: bytes, *, expected_hwpx: bool = False, nesting: int = 0) -> list[str]:

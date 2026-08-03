@@ -33,8 +33,11 @@ DISCLAIMER = (
 
 
 class Signer:
-    def __init__(self) -> None:
-        self.private_key = self._load_key() or Ed25519PrivateKey.generate()
+    def __init__(self, *, required: bool = False) -> None:
+        loaded = self._load_key()
+        if required and loaded is None:
+            raise ValueError("KSECPROOF_SIGNING_KEY_B64 is required in production")
+        self.private_key = loaded or Ed25519PrivateKey.generate()
 
     @staticmethod
     def _load_key() -> Ed25519PrivateKey | None:
@@ -149,7 +152,13 @@ def build_report(
     *,
     report_state: str = "DRAFT",
     links: list[EvidenceLink] | None = None,
+    stage: str = "TECHNICAL_ALPHA",
 ) -> ReportSnapshot:
+    stage = stage.strip().upper()
+    if stage not in {"TECHNICAL_ALPHA", "RULES_MVP", "PILOT"}:
+        raise ValueError("unsupported report stage")
+    stage_label = stage.replace("_", " ")
+    report_disclaimer = DISCLAIMER.replace("Technical Alpha", stage_label)
     links = links or []
     unresolved = sum(item.verdict == "UNDETERMINED" for item in assessments)
     manual = sum(item.review_state == "MANUAL_REVIEW_REQUIRED" for item in assessments)
@@ -170,10 +179,10 @@ def build_report(
         "run_id": str(run.run_id),
         "revision": revision,
         "report_state": report_state,
-        "stage": "TECHNICAL_ALPHA",
+        "stage": stage,
         "criteria_pack_status": criteria_status,
         "frameworks": manifest.get("frameworks", []),
-        "disclaimer": DISCLAIMER,
+        "disclaimer": report_disclaimer,
         "unresolved_count": unresolved,
         "manual_review_count": manual,
         "execution_manifest": manifest,
@@ -272,9 +281,9 @@ def build_report(
     criteria_html = "".join(criteria_rows)
     html_content = (
         "<!doctype html><html lang='ko'><meta charset='utf-8'>"
-        "<title>K-SecProof report</title><h1>K-SecProof Technical Alpha</h1>"
+        f"<title>K-SecProof report</title><h1>K-SecProof {html.escape(stage_label)}</h1>"
         f"<h2>보고서 상태: {html.escape(report_state)}</h2>"
-        f"<p>{html.escape(DISCLAIMER)}</p>"
+        f"<p>{html.escape(report_disclaimer)}</p>"
         f"<p>미해결: {unresolved} / 수동검토: {manual}</p>"
         "<h2>Evaluation tracks</h2>"
         f"<pre>{framework_html}</pre>"
@@ -291,9 +300,9 @@ def build_report(
         f"<p>snapshot_sha256: {snapshot_hash}</p>"
     )
     pdf_lines = [
-        "K-SecProof Technical Alpha",
+        f"K-SecProof {stage_label}",
         f"report_state={report_state}",
-        DISCLAIMER,
+        report_disclaimer,
         f"project={project.project_id} run={run.run_id}",
         f"unresolved={unresolved} manual_review={manual}",
         *[
@@ -342,7 +351,7 @@ def build_report(
         signature=signature,
         public_key=public_key,
         artifact_hashes=artifact_hashes,
-        disclaimer=DISCLAIMER,
+        disclaimer=report_disclaimer,
         unresolved_count=unresolved,
         manual_review_count=manual,
         json_content=payload,

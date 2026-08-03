@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .criteria_registry import assess_pack
+from .criteria_registry import assess_pack, trusted_public_keys_from_env
 from .evidence import verify_evidence_manifest
 
 PASS = "PASS"
@@ -73,7 +73,13 @@ def _numeric(
     return _gate(label, PASS if passed else FAIL, f"{key}: {number} ({target})", value=number)
 
 
-def check_criteria_pack(path: str | Path, *, scope: str) -> dict[str, Any]:
+def check_criteria_pack(
+    path: str | Path,
+    *,
+    scope: str,
+    trusted_public_keys: dict[str, Any] | None = None,
+    require_trusted_signature: bool = False,
+) -> dict[str, Any]:
     pack_path = Path(path)
     if not pack_path.is_file():
         return _gate(
@@ -83,7 +89,12 @@ def check_criteria_pack(path: str | Path, *, scope: str) -> dict[str, Any]:
         manifest = json.loads(pack_path.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict):
             raise ValueError("criteria pack must be a JSON object")
-        governance = assess_pack(manifest, development=False)
+        governance = assess_pack(
+            manifest,
+            development=False,
+            trusted_public_keys=trusted_public_keys,
+            require_trusted_signature=require_trusted_signature,
+        )
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         return _gate(
             "criteria_pack", FAIL, f"기준팩을 검증할 수 없습니다: {exc}", path=str(pack_path)
@@ -197,13 +208,36 @@ def check_readiness(
     recovery = section("recovery")
     uat = section("uat")
     evidence_artifacts = (
-        verify_evidence_manifest(evidence, root=evidence_root, stage=stage)
+        verify_evidence_manifest(
+            evidence,
+            root=evidence_root,
+            stage=stage,
+            trusted_public_keys=(
+                trusted_public_keys_from_env("KSECPROOF_TRUSTED_EVIDENCE_KEYS_JSON")
+                if require_artifacts
+                else None
+            ),
+            require_trusted_signature=require_artifacts,
+        )
         if require_artifacts
         else _gate("evidence_artifacts", "UNMEASURED", "strict 증적 검증이 활성화되지 않았습니다.")
     )
 
     pack_scope = "RULES_MVP" if stage == "rules-mvp" else "PILOT_RELEASE"
-    criteria = [check_criteria_pack(path, scope=pack_scope) for path in pack_paths]
+    criteria_keys = (
+        trusted_public_keys_from_env("KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON")
+        if require_artifacts
+        else None
+    )
+    criteria = [
+        check_criteria_pack(
+            path,
+            scope=pack_scope,
+            trusted_public_keys=criteria_keys,
+            require_trusted_signature=require_artifacts,
+        )
+        for path in pack_paths
+    ]
     known_pack_ids = {
         str(item.get("pack_id")) for item in criteria if item.get("pack_id")
     }

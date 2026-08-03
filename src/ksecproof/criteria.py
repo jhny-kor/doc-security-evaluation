@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from .canonical import canonical_hash
-from .criteria_registry import assess_pack
+from .criteria_registry import assess_pack, trusted_public_keys_from_env
 from .domain import CriteriaPack
 
 
@@ -53,7 +53,16 @@ def load_criteria_pack(
         raise CriteriaPackError("criteria pack을 읽을 수 없습니다.") from exc
     if development is None:
         development = os.getenv("KSECPROOF_ENV", "development") != "production"
-    governance = assess_pack(payload, development=development)
+    governance = assess_pack(
+        payload,
+        development=development,
+        trusted_public_keys=(
+            trusted_public_keys_from_env("KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON")
+            if not development
+            else None
+        ),
+        require_trusted_signature=not development,
+    )
     if not governance.activation_allowed:
         raise CriteriaPackError("기준팩 거버넌스 게이트를 통과하지 못했습니다.")
     return pack

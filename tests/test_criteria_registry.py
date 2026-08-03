@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import subprocess
 import sys
@@ -100,11 +101,29 @@ def test_registry_status_and_activation_are_explicit() -> None:
     assert registry.is_active(pack["pack_id"], pack["version"])
 
 
-def test_signed_pack_loads_with_structured_signature(tmp_path: Path) -> None:
-    signed = sign_manifest(_approved_pack(), Ed25519PrivateKey.generate(), key_id="test-key")
+def test_signed_pack_loads_with_structured_signature(tmp_path: Path, monkeypatch) -> None:
+    key = Ed25519PrivateKey.generate()
+    signed = sign_manifest(_approved_pack(), key, key_id="test-key")
+    monkeypatch.setenv(
+        "KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON",
+        json.dumps(
+            {
+                "test-key": base64.b64encode(key.public_key().public_bytes_raw()).decode("ascii")
+            }
+        ),
+    )
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(signed), encoding="utf-8")
     assert load_criteria_pack(path, development=False).status == "APPROVED"
+
+
+def test_strict_pack_verification_rejects_self_declared_key() -> None:
+    signed = sign_manifest(_approved_pack(), Ed25519PrivateKey.generate(), key_id="untrusted")
+
+    status = assess_pack(signed, development=False, require_trusted_signature=True)
+
+    assert not status.activation_allowed
+    assert any("trusted" in error for error in status.errors)
 
 
 def test_cli_requires_explicit_key_and_round_trips(tmp_path: Path) -> None:

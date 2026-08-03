@@ -1,8 +1,12 @@
 import hashlib
 import json
+from base64 import b64decode
 from pathlib import Path
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
 
 from ksecproof.criteria_registry import sign_manifest
 from ksecproof.evidence import verify_evidence_manifest
@@ -48,3 +52,30 @@ def test_tampered_evidence_is_rejected(tmp_path: Path) -> None:
 
     assert result["status"] == "FAIL"
     assert any("sha256 mismatch" in item for item in result["failures"])
+
+
+def test_strict_evidence_verification_requires_a_trusted_key(tmp_path: Path) -> None:
+    evidence = _signed_evidence(tmp_path)
+
+    untrusted = verify_evidence_manifest(
+        evidence,
+        root=tmp_path,
+        stage="rules-mvp",
+        require_trusted_signature=True,
+    )
+    trusted = verify_evidence_manifest(
+        evidence,
+        root=tmp_path,
+        stage="rules-mvp",
+        trusted_public_keys={"test-evidence": _public_key(evidence)},
+        require_trusted_signature=True,
+    )
+
+    assert untrusted["status"] == "FAIL"
+    assert trusted["status"] == "PASS"
+
+
+def _public_key(evidence: dict):
+    return Ed25519PublicKey.from_public_bytes(
+        b64decode(evidence["signature"]["public_key"], validate=True)
+    )

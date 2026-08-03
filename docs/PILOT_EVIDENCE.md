@@ -99,7 +99,16 @@ manifest must contain `evidence_artifacts`: relative paths, SHA-256 digests,
 and one of the required kinds (`rights_ledger`, `document_consent`,
 `expert_labels`, `parser_benchmark`, `metrics`, plus the Pilot operational
 kinds). The root must not contain symlinked artifacts, and the manifest itself
-must carry an Ed25519 signature. Sign it with:
+must carry an Ed25519 signature. Strict verification does not trust the public
+key embedded in that manifest by itself. Provision the approved key maps in
+the execution environment:
+
+```bash
+export KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON='{"criteria-key-01":"<base64 raw public key>"}'
+export KSECPROOF_TRUSTED_EVIDENCE_KEYS_JSON='{"evidence-key-01":"<base64 raw public key>"}'
+```
+
+Then sign the evidence manifest with:
 
 ```bash
 uv run python scripts/sign_pilot_evidence.py evidence.json \

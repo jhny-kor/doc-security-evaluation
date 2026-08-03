@@ -98,6 +98,57 @@ def test_period_range_facts_do_not_duplicate_end_as_start() -> None:
     assert [item.normalized_value for item in facts.values("period_end")] == ["2025-12-31"]
 
 
+def test_evidence_period_requires_an_end_date() -> None:
+    evidence_id = uuid4()
+    artifact = ParserRegistry().parse(
+        hwpx_bytes("평가기간: 2025.01.01"),
+        evidence_version_id=evidence_id,
+        file_name="period-start-only.hwpx",
+    )
+    assert artifact.ir
+    context = RuleContext(
+        run_id=uuid4(),
+        assessment_period=AssessmentPeriod(start=date(2025, 1, 1), end=date(2025, 12, 31)),
+        evidence_versions=[],
+        artifacts={evidence_id: artifact},
+        facts={evidence_id: extract_facts(artifact.ir)},
+    )
+
+    _, _, _, results = assess_rules(context, rule_ids=["R-EVD-002"])
+
+    assert results[0].status == "FAIL"
+    assert "종료일" in results[0].message
+
+
+def test_evidence_period_does_not_pair_dates_across_documents() -> None:
+    first_id = uuid4()
+    second_id = uuid4()
+    parser = ParserRegistry()
+    first = parser.parse(
+        hwpx_bytes("평가기간 시작: 2025.01.01"),
+        evidence_version_id=first_id,
+        file_name="period-start.hwpx",
+    )
+    second = parser.parse(
+        hwpx_bytes("평가기간 종료: 2025.12.31"),
+        evidence_version_id=second_id,
+        file_name="period-end.hwpx",
+    )
+    assert first.ir and second.ir
+    context = RuleContext(
+        run_id=uuid4(),
+        assessment_period=AssessmentPeriod(start=date(2025, 1, 1), end=date(2025, 12, 31)),
+        evidence_versions=[],
+        artifacts={first_id: first, second_id: second},
+        facts={first_id: extract_facts(first.ir), second_id: extract_facts(second.ir)},
+    )
+
+    _, _, _, results = assess_rules(context, rule_ids=["R-EVD-002"])
+
+    assert results[0].status == "FAIL"
+    assert "종료일" in results[0].message
+
+
 def test_duplicate_document_hash_keeps_evidence_link_identity() -> None:
     parser = ParserRegistry()
     first_id = uuid4()

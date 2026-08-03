@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .criteria_registry import verify_manifest_signature
 
@@ -54,7 +57,12 @@ def _has_symlink_between(root: Path, candidate: Path) -> bool:
 
 
 def verify_evidence_manifest(
-    evidence: dict[str, Any], *, root: str | Path | None, stage: str
+    evidence: dict[str, Any],
+    *,
+    root: str | Path | None,
+    stage: str,
+    trusted_public_keys: Mapping[str, Ed25519PublicKey] | None = None,
+    require_trusted_signature: bool = False,
 ) -> dict[str, Any]:
     """Verify signed manifest metadata and every referenced artifact hash."""
     if stage not in REQUIRED_ARTIFACT_KINDS:
@@ -76,7 +84,23 @@ def verify_evidence_manifest(
             "failures": [str(root)],
         }
     public_key = _embedded_public_key(evidence)
-    signature_valid = bool(public_key) and verify_manifest_signature(evidence, public_key)
+    signature = evidence.get("signature")
+    trusted_key = (
+        trusted_public_keys.get(str(signature.get("key_id", "")))
+        if trusted_public_keys is not None and isinstance(signature, dict)
+        else None
+    )
+    if trusted_public_keys is not None:
+        signature_valid = bool(
+            public_key
+            and trusted_key
+            and public_key.public_bytes_raw() == trusted_key.public_bytes_raw()
+            and verify_manifest_signature(evidence, trusted_key)
+        )
+    elif require_trusted_signature:
+        signature_valid = False
+    else:
+        signature_valid = bool(public_key) and verify_manifest_signature(evidence, public_key)
     failures = [] if signature_valid else ["evidence manifest signature is invalid or missing"]
     raw_artifacts = evidence.get("evidence_artifacts")
     if not isinstance(raw_artifacts, list) or not raw_artifacts:
@@ -136,7 +160,7 @@ def verify_evidence_manifest(
     }
 
 
-def _embedded_public_key(evidence: dict[str, Any]):
+def _embedded_public_key(evidence: dict[str, Any]) -> Ed25519PublicKey | None:
     """Return the embedded key or a deliberately invalid key for fail-closed checks."""
     signature = evidence.get("signature")
     if not isinstance(signature, dict):

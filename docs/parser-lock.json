@@ -1,5 +1,5 @@
 {
-  "status": "UNPINNED_TECHNICAL_ALPHA",
+  "status": "PENDING_0B_BENCHMARK",
   "release_baseline": "x86_64-linux",
   "candidates": [
     {
@@ -8,16 +8,16 @@
       "candidate_version": "0.47",
       "license": "MIT",
       "source_commit": null,
-      "wheel_sha256": null,
+      "wheel_sha256": "543c7da2a7adadf21214938bb79c83ea12b473a4b6ee4ad4bf854e7715e13d1f",
       "status": "TECHNICAL_ALPHA_ONLY"
     },
     {
       "adapter_id": "hwp-shadow-rhwp",
       "upstream": "DanMeon/rhwp-python",
-      "candidate_version": "0.8.2",
+      "candidate_version": "0.8.1",
       "license": "MIT",
-      "source_commit": null,
-      "wheel_sha256": null,
+      "source_commit": "d9b009c83edef34172a57a1306f6f6484aaffad3",
+      "wheel_sha256": "76d88a6e929c4a19bb3fe11ec80739841d15f9c4f55977f32493a2f6a42dba52",
       "status": "PENDING_0B_BENCHMARK"
     },
     {
@@ -25,8 +25,8 @@
       "upstream": "chrisryugj/kordoc",
       "candidate_version": "4.5.0",
       "license": "MIT",
-      "source_commit": null,
-      "npm_tarball_sha256": null,
+      "source_commit": "a48d85e186951e9c9fa6d93cde4826a5a2631a21",
+      "npm_tarball_sha256": "ec47be33de2be5f1eb0cf9e7aa8380345c1b8bc778214e0b832cd4f0d3ea08df",
       "status": "PENDING_0B_BENCHMARK"
     },
     {
@@ -35,7 +35,7 @@
       "candidate_version": "6.14.2",
       "license": "BSD-3-Clause",
       "source_commit": null,
-      "wheel_sha256": null,
+      "wheel_sha256": "3f07891af76dc002657e04993ab9b4de81de29f9013b9761d0b7968bff12e946",
       "status": "TECHNICAL_ALPHA_ONLY"
     }
   ],

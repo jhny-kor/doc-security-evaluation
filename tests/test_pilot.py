@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -46,6 +47,7 @@ def _records() -> list[dict[str, object]]:
 
 def _approved_packs(tmp_path: Path) -> list[Path]:
     paths = []
+    signing_key = Ed25519PrivateKey.generate()
     for pack_id in (
         "org.ksecproof.nis-cybersecurity-2026",
         "org.ksecproof.isms-p-latest",
@@ -62,7 +64,7 @@ def _approved_packs(tmp_path: Path) -> list[Path]:
             "approved_at": "2026-08-03",
             "scope": "RULES_MVP_AND_PILOT",
         }
-        signed = sign_manifest(manifest, Ed25519PrivateKey.generate(), key_id="pilot-key")
+        signed = sign_manifest(manifest, signing_key, key_id="pilot-key")
         path = tmp_path / f"{pack_id}.json"
         path.write_text(json.dumps(signed), encoding="utf-8")
         paths.append(path)
@@ -177,3 +179,50 @@ def test_readiness_cli_fails_closed_when_evidence_is_missing(tmp_path: Path) -> 
     )
     assert result.returncode == 1
     assert '"status": "UNMEASURED"' in result.stdout
+
+
+def test_strict_rules_mvp_readiness_requires_trusted_keys_and_artifact_hashes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    packs = _approved_packs(tmp_path)
+    criteria_keys = {}
+    for path in packs:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        signature = manifest["signature"]
+        criteria_keys[signature["key_id"]] = signature["public_key"]
+    monkeypatch.setenv("KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON", json.dumps(criteria_keys))
+
+    evidence_root = tmp_path / "evidence"
+    evidence_root.mkdir()
+    evidence = _evidence()
+    artifacts = []
+    for index, kind in enumerate(
+        ("rights_ledger", "document_consent", "expert_labels", "parser_benchmark", "metrics")
+    ):
+        path = evidence_root / f"{kind}.json"
+        path.write_text(json.dumps({"kind": kind, "fixture": index}), encoding="utf-8")
+        artifacts.append(
+            {
+                "artifact_id": f"artifact-{index}",
+                "kind": kind,
+                "path": path.name,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }
+        )
+    evidence["evidence_artifacts"] = artifacts
+    evidence_key = Ed25519PrivateKey.generate()
+    signed_evidence = sign_manifest(evidence, evidence_key, key_id="evidence-key")
+    evidence_keys = {"evidence-key": signed_evidence["signature"]["public_key"]}
+    monkeypatch.setenv("KSECPROOF_TRUSTED_EVIDENCE_KEYS_JSON", json.dumps(evidence_keys))
+
+    result = check_readiness(
+        evidence=signed_evidence,
+        pack_paths=packs,
+        metrics=compute_metrics(_records()),
+        stage="rules-mvp",
+        evidence_root=evidence_root,
+        require_artifacts=True,
+    )
+
+    assert result["status"] == "PASS"
+    assert result["rules_mvp"]["gates"]["evidence_artifacts"]["status"] == "PASS"

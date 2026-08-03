@@ -12,6 +12,9 @@ Admission requires:
   non-empty source register;
 - maker-checker approval for `DRAFT` and `APPROVED` packs;
 - a valid Ed25519 signature for every non-development pack;
+- verification against an administrator-provisioned trusted key map in strict
+  Rules MVP/Pilot and production mode; the embedded public key is metadata,
+  not a trust root;
 - application, DocumentIR, and Python compatibility ranges matching the
   running versions; and
 - source-register hashes for source-derived NIS/KISA content. Such packs may be

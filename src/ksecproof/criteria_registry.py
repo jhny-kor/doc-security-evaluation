@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import base64
 import copy
+import json
+import os
 import re
 import sys
 from collections.abc import Mapping
@@ -109,6 +111,36 @@ def verify_manifest_signature(manifest: Mapping[str, Any], public_key: Ed25519Pu
     return expected_hash == manifest_hash(manifest)
 
 
+def load_trusted_public_keys(raw: str | None) -> dict[str, Ed25519PublicKey]:
+    """Decode an administrator-supplied key map; embedded keys are not trust roots."""
+    if not raw:
+        return {}
+    payload = json.loads(raw)
+    if isinstance(payload, Mapping):
+        entries = [{"key_id": key_id, "public_key": value} for key_id, value in payload.items()]
+    elif isinstance(payload, list):
+        entries = payload
+    else:
+        raise ValueError("trusted key configuration must be an object or list")
+    trusted: dict[str, Ed25519PublicKey] = {}
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            raise ValueError("trusted key entry must be an object")
+        key_id = str(entry.get("key_id", "")).strip()
+        encoded = str(entry.get("public_key", ""))
+        if not key_id or not encoded:
+            raise ValueError("trusted key entries require key_id and public_key")
+        if key_id in trusted:
+            raise ValueError(f"duplicate trusted key_id: {key_id}")
+        raw_key = base64.b64decode(encoded, validate=True)
+        trusted[key_id] = Ed25519PublicKey.from_public_bytes(raw_key)
+    return trusted
+
+
+def trusted_public_keys_from_env(name: str) -> dict[str, Ed25519PublicKey]:
+    return load_trusted_public_keys(os.getenv(name))
+
+
 def _version(value: str) -> tuple[int, int, int]:
     match = _VERSION.match(value.strip())
     if not match:
@@ -200,6 +232,8 @@ def assess_pack(
     document_ir_version: str = "1.1.0",
     python_version: str | None = None,
     development: bool = False,
+    trusted_public_keys: Mapping[str, Ed25519PublicKey] | None = None,
+    require_trusted_signature: bool = False,
 ) -> GovernanceStatus:
     """Assess all admission gates without mutating or activating the pack."""
     errors: list[str] = []
@@ -298,14 +332,32 @@ def assess_pack(
     signature = manifest.get("signature")
     if signature:
         try:
+            key_id = str(signature["key_id"])
             embedded = base64.b64decode(signature["public_key"], validate=True)
-            signature_valid = verify_manifest_signature(
-                manifest, Ed25519PublicKey.from_public_bytes(embedded)
-            )
+            embedded_key = Ed25519PublicKey.from_public_bytes(embedded)
+            trusted = trusted_public_keys.get(key_id) if trusted_public_keys is not None else None
+            if trusted_public_keys is not None:
+                trusted_bytes = trusted.public_bytes(
+                    encoding=serialization.Encoding.Raw,
+                    format=serialization.PublicFormat.Raw,
+                ) if trusted else None
+                signature_valid = bool(
+                    trusted
+                    and trusted_bytes == embedded
+                    and verify_manifest_signature(manifest, trusted)
+                )
+            elif require_trusted_signature:
+                signature_valid = False
+            else:
+                signature_valid = verify_manifest_signature(manifest, embedded_key)
         except (KeyError, TypeError, ValueError):
             signature_valid = False
     if signature and not signature_valid:
-        errors.append("signature: supplied Ed25519 signature is invalid")
+        errors.append(
+            "signature: trusted Ed25519 root verification failed"
+            if require_trusted_signature or trusted_public_keys is not None
+            else "signature: supplied Ed25519 signature is invalid"
+        )
     elif status != "DEVELOPMENT_ONLY" and not signature_valid:
         errors.append("signature: valid Ed25519 signature is required")
 

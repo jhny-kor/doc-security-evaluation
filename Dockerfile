@@ -11,6 +11,7 @@ COPY criteria-packs ./criteria-packs
 COPY schemas ./schemas
 COPY templates ./templates
 COPY migrations ./migrations
+COPY scripts ./scripts
 RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir .
 RUN useradd --create-home --uid 10001 ksecproof && mkdir -p /app/var/objects && chown -R ksecproof:ksecproof /app
 USER ksecproof

@@ -192,6 +192,7 @@ def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
     supported_records = [
         record for record in records if record.get("expected_type") in {"hwp", "hwpx", "pdf"}
     ]
+    failed_supported = sum(record.get("state") == "FAILED" for record in supported_records)
     golden_records = [
         record for record in records if record.get("critical_anchor_recall") is not None
     ]
@@ -249,8 +250,11 @@ def run(corpus: Path, manifest_path: Path | None) -> dict[str, object]:
             f"{elapsed:.3f}s / {MAX_RUN_SECONDS:.0f}s maximum",
         ),
         "parse_failures": _gate(
-            "PASS" if corpus_ready and failed == 0 else ("UNMEASURED" if not complete else "FAIL"),
-            f"{failed} failed records",
+            "PASS"
+            if corpus_ready and failed_supported == 0
+            else ("UNMEASURED" if not complete else "FAIL"),
+            f"{failed_supported} failed supported records; "
+            f"{failed} total including negative fixtures",
         ),
         "canonical_hash_3x": _gate(
             "PASS" if corpus_ready and hash_ok else ("UNMEASURED" if not complete else "FAIL"),

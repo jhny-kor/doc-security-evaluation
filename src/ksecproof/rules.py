@@ -62,7 +62,7 @@ def _link(context: RuleContext, fact: ExtractedFact, control_id: str) -> Evidenc
                 return EvidenceLink(
                     control_id=control_id,
                     evidence_version_id=version_id,
-                    locator=block.locator,
+                    locator=block.locator.model_copy(deep=True),
                     quote=block.raw_text[:500],
                 )
     return None
@@ -122,7 +122,7 @@ def _span_link(
                 return EvidenceLink(
                     control_id=control_id,
                     evidence_version_id=version_id,
-                    locator=block.locator,
+                    locator=block.locator.model_copy(deep=True),
                     quote=block.raw_text[:500],
                 )
     return None
@@ -421,15 +421,61 @@ def rule_evidence_period(context: RuleContext) -> RuleResult:
             "증적 평가기간을 찾지 못했습니다.",
             finding_type=FindingType.MISSING_FIELD,
         )
-    ends = [fact for fact in _facts(context) if fact.fact_type == "period_end"]
-    start_dates = [date.fromisoformat(str(fact.normalized_value)) for fact in starts]
-    end_dates = [date.fromisoformat(str(fact.normalized_value)) for fact in ends]
-    in_period = [
-        fact
-        for fact, start in zip(starts, start_dates, strict=False)
-        if start <= context.assessment_period.end
-        and max(end_dates, default=date.max) >= context.assessment_period.start
-    ]
+    missing_end = next(
+        (
+            bundle.first("period_start")
+            for bundle in context.facts.values()
+            if bundle.values("period_start") and not bundle.values("period_end")
+        ),
+        None,
+    )
+    if missing_end:
+        return _result(
+            context,
+            "R-EVD-002",
+            "FAIL",
+            "partial",
+            "증적 평가기간의 종료일이 없습니다.",
+            finding_type=FindingType.MISSING_FIELD,
+            fact=missing_end,
+        )
+
+    pairs: list[tuple[ExtractedFact, ExtractedFact]] = []
+    for bundle in context.facts.values():
+        bundle_starts = bundle.values("period_start")
+        bundle_ends = bundle.values("period_end")
+        if not bundle_starts:
+            continue
+        if len(bundle_starts) != 1 or len(bundle_ends) != 1:
+            return _result(
+                context,
+                "R-EVD-002",
+                "UNDETERMINED",
+                "undetermined",
+                "하나의 증적에서 평가기간 후보가 여러 개라 기간을 확정할 수 없습니다.",
+                finding_type=FindingType.MANUAL_REVIEW,
+                confidence_basis="AMBIGUOUS",
+                fact=bundle_starts[0],
+            )
+        pairs.append((bundle_starts[0], bundle_ends[0]))
+
+    in_period: list[tuple[ExtractedFact, date, date]] = []
+    for start_fact, end_fact in pairs:
+        start = date.fromisoformat(str(start_fact.normalized_value))
+        end = date.fromisoformat(str(end_fact.normalized_value))
+        if start > end:
+            return _result(
+                context,
+                "R-EVD-002",
+                "UNDETERMINED",
+                "undetermined",
+                "증적 평가기간의 시작일이 종료일보다 늦습니다.",
+                finding_type=FindingType.MANUAL_REVIEW,
+                confidence_basis="AMBIGUOUS",
+                fact=start_fact,
+            )
+        if start <= context.assessment_period.end and end >= context.assessment_period.start:
+            in_period.append((start_fact, start, end))
     if in_period:
         return _result(
             context,
@@ -437,7 +483,7 @@ def rule_evidence_period(context: RuleContext) -> RuleResult:
             "PASS",
             "pass",
             "증적 기간이 평가기간과 겹칩니다.",
-            fact=in_period[0],
+            fact=in_period[0][0],
         )
     return _result(
         context,
@@ -446,7 +492,7 @@ def rule_evidence_period(context: RuleContext) -> RuleResult:
         "partial",
         "증적 기간이 평가기간과 겹치지 않습니다.",
         finding_type=FindingType.OUT_OF_PERIOD,
-        fact=starts[0],
+        fact=pairs[0][0],
     )
 
 

@@ -86,7 +86,18 @@ def test_bundle_gates_require_all_eight_artifact_families(tmp_path: Path) -> Non
     assert check_bundle(tmp_path)["gates"]["AV"]["status"] == "FAIL"
 
 
+def test_bundle_gates_do_not_count_symlinked_artifacts(tmp_path: Path) -> None:
+    target = tmp_path / "outside-sbom.json"
+    target.write_text("{}", encoding="utf-8")
+    (tmp_path / "sbom.cdx.json").symlink_to(target)
+
+    result = check_bundle(tmp_path)
+
+    assert result["gates"]["SBOM"]["status"] == "FAIL"
+
+
 def test_supply_chain_outputs_have_cyclonedx_and_license_inventory(tmp_path: Path) -> None:
     output = write_outputs(tmp_path)
     assert Path(output["sbom"]).is_file()
     assert Path(output["licenses"]).is_file()
+    assert check_bundle(tmp_path)["gates"]["LICENSES"]["status"] == "PASS"

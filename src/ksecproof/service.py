@@ -16,6 +16,7 @@ from .criteria import bundled_framework_pack_path, criteria_pack_hash, load_crit
 from .domain import (
     AssessmentRun,
     ControlAssessment,
+    EvidenceLink,
     EvidenceVersion,
     ExecutionManifest,
     IRWarning,
@@ -76,7 +77,19 @@ class KSecProofService:
                 "production에서는 격리 parser worker가 필요합니다.",
                 503,
             )
-        self.criteria_pack = load_criteria_pack(development=not production_store)
+        self.criteria_pack = None
+        try:
+            self.criteria_pack = load_criteria_pack(development=not production_environment)
+        except Exception as exc:
+            # A test/local in-memory service may still be inspected in a
+            # production environment, but a durable production store must not
+            # start without an approved, trusted common pack.
+            if production_store:
+                raise ServiceError(
+                    "CRITERIA_PACK_INVALID",
+                    "공통 기준팩 설정을 확인할 수 없습니다.",
+                    503,
+                ) from exc
         self.framework_packs = {}
         self.framework_pack_errors: dict[str, str] = {}
         for definition in framework_catalog():
@@ -99,7 +112,7 @@ class KSecProofService:
                         "평가 기준팩 설정을 확인할 수 없습니다.",
                         503,
                     ) from exc
-        self.signer = Signer()
+        self.signer = Signer(required=production_store)
         self.metrics: dict[str, int] = {
             "runs_total": 0,
             "parser_documents_total": 0,
@@ -297,6 +310,12 @@ class KSecProofService:
             raise ServiceError("PERSISTENCE_FAILED", "상태 저장에 실패했습니다.", 503) from exc
 
     def create_project(self, project: Project, actor_id: str) -> Project:
+        if self.criteria_pack is None:
+            raise ServiceError(
+                "CRITERIA_PACK_INVALID",
+                "승인된 공통 기준팩이 구성되지 않았습니다.",
+                503,
+            )
         selected = list(dict.fromkeys(project.framework_ids or DEFAULT_FRAMEWORK_IDS))
         if any(framework_definition(item) is None for item in selected):
             raise ServiceError("INVALID_FRAMEWORK", "지원하지 않는 평가 기준입니다.", 400)
@@ -924,7 +943,7 @@ class KSecProofService:
             if link_id in self.store.links
         ]
         if final_verdict == "COMPLIANT" and (
-            not related_links or any(not link.locator.points_to_source() for link in related_links)
+            not related_links or any(not self._locator_replays(link) for link in related_links)
         ):
             raise ServiceError(
                 "COMPLIANT_EVIDENCE_REQUIRED",
@@ -957,6 +976,12 @@ class KSecProofService:
         )
         self._flush()
         return decision
+
+    def _locator_replays(self, link: EvidenceLink) -> bool:
+        artifact = self.store.artifacts.get(link.evidence_version_id)
+        if not artifact or not artifact.ir:
+            return False
+        return any(block.locator == link.locator for block in artifact.ir.blocks)
 
     def create_report(
         self,
@@ -1005,18 +1030,31 @@ class KSecProofService:
         ]
         try:
             for assessment in assessments:
+                related_links = [
+                    self.store.links[link_id]
+                    for link_id in assessment.evidence_link_ids
+                    if link_id in self.store.links
+                ]
+                if assessment.verdict == Verdict.COMPLIANT and (
+                    not related_links
+                    or any(not self._locator_replays(link) for link in related_links)
+                ):
+                    raise ServiceError(
+                        "COMPLIANT_EVIDENCE_REQUIRED",
+                        "COMPLIANT 보고서에는 원본 IR로 재생 가능한 근거 위치가 필요합니다.",
+                        409,
+                    )
                 assessment.assert_invariants(
                     findings,
-                    [
-                        self.store.links[link_id]
-                        for link_id in assessment.evidence_link_ids
-                        if link_id in self.store.links
-                    ],
+                    related_links,
                 )
         except ValueError as exc:
             raise ServiceError(
                 "ASSESSMENT_INVARIANT_FAILED", "보고서에 포함할 판정 불변식이 깨졌습니다.", 409
             ) from exc
+        report_stage = os.getenv("KSECPROOF_REPORT_STAGE", "TECHNICAL_ALPHA").strip().upper()
+        if report_stage not in {"TECHNICAL_ALPHA", "RULES_MVP", "PILOT"}:
+            raise ServiceError("INVALID_REPORT_STAGE", "지원하지 않는 보고서 단계입니다.", 503)
         revision = (
             max(
                 (
@@ -1037,6 +1075,7 @@ class KSecProofService:
             self.signer,
             revision,
             report_state=report_state,
+            stage=report_stage,
             links=[
                 self.store.links[link_id]
                 for assessment in assessments

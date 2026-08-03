@@ -11,6 +11,21 @@ duration.
 uv run python scripts/benchmark_parsers.py CORPUS [--manifest MANIFEST.json] [--output result.json]
 ```
 
+For a reproducible Technical Alpha-only rehearsal, generate the checked-in
+fixture shape locally and run the same gate:
+
+```bash
+uv run python scripts/generate_benchmark_corpus.py --output dist/technical-alpha-corpus
+uv run python scripts/benchmark_parsers.py \
+  dist/technical-alpha-corpus \
+  --manifest dist/technical-alpha-corpus/manifest.json \
+  --output dist/technical-alpha-corpus/result.json
+```
+
+This corpus contains synthetic HWP 5.x, HWPX, text-PDF, and malformed inputs.
+Its PASS proves the parser contract and gate wiring only; it is not evidence
+for Rules MVP accuracy on institution documents.
+
 The manifest may be a JSON list or `{"files": [...]}`. Each entry requires
 `path`; use `expected_type` (or `type`) with `hwp`, `hwpx`, `pdf`, or
 `malicious`. Optional fields such as `expected_state` and
@@ -61,6 +76,9 @@ uv run python scripts/verify_parser_lock.py \
   --require-pinned
 ```
 
-The current lock intentionally returns `FAILED` when `--require-pinned` is
-used until exact source commits and artifact digests are approved; without
-that flag it reports `UNMEASURED` for technical-alpha inspection.
+The current lock records immutable x86_64-Linux wheel/npm digests and the
+shadow-parser source commits. `--require-pinned` still returns `FAILED` when a
+release artifact is not supplied (or its digest differs); supplying the exact
+four artifacts can prove the lock locally. The lock remains
+`PENDING_0B_BENCHMARK` until the shadow adapters pass the real 0B corpus and
+their license/NOTICE review.

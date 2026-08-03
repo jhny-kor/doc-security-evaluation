@@ -23,7 +23,7 @@ GATES = (
 DEFAULT_PATTERNS = {
     "PLATFORM": ("bundle-manifest.json",),
     "SBOM": ("*.cdx.json", "*.spdx.json", "sbom*.json"),
-    "LICENSES": ("LICENSE", "NOTICE", "licenses/*", "THIRD_PARTY_NOTICES*"),
+    "LICENSES": ("LICENSE", "NOTICE", "licenses/*", "licenses*.json", "THIRD_PARTY_NOTICES*"),
     "SECRETS": ("*secret*report*", "gitleaks*.json", "secrets*.json"),
     "SAST": ("*sast*", "*semgrep*", "*codeql*"),
     "CONTAINER": ("*container*report*", "*image*digest*", "*.oci.tar", "*.oci.tar.gz"),
@@ -36,8 +36,16 @@ DEFAULT_PATTERNS = {
 def _matches(root: Path, patterns: Iterable[str]) -> list[str]:
     found: set[str] = set()
     for pattern in patterns:
-        found.update(str(path.relative_to(root)) for path in root.glob(pattern) if path.is_file())
-        found.update(str(path.relative_to(root)) for path in root.rglob(pattern) if path.is_file())
+        found.update(
+            str(path.relative_to(root))
+            for path in root.glob(pattern)
+            if path.is_file() and not path.is_symlink()
+        )
+        found.update(
+            str(path.relative_to(root))
+            for path in root.rglob(pattern)
+            if path.is_file() and not path.is_symlink()
+        )
     return sorted(found)
 
 

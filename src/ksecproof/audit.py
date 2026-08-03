@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import os
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -26,10 +27,28 @@ class AuditEvent(StrictModel):
 
 
 class AuditLog:
-    def __init__(self, signer: Ed25519PrivateKey | None = None) -> None:
+    def __init__(
+        self, signer: Ed25519PrivateKey | None = None, *, require_configured: bool = False
+    ) -> None:
         self.events: list[AuditEvent] = []
         self.checkpoints: list[dict[str, str | int]] = []
-        self.signer = signer or Ed25519PrivateKey.generate()
+        if signer:
+            self.signer = signer
+            return
+        encoded = os.getenv("KSECPROOF_SIGNING_KEY_B64")
+        if encoded:
+            try:
+                self.signer = Ed25519PrivateKey.from_private_bytes(
+                    base64.b64decode(encoded, validate=True)
+                )
+                return
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    "KSECPROOF_SIGNING_KEY_B64 must be an Ed25519 private key"
+                ) from exc
+        if require_configured:
+            raise ValueError("KSECPROOF_SIGNING_KEY_B64 is required for persistent audit")
+        self.signer = Ed25519PrivateKey.generate()
 
     def append(
         self,

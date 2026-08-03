@@ -6,7 +6,7 @@ import io
 import json
 import sys
 import zipfile
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -82,6 +82,24 @@ def test_service_rejects_xml_dtd_or_entity(declaration: str) -> None:
         ("Contents/content.hpf", declaration),
         ("Contents/section0.xml", "<hp:section xmlns:hp='urn:hancom:hwpx'/>"),
     )
+
+    with pytest.raises(IngestError) as error:
+        detect_bytes(data)
+
+    assert error.value.code == "XML_DTD_BLOCKED"
+
+
+def test_service_scans_the_entire_xml_payload_for_dtd() -> None:
+    declaration = b"".join(
+        hashlib.sha256(index.to_bytes(8, "big")).digest() for index in range(40_000)
+    ) + b"<!DOCTYPE x><x/>"
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_STORED) as archive:
+        archive.writestr("Contents/content.hpf", declaration)
+        archive.writestr(
+            "Contents/section0.xml", "<hp:section xmlns:hp='urn:hancom:hwpx'/>",
+        )
+    data = output.getvalue()
 
     with pytest.raises(IngestError) as error:
         detect_bytes(data)
@@ -199,6 +217,37 @@ def test_compliant_review_requires_evidence_locator(tmp_path) -> None:
     assert response.json()["error"]["code"] == "COMPLIANT_EVIDENCE_REQUIRED"
 
 
+def test_compliant_review_requires_locator_to_replay_against_ir(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    upload = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        headers={"X-KSecProof-User": "owner"},
+        files={"file": ("policy.hwpx", hwpx_bytes("문서 유형: policy"))},
+        data={"evidence_type": "policy"},
+    )
+    assert upload.status_code == 201, upload.text
+    _run(client, project_id)
+    controls = client.get(
+        f"/api/v1/projects/{project_id}/controls", headers={"X-KSecProof-User": "owner"}
+    )
+    item = next(
+        item for item in controls.json()["items"] if item["control_id"] == "R-DOC-001"
+    )
+    link_id = item["evidence_link_ids"][0]
+    link = client.app.state.service.store.links[UUID(link_id)]
+    link.locator.block_order = 999999
+
+    response = client.post(
+        f"/api/v1/control-assessments/{item['assessment_id']}/review-decisions",
+        headers={"X-KSecProof-User": "owner", "X-KSecProof-Role": "reviewer"},
+        json={"action": "OVERRIDE", "final_verdict": "COMPLIANT", "reason": "manual"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "COMPLIANT_EVIDENCE_REQUIRED"
+
+
 def test_parser_output_is_bound_to_source_bytes(monkeypatch) -> None:
     service = KSecProofService()
     data = hwpx_bytes("bound")
@@ -280,6 +329,32 @@ def test_report_contains_verifiable_snapshot_signature_and_pdf(tmp_path) -> None
     assert "Technical Alpha" in html_report.text
 
 
+def test_report_stage_is_recorded_in_all_snapshot_formats(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KSECPROOF_REPORT_STAGE", "RULES_MVP")
+    client = _client(tmp_path)
+    project_id = _project(client)
+    run_id = _run(client, project_id)
+
+    response = client.post(
+        f"/api/v1/projects/{project_id}/reports?run_id={run_id}",
+        headers={"X-KSecProof-User": "owner"},
+    )
+
+    assert response.status_code == 201, response.text
+    payload = response.json()
+    assert payload["json_content"]["stage"] == "RULES_MVP"
+    html_report = client.get(
+        f"/api/v1/reports/{payload['report_id']}/download?format=html",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    pdf_report = client.get(
+        f"/api/v1/reports/{payload['report_id']}/download?format=pdf",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    assert "RULES MVP" in html_report.text
+    assert pdf_report.content.startswith(b"%PDF-")
+
+
 def test_audit_hash_chain_detects_event_payload_tampering() -> None:
     log = AuditLog()
     log.append("UPLOAD", "owner", {"sha256": "a" * 64})
@@ -341,7 +416,8 @@ def test_local_session_login_requires_password_and_csrf(monkeypatch, tmp_path) -
             "assessment_period_end": "2025-12-31",
         },
     )
-    assert accepted.status_code == 201, accepted.text
+    assert accepted.status_code == 503, accepted.text
+    assert accepted.json()["error"]["code"] == "CRITERIA_PACK_INVALID"
 
 
 def test_isolated_parser_worker_contract(monkeypatch) -> None:

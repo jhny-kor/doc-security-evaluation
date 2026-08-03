@@ -64,6 +64,21 @@ function Find-SupportedPython {
                 return $info
             }
         }
+        try {
+            $launcherPaths = & py -0p 2>$null | ForEach-Object {
+                if ($_ -match "(?<path>[A-Za-z]:\\.*python\.exe)\s*$") {
+                    $matches.path
+                }
+            }
+            foreach ($launcherPath in $launcherPaths) {
+                $info = Get-SupportedPythonInfo -Command $launcherPath
+                if ($info) {
+                    return $info
+                }
+            }
+        } catch {
+            # Continue with PATH and conventional installation locations.
+        }
     }
 
     $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
@@ -85,6 +100,12 @@ function Find-SupportedPython {
         if (${env:ProgramFiles(x86)}) {
             $knownPaths += Join-Path ${env:ProgramFiles(x86)} "Python$version\python.exe"
         }
+    }
+    if ($env:LOCALAPPDATA) {
+        $knownPaths += Join-Path $env:LOCALAPPDATA "Programs\Python\python.exe"
+    }
+    if ($env:ProgramFiles) {
+        $knownPaths += Join-Path $env:ProgramFiles "Python\python.exe"
     }
     foreach ($knownPath in $knownPaths) {
         if (Test-Path -LiteralPath $knownPath -PathType Leaf) {
@@ -172,6 +193,10 @@ if ($presentCriteriaCandidates.Count -lt 3) {
 }
 
 & $venvPython scripts\windows_bundle_manifest.py --root $bundleRoot --output $dist
+& $venvPython scripts\verify_windows_bundle.py --root $bundleRoot
+if ($LASTEXITCODE -ne 0) {
+    throw "The built Windows bundle failed its manifest verification."
+}
 & $venvPython scripts\generate_supply_chain.py --output (Join-Path $dist "supply-chain")
 
 if (-not $SkipInstaller) {
