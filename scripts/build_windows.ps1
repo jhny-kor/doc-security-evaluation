@@ -193,6 +193,11 @@ if ($presentCriteriaCandidates.Count -lt 3) {
 }
 
 & $venvPython scripts\windows_bundle_manifest.py --root $bundleRoot --output $dist
+# The manifest is generated outside the PyInstaller tree so it cannot hash
+# itself; copy the completed metadata into the shipped tree before verifying
+# and packaging it.
+Copy-Item (Join-Path $dist "bundle-manifest.json") (Join-Path $bundleRoot "bundle-manifest.json") -Force
+Copy-Item (Join-Path $dist "SHA256SUMS") (Join-Path $bundleRoot "SHA256SUMS") -Force
 & $venvPython scripts\verify_windows_bundle.py --root $bundleRoot
 if ($LASTEXITCODE -ne 0) {
     throw "The built Windows bundle failed its manifest verification."
