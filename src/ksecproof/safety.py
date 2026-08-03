@@ -22,6 +22,7 @@ MAX_FILE_BYTES = 200 * 1024 * 1024
 MAX_ZIP_ENTRIES = 10_000
 MAX_ZIP_UNCOMPRESSED_BYTES = 5 * 1024 * 1024 * 1024
 MAX_ZIP_NESTING = 2
+MAX_NESTED_ZIP_BYTES = 64 * 1024 * 1024
 MAX_COMPRESSION_RATIO = 100
 MAX_XML_BYTES = 50 * 1024 * 1024
 MAX_PAGES = 1_500
@@ -48,6 +49,16 @@ def _safe_zip_name(name: str) -> bool:
 def _xml_is_safe(data: bytes) -> bool:
     # DTD/ENTITY processing is not needed by HWPX and is an XXE boundary.
     return not bool(re.search(rb"<!\s*(?:DOCTYPE|ENTITY)\b", data, re.I))
+
+
+def _read_zip_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int) -> bytes:
+    if info.file_size > limit:
+        raise IngestError("ZIP_NESTING_LIMIT", "중첩 ZIP 항목 크기가 허용 한도를 초과했습니다.")
+    with archive.open(info, "r") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise IngestError("ZIP_NESTING_LIMIT", "중첩 ZIP 항목 크기가 허용 한도를 초과했습니다.")
+    return data
 
 
 def validate_zip(data: bytes, *, expected_hwpx: bool = False, nesting: int = 0) -> list[str]:
@@ -80,11 +91,15 @@ def validate_zip(data: bytes, *, expected_hwpx: bool = False, nesting: int = 0) 
                 raise IngestError("ZIP_UNCOMPRESSED_LIMIT", "ZIP 비압축 총량 한도를 초과했습니다.")
             names.append(info.filename)
             if info.filename.lower().endswith((".xml", ".hpf", ".rels")):
-                content = archive.read(info)
+                content = _read_zip_member(archive, info, MAX_XML_BYTES)
                 if not _xml_is_safe(content):
                     raise IngestError("XML_DTD_BLOCKED", "DTD 또는 ENTITY가 포함된 XML입니다.")
             if info.filename.lower().endswith(".zip") and info.file_size:
-                validate_zip(archive.read(info), expected_hwpx=False, nesting=nesting + 1)
+                validate_zip(
+                    _read_zip_member(archive, info, MAX_NESTED_ZIP_BYTES),
+                    expected_hwpx=False,
+                    nesting=nesting + 1,
+                )
     finally:
         archive.close()
     if expected_hwpx:

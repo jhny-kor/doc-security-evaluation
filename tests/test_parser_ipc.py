@@ -5,6 +5,7 @@ import threading
 import time
 from uuid import uuid4
 
+from ksecproof.canonical import sha256_bytes
 from ksecproof.parser_ipc import process_one, submit_parse
 from ksecproof.storage import ObjectStore
 
@@ -36,6 +37,7 @@ def test_isolated_parser_queue_round_trip(tmp_path, monkeypatch) -> None:
         object_id=object_id,
         evidence_version_id=evidence_version_id,
         file_name="queue.hwpx",
+        expected_sha256=sha256_bytes(hwpx_bytes("queue input")),
         timeout_seconds=2,
     )
     thread.join(timeout=2)

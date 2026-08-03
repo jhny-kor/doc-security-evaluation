@@ -366,6 +366,10 @@ class KSecProofService:
             raise ServiceError(
                 "FORBIDDEN", "프로젝트 소유자 또는 관리자만 ACL을 변경할 수 있습니다.", 403
             )
+        if not member_id.strip() or len(member_id) > 100 or any(
+            ord(char) < 32 or ord(char) == 127 for char in member_id
+        ):
+            raise ServiceError("INVALID_USER_ID", "사용자 ID가 올바르지 않습니다.", 400)
         if member_role not in {"operator", "reviewer", "auditor"}:
             raise ServiceError("INVALID_ROLE", "프로젝트 ACL 역할이 올바르지 않습니다.", 400)
         self.store.project_acl.setdefault(project_id, {})[member_id] = member_role
@@ -395,6 +399,13 @@ class KSecProofService:
 
         if len(data) > MAX_FILE_BYTES:
             raise ServiceError("LIMIT_EXCEEDED", "파일 크기 한도를 초과했습니다.", 413)
+        if (
+            not isinstance(evidence_type, str)
+            or not evidence_type.strip()
+            or len(evidence_type) > 100
+            or any(ord(char) < 32 or ord(char) == 127 for char in evidence_type)
+        ):
+            raise ServiceError("INVALID_EVIDENCE_TYPE", "증적 유형이 올바르지 않습니다.", 400)
         sha256 = sha256_bytes(data)
         try:
             with quarantine_bytes(data) as quarantine:
@@ -431,7 +442,11 @@ class KSecProofService:
                 409,
             )
         safe_name = file_name.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-        if not safe_name or len(safe_name) > 255:
+        if (
+            not safe_name
+            or len(safe_name) > 255
+            or any(ord(char) < 32 or ord(char) == 127 for char in safe_name)
+        ):
             raise ServiceError("INVALID_FILE_NAME", "파일명이 올바르지 않습니다.", 400)
         if existing_versions and any(item.evidence_id != evidence_id for item in existing_versions):
             raise ServiceError(
@@ -522,6 +537,19 @@ class KSecProofService:
         self.assert_access(run.project_id, actor_id, role=role)
         return self._execute_run(run, actor_id, None)
 
+    def _read_verified_evidence(self, evidence: EvidenceVersion) -> bytes:
+        try:
+            data = self.store.objects.read(evidence.object_id)
+        except Exception as exc:
+            raise ServiceError(
+                "OBJECT_READ_FAILED", "증적 원본을 읽을 수 없습니다.", 503
+            ) from exc
+        if sha256_bytes(data) != evidence.sha256:
+            raise ServiceError(
+                "OBJECT_HASH_MISMATCH", "증적 원본 hash가 저장된 값과 다릅니다.", 503
+            )
+        return data
+
     def _execute_run(self, run: AssessmentRun, actor_id: str, idem: str | None) -> AssessmentRun:
         try:
             return self._execute_run_body(run, actor_id, idem)
@@ -570,7 +598,14 @@ class KSecProofService:
         evidence_version_id: UUID,
         file_name: str,
         object_id: UUID | None = None,
+        expected_sha256: str | None = None,
     ) -> ParseArtifact:
+        if expected_sha256 and sha256_bytes(data) != expected_sha256:
+            return self._parser_failure(
+                evidence_version_id,
+                "OBJECT_HASH_MISMATCH",
+                "parser 입력의 원본 hash가 저장된 값과 다릅니다.",
+            )
         if os.getenv("KSECPROOF_PARSER_MODE", "inprocess") != "isolated":
             artifact = self.parsers.parse(
                 data, evidence_version_id=evidence_version_id, file_name=file_name
@@ -593,6 +628,7 @@ class KSecProofService:
                     object_id=object_id,
                     evidence_version_id=evidence_version_id,
                     file_name=file_name,
+                    expected_sha256=expected_sha256,
                     timeout_seconds=120.0,
                 )
             except TimeoutError:
@@ -776,12 +812,13 @@ class KSecProofService:
         facts = {}
         parser_meta: list[dict[str, str | None]] = []
         for evidence in self.store.project_evidence(project.project_id):
-            data = self.store.objects.read(evidence.object_id)
+            data = self._read_verified_evidence(evidence)
             artifact = self._parse_evidence(
                 data,
                 evidence_version_id=evidence.evidence_version_id,
                 file_name=evidence.file_name,
                 object_id=evidence.object_id,
+                expected_sha256=evidence.sha256,
             )
             self.metrics["parser_documents_total"] += 1
             self.metrics["parser_warnings_total"] += len(artifact.warnings)

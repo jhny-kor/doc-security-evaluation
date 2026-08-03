@@ -30,6 +30,10 @@ DISCLAIMER = (
     "공식 인증·심사·ISMS-P 적합성 판단이 아닙니다. 입력 자료와 파서 품질, "
     "기준팩 권리 및 사람의 검토 상태를 별도로 확인해야 합니다."
 )
+SENSITIVE_EXPORT_WARNING = (
+    "주의: 이 보고서는 민감정보가 포함될 수 있습니다. 기관 승인된 보안 저장소와 "
+    "반출 절차를 사용하고 외부 공유를 금지하십시오."
+)
 
 
 class Signer:
@@ -159,6 +163,11 @@ def build_report(
         raise ValueError("unsupported report stage")
     stage_label = stage.replace("_", " ")
     report_disclaimer = DISCLAIMER.replace("Technical Alpha", stage_label)
+    sensitive_export_warning = (
+        SENSITIVE_EXPORT_WARNING
+        if project.data_classification in {"SENSITIVE", "ORG_DEFINED"}
+        else None
+    )
     links = links or []
     unresolved = sum(item.verdict == "UNDETERMINED" for item in assessments)
     manual = sum(item.review_state == "MANUAL_REVIEW_REQUIRED" for item in assessments)
@@ -183,6 +192,8 @@ def build_report(
         "criteria_pack_status": criteria_status,
         "frameworks": manifest.get("frameworks", []),
         "disclaimer": report_disclaimer,
+        "data_classification": project.data_classification,
+        "sensitive_export_warning": sensitive_export_warning,
         "unresolved_count": unresolved,
         "manual_review_count": manual,
         "execution_manifest": manifest,
@@ -283,11 +294,17 @@ def build_report(
                 "</tr>"
             )
     criteria_html = "".join(criteria_rows)
+    sensitive_html = (
+        f"<p><strong>{html.escape(sensitive_export_warning)}</strong></p>"
+        if sensitive_export_warning
+        else ""
+    )
     html_content = (
         "<!doctype html><html lang='ko'><meta charset='utf-8'>"
         f"<title>K-SecProof report</title><h1>K-SecProof {html.escape(stage_label)}</h1>"
         f"<h2>보고서 상태: {html.escape(report_state)}</h2>"
         f"<p>{html.escape(report_disclaimer)}</p>"
+        f"{sensitive_html}"
         f"<p>미해결: {unresolved} / 수동검토: {manual}</p>"
         "<h2>Evaluation tracks</h2>"
         f"<pre>{framework_html}</pre>"
@@ -309,6 +326,7 @@ def build_report(
         report_disclaimer,
         f"project={project.project_id} run={run.run_id}",
         f"unresolved={unresolved} manual_review={manual}",
+        *([sensitive_export_warning] if sensitive_export_warning else []),
         *[
             f"{item.framework_id} {item.control_id}: {item.verdict} / {item.review_state}"
             for item in assessments

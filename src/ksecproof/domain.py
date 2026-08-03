@@ -365,9 +365,9 @@ class AssessmentPeriod(StrictModel):
 class Project(StrictModel):
     project_id: UUID = Field(default_factory=uuid4)
     name: str = Field(min_length=1, max_length=200)
-    organization_id: str = "local"
-    assessment_type: str = "ORG_INTERNAL"
-    scope_statement: str = ""
+    organization_id: str = Field(default="local", min_length=1, max_length=100)
+    assessment_type: str = Field(default="ORG_INTERNAL", min_length=1, max_length=100)
+    scope_statement: str = Field(default="", max_length=5_000)
     assessment_period: AssessmentPeriod
     criteria_pack_versions: list[str] = Field(
         default_factory=lambda: ["org.ksecproof.dev-document-control@0.1.0"]
@@ -378,7 +378,7 @@ class Project(StrictModel):
             "isms-p-latest",
         ]
     )
-    owner_user_id: str = "local-user"
+    owner_user_id: str = Field(default="local-user", min_length=1, max_length=100)
     data_classification: Literal["GENERAL", "INTERNAL", "SENSITIVE", "ORG_DEFINED"] = "INTERNAL"
     status: str = "COLLECTING"
     created_at: datetime = Field(default_factory=utcnow)
@@ -389,7 +389,7 @@ class EvidenceVersion(StrictModel):
     project_id: UUID
     evidence_id: UUID = Field(default_factory=uuid4)
     file_name: str
-    evidence_type: str = "unknown"
+    evidence_type: str = Field(default="unknown", min_length=1, max_length=100)
     object_id: UUID
     sha256: str
     size_bytes: int = Field(ge=0)

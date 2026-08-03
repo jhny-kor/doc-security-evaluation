@@ -164,3 +164,25 @@ def test_production_rejects_unsigned_header_identity(monkeypatch) -> None:
     response = client.get("/api/v1/projects", headers={"X-KSecProof-User": "spoofed"})
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "AUTH_REQUIRED"
+
+
+def test_orphan_assessment_returns_not_found_instead_of_internal_error() -> None:
+    from uuid import uuid4
+
+    from ksecproof.domain import ControlAssessment
+
+    app = create_app()
+    assessment_id = uuid4()
+    app.state.service.store.assessments[assessment_id] = ControlAssessment(
+        assessment_id=assessment_id,
+        run_id=uuid4(),
+        control_id="R-TEST-001",
+        verdict="UNDETERMINED",
+        reason_code="TEST",
+    )
+    response = TestClient(app).get(
+        f"/api/v1/control-assessments/{assessment_id}",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"

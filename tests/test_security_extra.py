@@ -12,12 +12,13 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi.testclient import TestClient
 
+import ksecproof.safety as safety_module
 import ksecproof.service as service_module
 from ksecproof.api import create_app
 from ksecproof.audit import AuditLog
 from ksecproof.canonical import canonical_bytes
 from ksecproof.parsers import ParserRegistry
-from ksecproof.safety import IngestError, detect_bytes
+from ksecproof.safety import IngestError, detect_bytes, validate_zip
 from ksecproof.service import KSecProofService
 
 from .helpers import hwpx_bytes, pdf_bytes
@@ -106,6 +107,17 @@ def test_service_scans_the_entire_xml_payload_for_dtd() -> None:
         detect_bytes(data)
 
     assert error.value.code == "XML_DTD_BLOCKED"
+
+
+def test_nested_zip_member_read_is_bounded(monkeypatch) -> None:
+    nested = _zip_bytes(("inner.txt", "x" * 32))
+    outer = _zip_bytes(("nested.zip", nested))
+    monkeypatch.setattr(safety_module, "MAX_NESTED_ZIP_BYTES", 16)
+
+    with pytest.raises(IngestError) as error:
+        validate_zip(outer)
+
+    assert error.value.code == "ZIP_NESTING_LIMIT"
 
 
 def test_scanned_pdf_is_persisted_as_ocr_required_after_run(tmp_path) -> None:
@@ -284,6 +296,35 @@ def test_duplicate_upload_requires_logical_version_link(tmp_path) -> None:
     assert second.status_code == 409
 
 
+def test_run_and_viewer_reject_tampered_object_bytes(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    upload = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        headers={"X-KSecProof-User": "owner"},
+        files={"file": ("policy.hwpx", hwpx_bytes("integrity"))},
+        data={"evidence_type": "policy"},
+    )
+    assert upload.status_code == 201, upload.text
+    evidence_id = UUID(upload.json()["evidence_version_id"])
+    version = client.app.state.service.store.evidence[evidence_id]
+    object_path = client.app.state.service.store.objects.root / str(version.object_id)
+    object_path.write_bytes(object_path.read_bytes()[:-1] + b"x")
+
+    viewer = client.get(
+        f"/api/v1/evidence-versions/{evidence_id}/viewer",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    assert viewer.status_code == 503
+    assert viewer.json()["error"]["code"] in {"OBJECT_HASH_MISMATCH", "OBJECT_READ_FAILED"}
+    run = client.post(
+        f"/api/v1/projects/{project_id}/runs",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    assert run.status_code == 503
+    assert run.json()["error"]["code"] == "OBJECT_HASH_MISMATCH"
+
+
 def test_report_contains_verifiable_snapshot_signature_and_pdf(tmp_path) -> None:
     client = _client(tmp_path)
     project_id = _project(client)
@@ -325,6 +366,37 @@ def test_report_contains_verifiable_snapshot_signature_and_pdf(tmp_path) -> None
     assert metadata["artifact_hashes"]["pdf"] == hashlib.sha256(pdf.content).hexdigest()
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF-")
     assert html_report.status_code == 200
+
+
+def test_sensitive_report_contains_export_warning(tmp_path) -> None:
+    client = _client(tmp_path)
+    project = client.post(
+        "/api/v1/projects",
+        headers={"X-KSecProof-User": "owner"},
+        json={
+            "name": "sensitive project",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+            "data_classification": "SENSITIVE",
+        },
+    )
+    assert project.status_code == 201, project.text
+    project_id = project.json()["project_id"]
+    run_id = _run(client, project_id)
+    report = client.post(
+        f"/api/v1/projects/{project_id}/reports?run_id={run_id}",
+        headers={"X-KSecProof-User": "owner", "X-KSecProof-Role": "reviewer"},
+    )
+
+    assert report.status_code == 201, report.text
+    warning = report.json()["json_content"]["sensitive_export_warning"]
+    assert warning
+    html_report = client.get(
+        f"/api/v1/reports/{report.json()['report_id']}/download?format=html",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    assert html_report.status_code == 200
+    assert "민감정보" in html_report.text
     assert "Findings" in html_report.text
     assert "Execution manifest" in html_report.text
     assert "Technical Alpha" in html_report.text
@@ -482,3 +554,13 @@ def test_audit_api_requires_audit_role_and_exposes_checkpoint(tmp_path) -> None:
     assert verified.json()["chain_valid"] is True
     assert verified.json()["checkpoints"][0]["valid"] is True
     assert project_id
+
+
+def test_health_and_readiness_probes_are_safe(tmp_path) -> None:
+    client = _client(tmp_path)
+    health = client.get("/healthz")
+    ready = client.get("/readyz")
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok"}
+    assert ready.status_code == 200
+    assert ready.json()["status"] == "ready"

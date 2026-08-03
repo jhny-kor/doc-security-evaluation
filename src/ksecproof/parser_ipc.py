@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from .canonical import sha256_bytes
 from .domain import IRWarning, ParseArtifact, ParseState, WarningSeverity
 from .parsers import ParserRegistry
 from .storage import ObjectStore
@@ -50,6 +51,7 @@ def enqueue_request(
     object_id: UUID,
     evidence_version_id: UUID,
     file_name: str,
+    expected_sha256: str | None = None,
 ) -> UUID:
     requests, _processing, _responses = _directories(queue_root)
     request_id = uuid4()
@@ -60,6 +62,7 @@ def enqueue_request(
             "object_id": str(object_id),
             "evidence_version_id": str(evidence_version_id),
             "file_name": Path(file_name).name or "upload",
+            "expected_sha256": expected_sha256,
         },
     )
     return request_id
@@ -71,6 +74,7 @@ def submit_parse(
     object_id: UUID,
     evidence_version_id: UUID,
     file_name: str,
+    expected_sha256: str | None = None,
     timeout_seconds: float = 120.0,
 ) -> ParseArtifact:
     if timeout_seconds <= 0:
@@ -81,6 +85,7 @@ def submit_parse(
         object_id=object_id,
         evidence_version_id=evidence_version_id,
         file_name=file_name,
+        expected_sha256=expected_sha256,
     )
     response_path = responses / f"{request_id}.json"
     deadline = time.monotonic() + timeout_seconds
@@ -145,6 +150,19 @@ def process_one(queue_root: str | Path, object_root: str | Path) -> bool:
         evidence_version_id = UUID(str(payload["evidence_version_id"]))
         file_name = Path(str(payload.get("file_name") or "upload")).name
         data = ObjectStore(object_root, require_encryption=True).read(object_id)
+        expected_sha256 = payload.get("expected_sha256")
+        if expected_sha256 and sha256_bytes(data) != expected_sha256:
+            artifact = _failure(
+                evidence_version_id,
+                "OBJECT_HASH_MISMATCH",
+                "격리 parser worker가 원본 객체 hash 불일치를 감지했습니다.",
+            )
+            _atomic_json(
+                responses / f"{request_id}.json",
+                {"request_id": str(request_id), "artifact": artifact.model_dump(mode="json")},
+            )
+            processing_path.unlink(missing_ok=True)
+            return True
         artifact = ParserRegistry().parse(
             data, evidence_version_id=evidence_version_id, file_name=file_name
         )

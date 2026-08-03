@@ -29,9 +29,9 @@ from .service import KSecProofService, ServiceError
 
 class ProjectRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
-    organization_id: str = "local"
-    assessment_type: str = "ORG_INTERNAL"
-    scope_statement: str = ""
+    organization_id: str = Field(default="local", min_length=1, max_length=100)
+    assessment_type: str = Field(default="ORG_INTERNAL", min_length=1, max_length=100)
+    scope_statement: str = Field(default="", max_length=5_000)
     assessment_period_start: date
     assessment_period_end: date
     data_classification: Literal["GENERAL", "INTERNAL", "SENSITIVE", "ORG_DEFINED"] = "INTERNAL"
@@ -40,12 +40,12 @@ class ProjectRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     user_id: str = Field(min_length=1, max_length=100)
-    role: str = "operator"
+    role: Literal["operator", "reviewer", "admin", "auditor"] = "operator"
     password: str | None = Field(default=None, min_length=1, max_length=500)
 
 
 class ReviewRequest(BaseModel):
-    action: str
+    action: Literal["APPROVE", "OVERRIDE"]
     final_verdict: Verdict
     reason: str = Field(min_length=1, max_length=2_000)
     applicability: Applicability | None = None
@@ -292,6 +292,38 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             for name, value in sorted(counters.items())
         )
         return PlainTextResponse(body, media_type="text/plain; version=0.0.4")
+
+    @app.get("/healthz")
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/readyz")
+    async def readyz() -> JSONResponse:
+        service = app.state.service
+        store = service.store
+        store_ready = True
+        health_check = getattr(store, "health_check", None)
+        if callable(health_check):
+            store_ready = bool(health_check())
+        production = os.getenv("KSECPROOF_ENV", "development") == "production"
+        pack_ready = {
+            "common": service.criteria_pack is not None
+            and (not production or service.criteria_pack.status == "APPROVED"),
+            **{
+                framework_id: framework_id in service.framework_packs
+                and (
+                    not production
+                    or service.framework_packs[framework_id].status == "APPROVED"
+                )
+                for framework_id in DEFAULT_FRAMEWORK_IDS
+            },
+        }
+        ready = store_ready and all(pack_ready.values())
+        payload = {
+            "status": "ready" if ready else "not_ready",
+            "checks": {"store": store_ready, "criteria_packs": pack_ready},
+        }
+        return JSONResponse(status_code=200 if ready else 503, content=payload)
 
     @app.get("/api/v1/frameworks")
     async def frameworks() -> dict[str, Any]:
@@ -589,6 +621,7 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         if not version:
             raise ServiceError("NOT_FOUND", "증적 버전을 찾을 수 없습니다.", 404)
         app.state.service.assert_access(version.project_id, user_id, role=role)
+        app.state.service._read_verified_evidence(version)
         artifact = app.state.service.store.artifacts.get(version_id)
         if not artifact or not artifact.ir:
             return {
@@ -612,7 +645,9 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         if not item:
             raise ServiceError("NOT_FOUND", "평가를 찾을 수 없습니다.", 404)
         user_id, role = current(request)
-        run = app.state.service.store.runs[item.run_id]
+        run = app.state.service.store.runs.get(item.run_id)
+        if not run:
+            raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
         app.state.service.assert_access(run.project_id, user_id, role=role)
         return app.state.service.store.effective_assessment(assessment_id).model_dump(mode="json")
 
@@ -632,7 +667,9 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         item = app.state.service.store.assessments.get(assessment_id)
         if not item:
             raise ServiceError("NOT_FOUND", "평가를 찾을 수 없습니다.", 404)
-        run = app.state.service.store.runs[item.run_id]
+        run = app.state.service.store.runs.get(item.run_id)
+        if not run:
+            raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
         app.state.service.assert_access(run.project_id, user_id, role=role)
         decision = app.state.service.add_review(
             assessment_id,
@@ -668,7 +705,9 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         item = app.state.service.store.assessments.get(assessment_id)
         if not item:
             raise ServiceError("NOT_FOUND", "평가를 찾을 수 없습니다.", 404)
-        run = app.state.service.store.runs[item.run_id]
+        run = app.state.service.store.runs.get(item.run_id)
+        if not run:
+            raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
         app.state.service.assert_access(run.project_id, user_id, role=role)
         decision = app.state.service.add_review(
             assessment_id,
