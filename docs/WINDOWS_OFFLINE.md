@@ -26,6 +26,18 @@ py -3.12 --version
 
 Python 3.13·3.14만 설치되어 있으면 이 프로젝트의 `requires-python` 범위와 맞지 않으므로 3.12를 별도로 설치해야 한다.
 
+스크립트가 Python 3.12를 자동으로 설치하게 하려면:
+
+```powershell
+.\scripts\build_windows.ps1 -InstallPython312
+```
+
+Python 3.12를 특정 경로에 설치했지만 `py`가 찾지 못하면 직접 경로를 지정한다.
+
+```powershell
+.\scripts\build_windows.ps1 -PythonPath "C:\Users\사용자명\AppData\Local\Programs\Python\Python312\python.exe"
+```
+
 결과물은 `dist\windows`에 생성된다.
 
 - `K-SecProof-Setup-0.1.0.exe`: 설치파일

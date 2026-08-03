@@ -1,5 +1,7 @@
 param(
-    [switch]$SkipInstaller
+    [switch]$SkipInstaller,
+    [switch]$InstallPython312,
+    [string]$PythonPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,43 +12,92 @@ if ($env:OS -ne "Windows_NT") {
     throw "Run this script on an internet-connected Windows x86_64 computer."
 }
 
+function Get-Python312Info {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Command,
+        [string[]]$Prefix = @()
+    )
+    $probe = ""
+    $exitCode = -1
+    try {
+        $probe = (& $Command @Prefix --version 2>$null | Out-String).Trim()
+        $exitCode = $LASTEXITCODE
+    } catch {
+        return $null
+    }
+    if ($exitCode -eq 0 -and $probe -match "^Python 3\.12\.") {
+        return [pscustomobject]@{
+            Command = $Command
+            Prefix = $Prefix
+            Version = $probe
+        }
+    }
+    return $null
+}
+
 function Find-Python312 {
+    param(
+        [string]$RequestedPath,
+        [switch]$AllowInstall
+    )
+    if ($RequestedPath) {
+        if (-not (Test-Path -LiteralPath $RequestedPath -PathType Leaf)) {
+            throw "PythonPath does not exist: $RequestedPath"
+        }
+        $resolvedPath = (Resolve-Path -LiteralPath $RequestedPath).Path
+        $info = Get-Python312Info -Command $resolvedPath
+        if ($info) {
+            return $info
+        }
+        throw "PythonPath is not a working Python 3.12 executable: $resolvedPath"
+    }
+
     $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
     if ($pyLauncher) {
-        $probe = ""
-        $exitCode = -1
-        try {
-            $probe = (& py -3.12 --version 2>$null | Out-String).Trim()
-            $exitCode = $LASTEXITCODE
-        } catch {
-            $probe = ""
-        }
-        if ($exitCode -eq 0 -and $probe -match "^Python 3\.12\.") {
-            return [pscustomobject]@{
-                Command = "py"
-                Prefix = @("-3.12")
-                Version = $probe
-            }
+        $info = Get-Python312Info -Command "py" -Prefix @("-3.12")
+        if ($info) {
+            return $info
         }
     }
 
     $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
     if ($pythonCommand) {
-        $probe = ""
-        $exitCode = -1
-        try {
-            $probe = (& python --version 2>$null | Out-String).Trim()
-            $exitCode = $LASTEXITCODE
-        } catch {
-            $probe = ""
+        $info = Get-Python312Info -Command "python"
+        if ($info) {
+            return $info
         }
-        if ($exitCode -eq 0 -and $probe -match "^Python 3\.12\.") {
-            return [pscustomobject]@{
-                Command = "python"
-                Prefix = @()
-                Version = $probe
+    }
+
+    $knownPaths = @()
+    if ($env:LOCALAPPDATA) {
+        $knownPaths += Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe"
+    }
+    if ($env:ProgramFiles) {
+        $knownPaths += Join-Path $env:ProgramFiles "Python312\python.exe"
+    }
+    if (${env:ProgramFiles(x86)}) {
+        $knownPaths += Join-Path ${env:ProgramFiles(x86)} "Python312\python.exe"
+    }
+    foreach ($knownPath in $knownPaths) {
+        if (Test-Path -LiteralPath $knownPath -PathType Leaf) {
+            $info = Get-Python312Info -Command $knownPath
+            if ($info) {
+                return $info
             }
         }
+    }
+
+    if ($AllowInstall) {
+        $winget = Get-Command winget -ErrorAction SilentlyContinue
+        if (-not $winget) {
+            throw "winget is not available. Install Python 3.12 manually or use -PythonPath."
+        }
+        & $winget.Source install --source winget --id Python.Python.3.12 --exact --scope user --accept-source-agreements --accept-package-agreements
+        if ($LASTEXITCODE -ne 0) {
+            throw "winget could not install Python 3.12. Run winget install manually and inspect its output."
+        }
+        return Find-Python312 -RequestedPath $RequestedPath
     }
 
     $installed = "Python launcher is not installed."
@@ -68,7 +119,7 @@ $installed
 "@
 }
 
-$pythonInfo = Find-Python312
+$pythonInfo = Find-Python312 -RequestedPath $PythonPath -AllowInstall:$InstallPython312
 $python = $pythonInfo.Command
 $pythonPrefix = @($pythonInfo.Prefix)
 Write-Host "Using $($pythonInfo.Version)"
