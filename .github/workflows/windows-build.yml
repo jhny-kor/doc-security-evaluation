@@ -51,6 +51,19 @@ jobs:
             }
             if (-not $ready) { throw "Installed K-SecProof did not become ready." }
           } finally {
+            Write-Host "Installed app PID: $($app.Id)"
+            Write-Host "Installed app exited: $($app.HasExited)"
+            if ($app.HasExited) { Write-Host "Installed app exit code: $($app.ExitCode)" }
+            $startupLog = Join-Path $env:KSECPROOF_DATA_ROOT "startup-error.log"
+            $runtimeLog = Join-Path $env:KSECPROOF_DATA_ROOT "ksecproof.log"
+            if (Test-Path -LiteralPath $startupLog) {
+              Write-Host "--- startup-error.log ---"
+              Get-Content -LiteralPath $startupLog
+            }
+            if (Test-Path -LiteralPath $runtimeLog) {
+              Write-Host "--- ksecproof.log ---"
+              Get-Content -LiteralPath $runtimeLog
+            }
             if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
           }
       - name: Upload Windows bundle
