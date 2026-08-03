@@ -44,5 +44,19 @@
     "license and NOTICE review",
     "45-fixture benchmark pass",
     "SBOM and vulnerability scan"
-  ]
+  ],
+  "admission": {
+    "format": "ksecproof-parser-admission-v1",
+    "required_evidence": [
+      "license_notice",
+      "sbom",
+      "vulnerability_scan",
+      "benchmark_result"
+    ],
+    "shadow_adapters": [
+      "hwp-shadow-rhwp",
+      "kordoc-pdf-shadow"
+    ],
+    "notes": "Admission evidence is supplied out-of-tree and must be hash-matched. A benchmark containing SHADOW_PARSER_UNAVAILABLE cannot pass. This lock remains pending until independent review promotes it."
+  }
 }

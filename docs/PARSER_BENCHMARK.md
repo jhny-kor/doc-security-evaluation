@@ -71,17 +71,51 @@ Before enabling a parser worker, verify its local artifact against the lock:
 
 ```bash
 uv run python scripts/verify_parser_lock.py \
+  --artifact native-hwp5-ole=/release/olefile.whl \
   --artifact hwp-shadow-rhwp=/release/rhwp.whl \
   --artifact kordoc-pdf-shadow=/release/kordoc.tgz \
+  --artifact pypdf-text-alpha=/release/pypdf.whl \
+  --admission /release/parser-admission.json \
+  --evidence license_notice=/release/license-notice.txt \
+  --evidence sbom=/release/sbom.json \
+  --evidence vulnerability_scan=/release/vulnerability-scan.json \
+  --evidence benchmark_result=/release/0b-benchmark.json \
   --require-pinned
 ```
 
 The current lock records immutable x86_64-Linux wheel/npm digests and the
-shadow-parser source commits. `--require-pinned` still returns `FAILED` when a
-release artifact is not supplied (or its digest differs); supplying the exact
-four artifacts can prove the lock locally. The lock remains
-`PENDING_0B_BENCHMARK` until the shadow adapters pass the real 0B corpus and
-their license/NOTICE review.
+shadow-parser source commits. `--require-pinned` returns `FAILED` unless every
+locked artifact is supplied with the exact digest and a reviewed admission
+manifest supplies matching source commits, license/NOTICE, SBOM,
+vulnerability-scan, and benchmark-result hashes. The admission manifest has
+this shape (the files are intentionally kept outside the repository):
+
+```json
+{
+  "format": "ksecproof-parser-admission-v1",
+  "source_commits": {
+    "hwp-shadow-rhwp": "<exact locked commit>",
+    "kordoc-pdf-shadow": "<exact locked commit>"
+  },
+  "container_digests": {
+    "hwp-shadow-rhwp": "sha256:<immutable image digest>"
+  },
+  "evidence": {
+    "license_notice": {"status": "PASS", "sha256": "<file sha256>"},
+    "sbom": {"status": "PASS", "sha256": "<file sha256>"},
+    "vulnerability_scan": {"status": "PASS", "sha256": "<file sha256>"},
+    "benchmark_result": {"status": "PASS", "sha256": "<file sha256>"}
+  }
+}
+```
+
+The verifier parses the benchmark result and rejects a result that is not
+fully `PASS`, or that contains `SHADOW_PARSER_UNAVAILABLE`,
+`SHADOW_PARSER_FAILED`, or `PARSER_OUTPUT_DIVERGENCE`. Therefore the current
+Technical Alpha run with no shadow command cannot become a Rules MVP PASS by
+hashing the synthetic result. The lock remains `PENDING_0B_BENCHMARK` until
+the real 0B corpus, shadow adapters, and independent license/NOTICE review
+are completed; this command never changes the lock status.
 
 The pinned sidecar commands are:
 
