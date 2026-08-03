@@ -1,0 +1,69 @@
+# Windows 폐쇄망 배포
+
+이 배포판은 `Windows x86_64 + K-SecProof-Setup.exe`를 기준으로 하는 Technical Alpha다. 설치 후 실행 파일은 `127.0.0.1`에만 바인딩하고 기본 브라우저를 연다. PostgreSQL, Docker, Python, 인터넷은 폐쇄망 실행 시 필요하지 않다.
+
+## 인터넷 연결된 Windows에서 빌드
+
+준비물:
+
+- Windows x86_64
+- Python 3.12
+- Inno Setup 6의 `iscc.exe`가 PATH에 등록된 상태
+
+PowerShell에서 저장소 루트로 이동해 실행한다.
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\build_windows.ps1
+```
+
+결과물은 `dist\windows`에 생성된다.
+
+- `K-SecProof-Setup-0.1.0.exe`: 설치파일
+- `bundle-manifest.json`, `SHA256SUMS`: EXE 폴더 무결성 manifest
+- `supply-chain\SBOM.cdx.json`, `supply-chain\licenses.json`: 빌드 환경 기록
+
+Inno Setup 없이 EXE 폴더와 manifest만 만들 때:
+
+```powershell
+.\scripts\build_windows.ps1 -SkipInstaller
+```
+
+빌드 스크립트가 PyInstaller와 Python 의존성을 인터넷에서 받는다. 생성된 설치파일과 manifest를 해시 확인 후 반입하면 실행 시 인터넷이 필요하지 않다.
+
+## 설치 후 설정
+
+설치파일은 기본적으로 실행한 Windows 계정의 `%LOCALAPPDATA%\K-SecProof`를 데이터 루트로 사용한다. 문서 원본은 암호화된 `objects` 폴더에, 메타데이터·판정·감사 이벤트는 `ksecproof.sqlite3`에 저장된다. 설치 제거 시 이 데이터 폴더는 삭제하지 않는다. 여러 담당자가 같은 데이터를 공유해야 할 때만 `KSECPROOF_DATA_ROOT`를 기관 ACL이 적용된 별도 경로로 지정한다.
+
+설치 시 제공되는 `%PROGRAMDATA%\K-SecProof\config.example.env`를 사용자 데이터 루트의 `config.env`로 복사해 기관 환경을 설정한다. `%PROGRAMDATA%\K-SecProof\config.env`에 둔 공용 설정도 읽지만 사용자 파일과 기존 프로세스 환경변수가 우선한다.
+
+```powershell
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\K-SecProof" | Out-Null
+Copy-Item "$env:PROGRAMDATA\K-SecProof\config.example.env" "$env:LOCALAPPDATA\K-SecProof\config.env"
+```
+
+- `KSECPROOF_AV_COMMAND`: 기관 AV 또는 ClamAV 명령. 미설정 시 Technical Alpha에서는 `NOT_CONFIGURED_DEV`로 기록된다.
+- `KSECPROOF_RHWP_COMMAND`: HWP 5.x용 승인된 parser bridge 경로. 미설정 시 HWP는 자동 판정하지 않는다.
+- `KSECPROOF_RHWP_SHADOW_COMMAND`: HWP 교차검증용 두 번째 parser 경로.
+
+경로에 공백이 있으면 큰따옴표로 감싸되, Windows 명령 문자열은 셸을 거치지 않는다. 예시는 `C:/Program Files/...`처럼 `/`를 사용한다.
+
+## 현재 실행 경계
+
+- HWPX와 텍스트 PDF는 내장 파서로 처리한다.
+- HWP 5.x는 외부 parser bridge가 필요하다.
+- 스캔 PDF는 OCR을 실행하지 않고 `OCR_REQUIRED`로 종료한다.
+- 기본 기준팩은 `org.ksecproof.dev-document-control`이며 공식 ISMS-P·국정원·KISA 인증 또는 적합성 판정이 아니다.
+- 사람 검토 전 결과는 시스템 제안이다.
+- 개발 기준팩·실제 자료 권리·전문가 이중 라벨링을 확보하기 전에는 Rules MVP 성능을 주장하지 않는다.
+
+## 폐쇄망 반입 점검
+
+1. 온라인 Windows에서 설치파일과 `SHA256SUMS`를 생성한다.
+2. 반입 매체에서 설치파일 SHA-256을 확인한다.
+3. 폐쇄망 Windows에서 설치·실행·브라우저 접속을 확인한다.
+4. 테스트 문서로 HWPX·텍스트 PDF·스캔 PDF의 `OCR_REQUIRED` 결과를 확인한다.
+5. 앱 종료 후 재실행해 프로젝트와 결과가 SQLite에서 복구되는지 확인한다.
+6. 실제 파일을 쓰기 전 기관 AV와 HWP parser bridge를 `config.env`에 등록하고 재시험한다.
+
+최종 기관 파일럿은 x86_64 Windows 실제 설치 로그, AV 동작, 백업·복구, 오프라인 업데이트·롤백 증거를 별도로 남겨야 한다.

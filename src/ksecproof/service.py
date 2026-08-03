@@ -541,7 +541,7 @@ class KSecProofService:
                 }
             ],
             application_hash=_file_set_hash(Path(__file__).resolve().parent, (".py",)),
-            db_schema_version="003",
+            db_schema_version=getattr(self.store, "schema_version", "003"),
             db_schema_hash=_file_set_hash(schema_root, (".sql",)),
             parsers=parser_meta,
             fact_extractors=[

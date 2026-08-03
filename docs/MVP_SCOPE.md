@@ -14,6 +14,7 @@
 - FastAPI 최소 API, 프로젝트 ACL 헤더, Idempotency-Key, cursor 목록, 검토 결정 append-only 모델
 - JSON/HTML/PDF Technical Alpha 보고서 snapshot, SHA-256, Ed25519 서명, 감사 hash chain
 - PostgreSQL 16 runtime snapshot·polling queue·assessment worker, Docker Compose
+- Windows x86_64 Technical Alpha용 SQLite runtime snapshot, 암호화 객체 폴더, PyInstaller/Inno Setup 배포 경로
 - AES-GCM 객체 암호화, HMAC 세션·PBKDF2 local auth·CSRF, ACL·metrics·감사 checkpoint API
 - rootless/no-network parser worker profile와 암호화 객체 read path
 - criteria-pack Ed25519 서명·권리·maker-checker·호환성 admission gate

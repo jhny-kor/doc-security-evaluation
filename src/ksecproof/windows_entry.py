@@ -1,0 +1,122 @@
+"""Windows launcher for the self-contained offline Technical Alpha."""
+
+from __future__ import annotations
+
+import base64
+import logging
+import os
+import secrets
+import sys
+import threading
+import time
+import webbrowser
+from pathlib import Path
+
+import uvicorn
+
+
+def resource_root() -> Path:
+    frozen_root = getattr(sys, "_MEIPASS", None)
+    return Path(frozen_root) if frozen_root else Path(__file__).resolve().parents[2]
+
+
+def data_root() -> Path:
+    configured = os.getenv("KSECPROOF_DATA_ROOT")
+    if configured:
+        return Path(configured)
+    if os.name == "nt":
+        return Path(os.getenv("LOCALAPPDATA", Path.home() / "AppData/Local")) / "K-SecProof"
+    return Path("var/ksecproof")
+
+
+def load_config(path: Path) -> None:
+    """Load simple KEY=VALUE settings without evaluating shell syntax."""
+    if not path.is_file():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip()
+        if not key or key in os.environ:
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+            value = value[1:-1]
+        os.environ[key] = value
+
+
+def _stored_secret(path: Path, size: int) -> bytes:
+    try:
+        value = path.read_bytes()
+        if len(value) == size:
+            return value
+    except OSError:
+        pass
+    value = secrets.token_bytes(size)
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        value = path.read_bytes()
+        if len(value) != size:
+            raise RuntimeError(f"persisted secret has an invalid size: {path}") from None
+        return value
+    with os.fdopen(fd, "wb") as target:
+        target.write(value)
+    return value
+
+
+def configure_environment(root: Path) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    try:
+        root.chmod(0o700)
+    except OSError:
+        pass
+    load_config(root / "config.env")
+    if os.name == "nt":
+        load_config(Path(os.getenv("PROGRAMDATA", r"C:\ProgramData")) / "K-SecProof/config.env")
+    packaged_root = resource_root()
+    os.environ.setdefault("KSECPROOF_ENV", "development")
+    os.environ.setdefault("KSECPROOF_STORE", "sqlite")
+    os.environ.setdefault("KSECPROOF_DATA_ROOT", str(root))
+    os.environ.setdefault("KSECPROOF_SQLITE_PATH", str(root / "ksecproof.sqlite3"))
+    os.environ.setdefault("KSECPROOF_OBJECT_ROOT", str(root / "objects"))
+    os.environ.setdefault(
+        "KSECPROOF_CRITERIA_PACK",
+        str(packaged_root / "criteria-packs/org.ksecproof.dev-document-control/manifest.json"),
+    )
+    os.environ.setdefault("KSECPROOF_SCHEMA_ROOT", str(packaged_root / "migrations"))
+    os.environ.setdefault("KSECPROOF_TEMPLATE_ROOT", str(packaged_root / "templates"))
+    os.environ.setdefault(
+        "KSECPROOF_OBJECT_KEY_B64",
+        base64.b64encode(_stored_secret(root / ".object-key", 32)).decode("ascii"),
+    )
+    os.environ.setdefault(
+        "KSECPROOF_SESSION_SECRET",
+        base64.urlsafe_b64encode(_stored_secret(root / ".session-secret", 32)).decode("ascii"),
+    )
+
+
+def open_local_page(port: int) -> None:
+    time.sleep(1)
+    webbrowser.open(f"http://127.0.0.1:{port}/")
+
+
+def main() -> None:
+    root = data_root()
+    configure_environment(root)
+    port = int(os.getenv("KSECPROOF_PORT", "8000"))
+    if not 1 <= port <= 65535:
+        raise ValueError("KSECPROOF_PORT must be between 1 and 65535")
+    logging.basicConfig(
+        filename=root / "ksecproof.log",
+        encoding="utf-8",
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    threading.Thread(target=open_local_page, args=(port,), daemon=True).start()
+    uvicorn.run("ksecproof.api:app", host="127.0.0.1", port=port, reload=False, log_config=None)
+
+
+if __name__ == "__main__":
+    main()

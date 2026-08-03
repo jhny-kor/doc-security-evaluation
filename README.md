@@ -24,6 +24,16 @@ uv run pytest
 uv run ruff check .
 ```
 
+## Windows 폐쇄망 EXE
+
+인터넷 연결된 Windows x86_64에서 Python 3.12와 Inno Setup을 준비한 뒤 다음을 실행하면 PyInstaller EXE와 설치파일을 만든다.
+
+```powershell
+.\scripts\build_windows.ps1
+```
+
+Inno Setup 없이 EXE 폴더만 만들려면 `-SkipInstaller`를 사용한다. 설치판은 PostgreSQL/Docker 없이 SQLite와 암호화된 로컬 객체 폴더를 사용하며, 기본 데이터 루트는 `%LOCALAPPDATA%\K-SecProof`다. 상세한 반입 절차와 현재 경계는 [WINDOWS_OFFLINE.md](docs/WINDOWS_OFFLINE.md)를 따른다.
+
 ## Release boundary
 
 This checkout is Technical Alpha only. It uses the development-only criteria pack `org.ksecproof.dev-document-control`; it does not claim ISMS-P compatibility, measurement validity, or production accuracy. See [MVP_SCOPE.md](docs/MVP_SCOPE.md) and the detailed PRD for the Stage 0A evidence, rights, and two-expert gates.

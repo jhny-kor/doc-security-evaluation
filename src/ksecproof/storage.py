@@ -1,8 +1,8 @@
 """Minimal object and metadata stores.
 
-The in-memory store is deliberately for Technical Alpha/local tests. The SQL
-DDL in migrations/ is the production persistence contract; production mode
-must provide an external database and object volume.
+The in-memory store is deliberately for Technical Alpha/local tests. SQLite
+is the single-node Windows Technical Alpha store; the SQL DDL in migrations/
+remains the PostgreSQL multi-process persistence contract.
 """
 
 from __future__ import annotations

@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Hash a built Windows folder without including generated metadata in itself."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import platform
+import subprocess
+from pathlib import Path
+
+
+def digest(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def source_revision(root: Path) -> str | None:
+    try:
+        return (
+            subprocess.run(
+                ["git", "-C", str(root), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            .stdout.strip()
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    root = args.root.resolve()
+    output = args.output.resolve()
+    if not root.is_dir():
+        parser.error(f"built application folder does not exist: {root}")
+    output.mkdir(parents=True, exist_ok=True)
+    entries = []
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        entries.append(
+            {
+                "path": str(path.relative_to(root)).replace("\\", "/"),
+                "sha256": digest(path),
+                "size": path.stat().st_size,
+            }
+        )
+    manifest = {
+        "format": "ksecproof-windows-bundle-v1",
+        "application": "K-SecProof",
+        "status": "TECHNICAL_ALPHA_ONLY",
+        "target": "windows-x86_64",
+        "builder_machine": platform.machine(),
+        "source_revision": source_revision(Path.cwd()),
+        "internet_required_at_runtime": False,
+        "data_root": "%LOCALAPPDATA%\\K-SecProof",
+        "artifacts": entries,
+        "external_configuration": [
+            "KSECPROOF_AV_COMMAND",
+            "KSECPROOF_RHWP_COMMAND",
+            "KSECPROOF_RHWP_SHADOW_COMMAND",
+        ],
+        "known_boundaries": [
+            "HWP 5.x requires an administrator-provided parser bridge.",
+            "Scanned PDFs stop with OCR_REQUIRED; OCR is not bundled.",
+            "The development criteria pack is not an official ISMS-P or government standard.",
+        ],
+    }
+    (output / "bundle-manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    (output / "SHA256SUMS").write_text(
+        "".join(f"{item['sha256']}  {item['path']}\n" for item in entries), encoding="utf-8"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

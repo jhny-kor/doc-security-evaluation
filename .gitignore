@@ -10,6 +10,7 @@ __pycache__/
 var/
 dist/
 build/
+.build-windows/
 .omx/state/
 .omx/worktrees/
 .omx/context/

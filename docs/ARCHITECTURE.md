@@ -8,7 +8,7 @@ project + evidence versions + dev CriteriaPack -> 10 rules -> proposal
                                                         -> immutable report snapshot
 ```
 
-The local app has one FastAPI process and a repository boundary. The default repository is memory-backed only for fixtures and local demonstrations. PostgreSQL 16 is the deployment target; `migrations/001_initial.sql` is the normalized contract and `002_runtime_constraints.sql` adds the queue and validated runtime snapshots. Assessment runs use PostgreSQL polling and a separate rootless parser worker before production use.
+The local app has one FastAPI process and a repository boundary. The default repository is memory-backed only for fixtures and local demonstrations. Windows Technical Alpha uses SQLite and an encrypted local object folder so the installed EXE does not require Docker or PostgreSQL. PostgreSQL 16 remains the multi-process deployment target; `migrations/001_initial.sql` is the normalized contract and `002_runtime_constraints.sql` adds the queue and validated runtime snapshots. Assessment runs use PostgreSQL polling and a separate rootless parser worker before production use.
 
 ## Trust boundaries
 

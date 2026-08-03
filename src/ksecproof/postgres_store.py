@@ -96,6 +96,8 @@ def _encoded(value: Any) -> str:
 class PostgresStore(MemoryStore):
     """Durable store with an atomic PostgreSQL polling queue."""
 
+    schema_version = "003"
+
     def __init__(
         self,
         dsn: str | None = None,

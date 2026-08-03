@@ -134,11 +134,17 @@ def _public_evidence(item: Any) -> dict[str, Any]:
 
 def create_app(service: KSecProofService | None = None) -> FastAPI:
     if service is None:
-        use_postgres = (
-            os.getenv("KSECPROOF_ENV", "development") == "production"
-            or os.getenv("KSECPROOF_STORE") == "postgres"
-        )
-        if use_postgres:
+        store_name = os.getenv("KSECPROOF_STORE", "memory")
+        if store_name == "sqlite":
+            if os.getenv("KSECPROOF_ENV", "development") == "production":
+                raise RuntimeError("SQLite is limited to the local Technical Alpha environment")
+            try:
+                from .sqlite_store import SQLiteStore
+
+                service = KSecProofService(SQLiteStore.from_env())
+            except Exception as exc:
+                raise RuntimeError("SQLite local persistence could not be initialized") from exc
+        elif os.getenv("KSECPROOF_ENV", "development") == "production" or store_name == "postgres":
             try:
                 from .postgres_store import PostgresStore
 
@@ -151,7 +157,10 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             service = KSecProofService()
     app = FastAPI(title="K-SecProof Technical Alpha", version="0.1.0", docs_url="/docs")
     app.state.service = service
-    templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
+    template_root = Path(
+        os.getenv("KSECPROOF_TEMPLATE_ROOT", str(Path(__file__).resolve().parents[2] / "templates"))
+    )
+    templates = Jinja2Templates(directory=str(template_root))
     app.state.metrics = {"http_requests_total": 0, "http_errors_total": 0}
 
     @app.middleware("http")
