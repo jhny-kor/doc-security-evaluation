@@ -152,16 +152,22 @@ def _metrics_gates(metrics: dict[str, Any]) -> list[dict[str, Any]]:
     operations = sections["operations"]
     parser = sections["parser"]
     return [
-        _numeric(inter_rater, "cohen_kappa", "kappa", minimum=0.70),
-        _numeric(parser, "m01_parse_success_rate", "M-01", minimum=0.95),
-        _numeric(parser, "m03_locator_valid_rate", "M-03", minimum=1.0),
-        _numeric(evidence, "precision", "M-04", minimum=0.90),
-        _numeric(evidence, "recall", "M-05", minimum=0.85),
-        _numeric(verdict, "macro_f1", "M-06", minimum=0.0),
-        _numeric(verdict, "dangerous_false_compliant_rate", "M-07", maximum=0.02),
-        _numeric(missing, "recall", "M-08", minimum=0.90),
-        _numeric(operations, "manual_review_rate", "M-09", maximum=0.25),
-        _numeric(operations, "time_reduction", "M-11", minimum=0.30),
+        _numeric(inter_rater, "cohen_kappa", "kappa", minimum=0.70, maximum=1.0),
+        _numeric(parser, "m01_parse_success_rate", "M-01", minimum=0.95, maximum=1.0),
+        _numeric(parser, "m03_locator_valid_rate", "M-03", minimum=1.0, maximum=1.0),
+        _numeric(evidence, "precision", "M-04", minimum=0.90, maximum=1.0),
+        _numeric(evidence, "recall", "M-05", minimum=0.85, maximum=1.0),
+        _numeric(verdict, "macro_f1", "M-06", minimum=0.0, maximum=1.0),
+        _numeric(
+            verdict,
+            "dangerous_false_compliant_rate",
+            "M-07",
+            minimum=0.0,
+            maximum=0.02,
+        ),
+        _numeric(missing, "recall", "M-08", minimum=0.90, maximum=1.0),
+        _numeric(operations, "manual_review_rate", "M-09", minimum=0.0, maximum=0.25),
+        _numeric(operations, "time_reduction", "M-11", minimum=0.30, maximum=1.0),
         _numeric(parser, "m02_critical_silent_omissions", "M-02", maximum=0.0),
     ]
 

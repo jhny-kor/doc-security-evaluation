@@ -489,6 +489,28 @@ class KSecProofService:
                 409,
                 details={"lifecycle_state": lifecycle_state},
             )
+        review_event = next(
+            (
+                event
+                for event in reversed(self.store.audit.events)
+                if event.event_type == "CRITERIA_PACK_SUBMITTED_FOR_REVIEW"
+                and event.payload.get("pack_id") == pack_id
+                and event.payload.get("version") == version
+            ),
+            None,
+        )
+        if review_event is None:
+            raise ServiceError(
+                "CRITERIA_REVIEW_REQUIRED",
+                "기준팩 검토 제출 이력을 확인할 수 없습니다.",
+                409,
+            )
+        if review_event.actor_id == actor_id:
+            raise ServiceError(
+                "CRITERIA_SELF_APPROVAL",
+                "기준팩을 제출한 사용자는 같은 버전을 승인할 수 없습니다.",
+                409,
+            )
         if not result["governance"]["valid"]:
             raise ServiceError(
                 "CRITERIA_APPROVAL_REQUIRED",

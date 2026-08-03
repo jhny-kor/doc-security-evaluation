@@ -75,7 +75,7 @@ def _span_set(value: Any) -> set[str]:
     if value is None:
         return set()
     if isinstance(value, str):
-        return set()
+        raise PilotDataError("evidence spans and missing elements must be arrays")
     if not isinstance(value, (list, tuple, set)):
         raise PilotDataError("evidence spans and missing elements must be arrays")
     return {str(item) for item in value if str(item)}

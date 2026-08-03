@@ -16,6 +16,8 @@ from ksecproof.criteria_registry import (
     sign_manifest,
     verify_manifest_signature,
 )
+from ksecproof.service import KSecProofService, ServiceError
+from ksecproof.storage import MemoryStore
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = json.loads(
@@ -61,6 +63,52 @@ def test_signature_is_over_canonical_manifest_and_tampering_fails() -> None:
     assert verify_manifest_signature(signed, key.public_key())
     signed["rules"][0]["version"] = "9.9.9"
     assert not verify_manifest_signature(signed, key.public_key())
+
+
+def test_service_criteria_workflow_blocks_submitter_self_approval(tmp_path: Path) -> None:
+    manifest = json.loads(json.dumps(PACK))
+    manifest.update(
+        {
+            "pack_id": "org.ksecproof.test.maker-checker",
+            "version": "1.0.0",
+            "status": "APPROVED",
+            "rights": {
+                "basis": "original work",
+                "owner": "criteria-owner",
+                "approved_for_execution": True,
+                "official_criteria_content": False,
+                "source_register": [
+                    {"source_id": "internal-1", "title": "Original rules", "sha256": "0" * 64}
+                ],
+                "approval": {
+                    "status": "APPROVED",
+                    "approver": "checker",
+                    "approved_at": "2026-08-03",
+                    "scope": "RULES_MVP_AND_PILOT",
+                },
+            },
+        }
+    )
+    signed = sign_manifest(manifest, Ed25519PrivateKey.generate(), key_id="criteria-key")
+    service = KSecProofService(
+        MemoryStore(object_root=tmp_path / "objects", require_encryption=False)
+    )
+    service.import_criteria_pack(signed, "maker", role="admin")
+    service.submit_criteria_pack_review(
+        signed["pack_id"], signed["version"], "maker", role="reviewer"
+    )
+
+    with pytest.raises(ServiceError) as exc_info:
+        service.approve_criteria_pack(
+            signed["pack_id"], signed["version"], "maker", role="reviewer"
+        )
+    assert exc_info.value.code == "CRITERIA_SELF_APPROVAL"
+    assert (
+        service.approve_criteria_pack(
+            signed["pack_id"], signed["version"], "checker", role="reviewer"
+        )["workflow_state"]
+        == "APPROVED"
+    )
 
 
 def test_invalid_optional_development_signature_still_blocks_activation() -> None:

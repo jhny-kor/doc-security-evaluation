@@ -134,6 +134,13 @@ def test_metrics_reject_incomplete_or_invalid_labels() -> None:
         compute_metrics(incomplete)
 
 
+def test_metrics_reject_string_evidence_spans() -> None:
+    invalid = _records()
+    invalid[0]["system"]["evidence_spans"] = "span-0"  # type: ignore[index]
+    with pytest.raises(PilotDataError):
+        compute_metrics(invalid)
+
+
 def test_rules_mvp_and_pilot_readiness_pass_only_with_explicit_evidence(tmp_path: Path) -> None:
     packs = _approved_packs(tmp_path)
     metrics = compute_metrics(_records())
@@ -156,6 +163,17 @@ def test_bundled_draft_pack_cannot_pass_mvp_readiness() -> None:
     )
     assert result["status"] == "FAIL"
     assert result["rules_mvp"]["gates"]["criteria_packs"]["status"] == "FAIL"
+
+
+def test_readiness_rejects_out_of_range_rate_metrics(tmp_path: Path) -> None:
+    packs = _approved_packs(tmp_path)
+    metrics = compute_metrics(_records())
+    metrics["verdict"]["macro_f1"] = 1.1
+    result = check_readiness(
+        evidence=_evidence(), pack_paths=packs, metrics=metrics, stage="pilot"
+    )
+    assert result["status"] == "FAIL"
+    assert result["pilot"]["gates"]["metrics"]["status"] == "FAIL"
 
 
 def test_readiness_cli_fails_closed_when_evidence_is_missing(tmp_path: Path) -> None:

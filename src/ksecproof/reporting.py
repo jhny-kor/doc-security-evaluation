@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import json
 import os
@@ -116,17 +117,64 @@ def _minimal_pdf(lines: list[str]) -> bytes:
     return bytes(output)
 
 
-def render_pdf(html_content: str, lines: list[str]) -> bytes:
-    chromium = (
-        os.getenv("KSECPROOF_CHROMIUM")
-        or shutil.which("chromium")
-        or shutil.which("chromium-browser")
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _pinned_report_assets() -> tuple[str | None, Path | None]:
+    production = os.getenv("KSECPROOF_ENV", "development") == "production"
+    chromium = os.getenv("KSECPROOF_CHROMIUM") or shutil.which("chromium") or shutil.which(
+        "chromium-browser"
     )
+    if chromium and (Path(chromium).is_symlink() or not Path(chromium).is_file()):
+        chromium = None
+    font_value = os.getenv("KSECPROOF_FONT_PATH")
+    font = Path(font_value) if font_value else None
+    if font and (font.is_symlink() or not font.is_file()):
+        font = None
+    if not production:
+        return chromium, font
+    if not chromium:
+        raise RuntimeError("고정 Chromium이 없어 production PDF를 만들 수 없습니다.")
+    expected_chromium = os.getenv("KSECPROOF_CHROMIUM_SHA256", "").strip().lower()
+    if len(expected_chromium) != 64 or any(
+        char not in "0123456789abcdef" for char in expected_chromium
+    ):
+        raise RuntimeError("production PDF에는 Chromium SHA-256 pin이 필요합니다.")
+    if _sha256_file(Path(chromium)) != expected_chromium:
+        raise RuntimeError("production PDF Chromium SHA-256이 일치하지 않습니다.")
+    if not font:
+        raise RuntimeError("production PDF에는 Noto Sans KR 폰트 경로가 필요합니다.")
+    expected_font = os.getenv("KSECPROOF_FONT_SHA256", "").strip().lower()
+    if len(expected_font) != 64 or any(char not in "0123456789abcdef" for char in expected_font):
+        raise RuntimeError("production PDF에는 폰트 SHA-256 pin이 필요합니다.")
+    if _sha256_file(font) != expected_font:
+        raise RuntimeError("production PDF 폰트 SHA-256이 일치하지 않습니다.")
+    return chromium, font
+
+
+def render_pdf(html_content: str, lines: list[str]) -> bytes:
+    production = os.getenv("KSECPROOF_ENV", "development") == "production"
+    chromium, font = _pinned_report_assets()
     if chromium:
         with tempfile.TemporaryDirectory(prefix="ksecproof-report-") as directory:
             source = Path(directory) / "report.html"
             target = Path(directory) / "report.pdf"
-            source.write_text(html_content, encoding="utf-8")
+            rendered_html = html_content
+            if font:
+                packaged_font = Path(directory) / "NotoSansKR.ttf"
+                shutil.copy2(font, packaged_font)
+                rendered_html = (
+                    "<style>@font-face{font-family:'Noto Sans KR';"
+                    "src:url('NotoSansKR.ttf') format('truetype');}"
+                    "html,body,pre,table{font-family:'Noto Sans KR',sans-serif;}</style>"
+                    + html_content
+                )
+            source.write_text(rendered_html, encoding="utf-8")
             command = [
                 chromium,
                 "--headless",
@@ -134,7 +182,7 @@ def render_pdf(html_content: str, lines: list[str]) -> bytes:
                 f"--print-to-pdf={target}",
                 str(source),
             ]
-            if os.getenv("KSECPROOF_ENV", "development") != "production":
+            if not production:
                 command.insert(2, "--no-sandbox")
             result = subprocess.run(
                 command,
@@ -144,8 +192,8 @@ def render_pdf(html_content: str, lines: list[str]) -> bytes:
             )
             if result.returncode == 0 and target.is_file():
                 return target.read_bytes()
-    if os.getenv("KSECPROOF_ENV", "development") == "production":
-        raise RuntimeError("고정 Chromium이 없어 production PDF를 만들 수 없습니다.")
+    if production:
+        raise RuntimeError("고정 Chromium PDF 렌더링에 실패했습니다.")
     return _minimal_pdf(lines)
 
 
