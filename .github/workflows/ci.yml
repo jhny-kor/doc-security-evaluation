@@ -1,0 +1,42 @@
+name: Quality gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked --python "${{ matrix.python-version }}"
+      - name: Lint
+        run: uv run ruff check .
+      - name: Unit and integration tests
+        run: uv run pytest -q
+      - name: Technical Alpha parser gate
+        run: |
+          uv run python scripts/generate_benchmark_corpus.py --output dist/technical-alpha-corpus
+          uv run python scripts/benchmark_parsers.py \
+            dist/technical-alpha-corpus \
+            --manifest dist/technical-alpha-corpus/manifest.json \
+            --output dist/technical-alpha-corpus/result.json
+      - name: Criteria fixture matrix
+        run: |
+          uv run python scripts/test_criteria_packs.py \
+            criteria-packs/org.ksecproof.dev-document-control/manifest.json \
+            criteria-packs/org.ksecproof.nis-cybersecurity-2026/manifest.json \
+            criteria-packs/org.ksecproof.isms-p-latest/manifest.json

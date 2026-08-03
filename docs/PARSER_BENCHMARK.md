@@ -89,6 +89,8 @@ The pinned sidecar commands are:
 KSECPROOF_RHWP_SHADOW_COMMAND="python scripts/rhwp_shadow.py"
 KSECPROOF_KORDOC_PDF_SHADOW_COMMAND="node scripts/kordoc_shadow.mjs"
 KSECPROOF_KORDOC_PACKAGE=/opt/kordoc-4.5.0
+# x86_64 Linux only, when the pinned rhwp wheel needs the bundled freetype ABI:
+KSECPROOF_SHADOW_LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libfreetype.so.6
 ```
 
 `rhwp_shadow.py` maps rhwp-python's `HwpDocument` IR and

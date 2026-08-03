@@ -3,8 +3,10 @@ from __future__ import annotations
 import shlex
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
+from ksecproof import parsers as parser_module
 from ksecproof.parsers import ParserRegistry
 
 from .helpers import hwpx_bytes, pdf_bytes
@@ -72,3 +74,31 @@ def test_pdf_shadow_divergence_is_a_quality_warning(monkeypatch, tmp_path: Path)
 
     assert artifact.ir is not None
     assert "PARSER_OUTPUT_DIVERGENCE" in {item.code for item in artifact.warnings}
+
+
+def test_shadow_parser_uses_explicit_preload_without_inheriting_host(monkeypatch) -> None:
+    data = hwpx_bytes("preload contract")
+    evidence_version_id = uuid4()
+    monkeypatch.delenv("KSECPROOF_RHWP_SHADOW_COMMAND", raising=False)
+    expected = ParserRegistry().parse(
+        data, evidence_version_id=evidence_version_id, file_name="sample.hwpx"
+    )
+    assert expected.ir is not None
+    captured: dict[str, str] = {}
+
+    def fake_run(*_args, **kwargs):
+        captured.update(kwargs["env"])
+        return SimpleNamespace(returncode=0, stdout=expected.ir.model_dump_json().encode())
+
+    monkeypatch.setenv("KSECPROOF_RHWP_SHADOW_COMMAND", "python shadow.py")
+    monkeypatch.setenv("LD_PRELOAD", "host-value")
+    monkeypatch.setenv("KSECPROOF_SHADOW_LD_PRELOAD", "approved-value")
+    monkeypatch.setattr(parser_module.subprocess, "run", fake_run)
+
+    artifact = ParserRegistry().parse(
+        data, evidence_version_id=evidence_version_id, file_name="sample.hwpx"
+    )
+
+    assert artifact.ir is not None
+    assert "SHADOW_PARSER_FAILED" not in {item.code for item in artifact.warnings}
+    assert captured["LD_PRELOAD"] == "approved-value"

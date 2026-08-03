@@ -1166,6 +1166,7 @@ def _run_shadow_parser(
             "KSECPROOF_KORDOC_PACKAGE",
             "KSECPROOF_KORDOC_UPSTREAM_COMMIT",
             "KSECPROOF_KORDOC_ARTIFACT_SHA256",
+            "KSECPROOF_SHADOW_LD_PRELOAD",
         }
         environment = {
             key: value
@@ -1174,6 +1175,11 @@ def _run_shadow_parser(
         }
         if evidence_version_id:
             environment["KSECPROOF_SHADOW_EVIDENCE_VERSION_ID"] = str(evidence_version_id)
+        # Some pinned Linux rhwp wheels require an administrator-selected
+        # libfreetype preload. Never inherit the host LD_PRELOAD wholesale.
+        preload = os.getenv("KSECPROOF_SHADOW_LD_PRELOAD", "").strip()
+        if preload:
+            environment["LD_PRELOAD"] = preload
         result = subprocess.run(
             shlex.split(command) + [str(input_path)],
             capture_output=True,

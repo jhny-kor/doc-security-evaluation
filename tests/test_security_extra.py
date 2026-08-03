@@ -450,6 +450,7 @@ def test_isolated_parser_worker_forwards_shadow_configuration(monkeypatch) -> No
     monkeypatch.setenv("KSECPROOF_KORDOC_PDF_SHADOW_COMMAND", "node shadow.mjs")
     monkeypatch.setenv("KSECPROOF_KORDOC_PACKAGE", "C:/K-SecProof/kordoc")
     monkeypatch.setenv("KSECPROOF_KORDOC_ARTIFACT_SHA256", "a" * 64)
+    monkeypatch.setenv("KSECPROOF_SHADOW_LD_PRELOAD", "C:/K-SecProof/libfreetype.dll")
     monkeypatch.setattr(service_module.subprocess, "run", fake_run)
 
     artifact = service_module.KSecProofService()._parse_evidence(
@@ -460,6 +461,7 @@ def test_isolated_parser_worker_forwards_shadow_configuration(monkeypatch) -> No
     assert captured["KSECPROOF_KORDOC_PDF_SHADOW_COMMAND"] == "node shadow.mjs"
     assert captured["KSECPROOF_KORDOC_PACKAGE"] == "C:/K-SecProof/kordoc"
     assert captured["KSECPROOF_KORDOC_ARTIFACT_SHA256"] == "a" * 64
+    assert captured["KSECPROOF_SHADOW_LD_PRELOAD"] == "C:/K-SecProof/libfreetype.dll"
 
 
 def test_audit_api_requires_audit_role_and_exposes_checkpoint(tmp_path) -> None:

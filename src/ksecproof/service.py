@@ -669,6 +669,9 @@ class KSecProofService:
                             "KSECPROOF_KORDOC_ARTIFACT_SHA256": os.getenv(
                                 "KSECPROOF_KORDOC_ARTIFACT_SHA256", ""
                             ),
+                            "KSECPROOF_SHADOW_LD_PRELOAD": os.getenv(
+                                "KSECPROOF_SHADOW_LD_PRELOAD", ""
+                            ),
                         },
                     )
                 finally:

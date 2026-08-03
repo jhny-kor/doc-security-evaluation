@@ -5,7 +5,10 @@ WORKDIR /worker
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 COPY criteria-packs ./criteria-packs
-RUN pip install --no-cache-dir . \
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y libexpat1 libfreetype6 \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir . \
     && useradd --create-home --uid 10001 parser \
     && mkdir -p /worker/input /worker/output \
     && chown -R parser:parser /worker

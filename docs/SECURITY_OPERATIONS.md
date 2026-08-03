@@ -12,6 +12,11 @@ receives a host path or credentials.
 
 The default HWP adapter is an in-process OLE/record parser. `KSECPROOF_RHWP_COMMAND` and `KSECPROOF_RHWP_SHADOW_COMMAND` are optional administrator-configured argv prefixes for the `rhwp_shadow.py` adapter; `KSECPROOF_KORDOC_PDF_SHADOW_COMMAND` is the corresponding PDF adapter. They are never executed through a shell. They remain absent by default, so cross-parser parity is still a release gate.
 
+On x86_64 Linux, the pinned rhwp wheel may require `libexpat1`, `libfreetype6`,
+and an administrator-selected `KSECPROOF_SHADOW_LD_PRELOAD` such as
+`/usr/lib/x86_64-linux-gnu/libfreetype.so.6`. Only this explicit preload is
+passed to the shadow child; the host `LD_PRELOAD` is never inherited.
+
 To run the isolated one-shot worker against an object already stored in the
 read-only object volume:
 
