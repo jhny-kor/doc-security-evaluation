@@ -21,7 +21,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from .auth import verify_password
-from .domain import AssessmentPeriod, Project, Verdict
+from .domain import Applicability, AssessmentPeriod, Project, Verdict
 from .frameworks import DEFAULT_FRAMEWORK_IDS
 from .safety import MAX_FILE_BYTES
 from .service import KSecProofService, ServiceError
@@ -47,6 +47,12 @@ class LoginRequest(BaseModel):
 class ReviewRequest(BaseModel):
     action: str
     final_verdict: Verdict
+    reason: str = Field(min_length=1, max_length=2_000)
+    applicability: Applicability | None = None
+
+
+class ApplicabilityRequest(BaseModel):
+    applicability: Applicability
     reason: str = Field(min_length=1, max_length=2_000)
 
 
@@ -561,6 +567,43 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             body.final_verdict.value,
             body.reason,
             role=role,
+            final_applicability=body.applicability.value if body.applicability else None,
+        )
+        if key:
+            app.state.service.store.idempotency[key] = decision
+            persist()
+        return decision.model_dump(mode="json")
+
+    @app.patch("/api/v1/control-assessments/{assessment_id}/applicability", status_code=201)
+    async def update_applicability(
+        request: Request,
+        assessment_id: UUID,
+        body: ApplicabilityRequest,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        if role not in {"reviewer", "admin"}:
+            raise ServiceError("FORBIDDEN", "검토자 역할이 필요합니다.", 403)
+        key = (
+            f"applicability:{assessment_id}:{user_id}:{idempotency_key}"
+            if idempotency_key
+            else None
+        )
+        if key and key in app.state.service.store.idempotency:
+            return app.state.service.store.idempotency[key].model_dump(mode="json")
+        item = app.state.service.store.assessments.get(assessment_id)
+        if not item:
+            raise ServiceError("NOT_FOUND", "평가를 찾을 수 없습니다.", 404)
+        run = app.state.service.store.runs[item.run_id]
+        app.state.service.assert_access(run.project_id, user_id, role=role)
+        decision = app.state.service.add_review(
+            assessment_id,
+            user_id,
+            "APPROVE",
+            item.verdict.value,
+            body.reason,
+            role=role,
+            final_applicability=body.applicability.value,
         )
         if key:
             app.state.service.store.idempotency[key] = decision
@@ -616,12 +659,19 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             raise ServiceError("NOT_FOUND", "보고서를 찾을 수 없습니다.", 404)
         user_id, role = current(request)
         app.state.service.assert_access(report.project_id, user_id, role=role)
+        if format not in {"json", "html", "pdf"}:
+            raise ServiceError("INVALID_FORMAT", "json, html, pdf만 지원합니다.", 400)
+        app.state.service.store.audit.append(
+            "REPORT_DOWNLOADED",
+            user_id,
+            {"report_id": str(report_id), "format": format},
+            report.project_id,
+        )
+        persist()
         if format == "json":
             return JSONResponse(report.json_content)
         if format == "html":
             return HTMLResponse(report.html_content)
-        if format != "pdf":
-            raise ServiceError("INVALID_FORMAT", "json, html, pdf만 지원합니다.", 400)
         return Response(
             report.pdf_content,
             media_type="application/pdf",

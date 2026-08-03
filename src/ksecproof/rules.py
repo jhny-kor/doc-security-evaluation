@@ -48,6 +48,11 @@ def _first(context: RuleContext, fact_type: str) -> ExtractedFact | None:
     return next((fact for fact in _facts(context) if fact.fact_type == fact_type), None)
 
 
+def _has_fact_conflict(candidates: list[ExtractedFact]) -> bool:
+    values = {str(item.normalized_value) for item in candidates}
+    return len(values) > 1 or any("FACT_CONFLICT" in item.ambiguity_codes for item in candidates)
+
+
 def _link(context: RuleContext, fact: ExtractedFact, control_id: str) -> EvidenceLink | None:
     # The fact carries a block id; resolve it against the original IR artifact.
     for version_id, bundle in context.facts.items():
@@ -264,7 +269,7 @@ def rule_effective_date(context: RuleContext) -> RuleResult:
             "시행일을 찾을 수 없습니다.",
             finding_type=FindingType.MISSING_FIELD,
         )
-    if any("FACT_CONFLICT" in fact.ambiguity_codes for fact in candidates):
+    if _has_fact_conflict(candidates):
         return _result(
             context,
             "R-DOC-002",
@@ -302,7 +307,7 @@ def rule_effective_date(context: RuleContext) -> RuleResult:
 def rule_approval(context: RuleContext) -> RuleResult:
     candidates = [fact for fact in _facts(context) if fact.fact_type == "approval_state"]
     approved = candidates[0] if candidates else None
-    if any("FACT_CONFLICT" in fact.ambiguity_codes for fact in candidates):
+    if _has_fact_conflict(candidates):
         return _result(
             context,
             "R-DOC-003",
@@ -328,7 +333,19 @@ def rule_approval(context: RuleContext) -> RuleResult:
 
 
 def rule_document_version(context: RuleContext) -> RuleResult:
-    version = _first(context, "document_version")
+    candidates = [fact for fact in _facts(context) if fact.fact_type == "document_version"]
+    version = candidates[0] if candidates else None
+    if _has_fact_conflict(candidates):
+        return _result(
+            context,
+            "R-DOC-004",
+            "UNDETERMINED",
+            "undetermined",
+            "문서 버전 후보가 충돌합니다.",
+            finding_type=FindingType.FACT_CONFLICT,
+            confidence_basis="AMBIGUOUS",
+            fact=version,
+        )
     if version:
         return _result(
             context, "R-DOC-004", "PASS", "pass", "문서 버전을 확인했습니다.", fact=version
@@ -497,8 +514,22 @@ def rule_evidence_period(context: RuleContext) -> RuleResult:
 
 
 def rule_frequency(context: RuleContext) -> RuleResult:
-    frequency = _first(context, "inspection_frequency")
+    frequency_candidates = [
+        fact for fact in _facts(context) if fact.fact_type == "inspection_frequency"
+    ]
+    frequency = frequency_candidates[0] if frequency_candidates else None
     inspections = [fact for fact in _facts(context) if fact.fact_type == "inspection_date"]
+    if _has_fact_conflict(frequency_candidates):
+        return _result(
+            context,
+            "R-XDOC-001",
+            "UNDETERMINED",
+            "undetermined",
+            "정책 주기 후보가 충돌합니다.",
+            finding_type=FindingType.FACT_CONFLICT,
+            confidence_basis="AMBIGUOUS",
+            fact=frequency,
+        )
     if not frequency or not inspections:
         return _result(
             context,
@@ -730,22 +761,40 @@ def assess_rules(
             finding_ids=[result.finding.finding_id] if result.finding else [],
             decision_confidence=confidence,
             proposal_reason=result.message,
+            reason_code=(
+                result.finding.finding_type.value
+                if result.status == "UNDETERMINED" and result.finding
+                else "RULE_PASS"
+                if result.status == "PASS"
+                else result.finding.finding_type.value
+                if result.finding
+                else None
+            ),
         )
-        # Enforce the invariant at creation time, with the deliberate exception
-        # that an undetermined/partial proposal may have no positive evidence.
+        if verdict == Verdict.PARTIAL and not result_link:
+            assessment.verdict = Verdict.UNDETERMINED
+            assessment.review_state = ReviewState.MANUAL_REVIEW_REQUIRED
+            assessment.decision_confidence = 0.0
+            assessment.reason_code = "PARTIAL_POSITIVE_EVIDENCE_MISSING"
+            assessment.proposal_reason = (
+                "부분 실패 근거는 있으나 긍정 근거 locator가 없어 자동 집계를 보류했습니다."
+            )
         if verdict == Verdict.COMPLIANT and not result_link:
             assessment.verdict = Verdict.UNDETERMINED
             assessment.review_state = ReviewState.MANUAL_REVIEW_REQUIRED
+            assessment.reason_code = "POSITIVE_EVIDENCE_MISSING"
+            assessment.proposal_reason = "준수 제안에 필요한 긍정 근거 locator가 없습니다."
         assessments.append(assessment)
     quality_result = next((item for item in results if item.rule_id == "R-QLT-001"), None)
     if quality_result and quality_result.status != "PASS":
         quality_finding_id = quality_result.finding.finding_id if quality_result.finding else None
         for assessment in assessments:
-            if assessment.verdict != Verdict.COMPLIANT:
+            if assessment.review_state != ReviewState.SYSTEM_PROPOSED:
                 continue
             assessment.verdict = Verdict.UNDETERMINED
             assessment.review_state = ReviewState.MANUAL_REVIEW_REQUIRED
             assessment.decision_confidence = 0.0
+            assessment.reason_code = "QUALITY_GATE_FAILED"
             assessment.proposal_reason = (
                 f"품질 게이트가 통과되지 않아 자동 충족 제안을 보류했습니다: "
                 f"{quality_result.message}"

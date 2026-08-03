@@ -192,8 +192,11 @@ def build_report(
                 "framework_id": item.framework_id,
                 "verdict": item.verdict,
                 "review_state": item.review_state,
+                "applicability": item.applicability,
                 "finding_ids": [str(value) for value in item.finding_ids],
+                "evidence_link_ids": [str(value) for value in item.evidence_link_ids],
                 "proposal_reason": item.proposal_reason,
+                "reason_code": item.reason_code,
             }
             for item in assessments
         ],
@@ -261,7 +264,7 @@ def build_report(
                 "<tr>"
                 f"<td>{html.escape(display_name)}</td>"
                 "<td>-</td><td>공식 실행 기준팩 미등록</td><td>-</td>"
-                "<td>UNMEASURED</td><td>-</td></tr>"
+                "<td>-</td><td>UNMEASURED</td><td>-</td></tr>"
             )
             continue
         for criterion in criteria:
@@ -274,6 +277,7 @@ def build_report(
                 f"<td>{html.escape(str(criterion.get('control_id', '')))}</td>"
                 f"<td>{html.escape(str(criterion.get('name', '')))}</td>"
                 f"<td>{'필수' if criterion.get('required') else '선택'}</td>"
+                f"<td>{html.escape(str(item.get('applicability', 'APPLICABLE')))}</td>"
                 f"<td>{html.escape(str(item.get('verdict', 'UNMEASURED')))}</td>"
                 f"<td>{html.escape(str(item.get('review_state', '-')))}</td>"
                 "</tr>"
@@ -289,7 +293,7 @@ def build_report(
         f"<pre>{framework_html}</pre>"
         "<h2>기준별 기준표</h2>"
         "<table><thead><tr><th>기준</th><th>기준 ID</th><th>기준명</th>"
-        f"<th>적용</th><th>판정</th><th>검토상태</th></tr></thead><tbody>{criteria_html}</tbody></table>"
+        f"<th>요구</th><th>적용성</th><th>판정</th><th>검토상태</th></tr></thead><tbody>{criteria_html}</tbody></table>"
         "<table><thead><tr><th>Framework</th><th>Control</th><th>Verdict</th>"
         f"<th>Review</th></tr></thead><tbody>{rows}</tbody></table>"
         "<h2>Findings</h2><table><thead><tr><th>ID</th><th>Type</th>"

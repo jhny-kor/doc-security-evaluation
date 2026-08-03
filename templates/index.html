@@ -100,7 +100,7 @@
       .control-title { display: flex; justify-content: space-between; gap: .6rem; align-items: start; }
       .control-title code { color: var(--muted); font-size: .78rem; }
       .control-row p { margin: .3rem 0 0; color: var(--muted); font-size: .88rem; }
-      .review-form { display: grid; grid-template-columns: minmax(130px, .3fr) 1fr auto; gap: .45rem; align-items: start; margin-top: .6rem; }
+      .review-form { display: grid; grid-template-columns: minmax(130px, .3fr) minmax(130px, .3fr) 1fr auto; gap: .45rem; align-items: start; margin-top: .6rem; }
       .review-form textarea { min-height: 2.6rem; }
       .review-form button { padding: .5rem .7rem; font-size: .86rem; }
       .subpanel { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
@@ -384,10 +384,13 @@
         const select = document.createElement('select');
         for (const value of ['COMPLIANT', 'PARTIAL', 'NON_COMPLIANT', 'UNDETERMINED']) { const option = document.createElement('option'); option.value = value; option.textContent = verdictLabel(value); select.append(option); }
         select.value = ['COMPLIANT', 'PARTIAL', 'NON_COMPLIANT', 'UNDETERMINED'].includes(item.verdict) ? item.verdict : 'UNDETERMINED';
+        const applicability = document.createElement('select');
+        for (const value of ['APPLICABLE', 'NOT_APPLICABLE', 'OUT_OF_SCOPE', 'UNDECIDED']) { const option = document.createElement('option'); option.value = value; option.textContent = value; applicability.append(option); }
+        applicability.value = item.applicability || 'APPLICABLE';
         const reason = document.createElement('textarea'); reason.required = true; reason.placeholder = '검토 사유'; reason.maxLength = 2000;
         const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = '검토 결정 추가';
-        form.append(select, reason, submit);
-        form.addEventListener('submit', async (event) => { event.preventDefault(); submit.disabled = true; try { await api(`/api/v1/control-assessments/${item.assessment_id}/review-decisions`, jsonOptions('POST', { action: 'OVERRIDE', final_verdict: select.value, reason: reason.value })); await refresh(); } catch (error) { setStatus('run-status', error.message, 'error'); } finally { submit.disabled = false; } });
+        form.append(select, applicability, reason, submit);
+        form.addEventListener('submit', async (event) => { event.preventDefault(); submit.disabled = true; try { await api(`/api/v1/control-assessments/${item.assessment_id}/review-decisions`, jsonOptions('POST', { action: 'OVERRIDE', final_verdict: select.value, applicability: applicability.value, reason: reason.value })); await refresh(); } catch (error) { setStatus('run-status', error.message, 'error'); } finally { submit.disabled = false; } });
         card.append(form);
       }
 
@@ -398,7 +401,7 @@
           const heading = element('div'); heading.append(element('strong', '', item.name || item.control_id)); heading.append(element('div', '', item.control_id));
           title.append(heading, element('span', pillClass(item.verdict), verdictLabel(item.verdict)));
           card.append(title);
-          card.append(element('p', '', `${item.review_state || 'SYSTEM_PROPOSED'} · ${item.proposal_reason || '판정 사유 없음'}`));
+          card.append(element('p', '', `${item.applicability || 'APPLICABLE'} · ${item.review_state || 'SYSTEM_PROPOSED'} · ${item.proposal_reason || '판정 사유 없음'}`));
           appendReviewForm(card, item, refresh); root.append(card);
         }
       }
@@ -410,7 +413,7 @@
         const wrap = element('div', 'criteria-table-wrap');
         const table = document.createElement('table'); table.className = 'criteria-table';
         const head = document.createElement('thead'); const headRow = document.createElement('tr');
-        for (const label of ['기준 ID', '기준명', '적용', '판정', '검토상태·설명']) { const cell = document.createElement('th'); cell.textContent = label; headRow.append(cell); }
+        for (const label of ['기준 ID', '기준명', '요구', '적용성', '판정', '검토상태·설명']) { const cell = document.createElement('th'); cell.textContent = label; headRow.append(cell); }
         head.append(headRow); table.append(head);
         const body = document.createElement('tbody');
         for (const criterion of rows) {
@@ -419,6 +422,7 @@
           const id = document.createElement('td'); id.textContent = criterion.control_id; row.append(id);
           const name = document.createElement('td'); name.textContent = criterion.name || '-'; row.append(name);
           const required = document.createElement('td'); required.textContent = criterion.required ? '필수' : '선택'; row.append(required);
+          const applicability = document.createElement('td'); applicability.textContent = item.selected === false ? 'OUT_OF_SCOPE' : (control?.applicability || 'APPLICABLE'); row.append(applicability);
           const verdictValue = item.selected === false ? 'OUT_OF_SCOPE' : (control?.verdict || 'UNMEASURED');
           const verdict = document.createElement('td'); verdict.append(element('span', pillClass(verdictValue), verdictLabel(verdictValue))); row.append(verdict);
           const detail = element('td', 'criteria-detail');

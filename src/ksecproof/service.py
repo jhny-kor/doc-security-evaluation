@@ -231,6 +231,9 @@ class KSecProofService:
                             "name": control.get("name", ""),
                             "required": bool(control.get("required", False)),
                             "verdict": assessment.verdict.value if assessment else "UNMEASURED",
+                            "applicability": assessment.applicability.value
+                            if assessment
+                            else ("APPLICABLE" if selected else "OUT_OF_SCOPE"),
                             "review_state": assessment.review_state.value
                             if assessment
                             else "MANUAL_REVIEW_REQUIRED",
@@ -902,9 +905,13 @@ class KSecProofService:
                 }
                 for _framework_id, pack in loaded_packs
             ],
-            frameworks=self.framework_catalog(),
+            frameworks=[
+                item
+                for item in self.framework_catalog()
+                if item["framework_id"] in project.framework_ids
+            ],
             application_hash=_file_set_hash(Path(__file__).resolve().parent, (".py",)),
-            db_schema_version=getattr(self.store, "schema_version", "003"),
+            db_schema_version=getattr(self.store, "schema_version", "004"),
             db_schema_hash=_file_set_hash(schema_root, (".sql",)),
             parsers=parser_meta,
             fact_extractors=[
@@ -951,6 +958,7 @@ class KSecProofService:
         reason: str,
         *,
         role: str = "reviewer",
+        final_applicability: str | None = None,
     ) -> ReviewDecision:
         if assessment_id not in self.store.assessments:
             raise ServiceError("NOT_FOUND", "평가를 찾을 수 없습니다.", 404)
@@ -958,6 +966,7 @@ class KSecProofService:
         run = self.store.runs.get(assessment.run_id)
         if not run:
             raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
+        project = self.store.get_project(run.project_id)
         self.assert_access(run.project_id, reviewer_id, role=role)
         if action not in {"APPROVE", "OVERRIDE"}:
             raise ServiceError("INVALID_REVIEW_ACTION", "APPROVE 또는 OVERRIDE만 지원합니다.", 400)
@@ -980,12 +989,39 @@ class KSecProofService:
                 "NON_COMPLIANT 검토 결정에는 Finding이 필요합니다.",
                 409,
             )
+        if final_applicability not in {
+            None,
+            "APPLICABLE",
+            "NOT_APPLICABLE",
+            "OUT_OF_SCOPE",
+            "UNDECIDED",
+        }:
+            raise ServiceError("INVALID_APPLICABILITY", "지원하지 않는 적용성 상태입니다.", 400)
+        if final_applicability in {"NOT_APPLICABLE", "OUT_OF_SCOPE"} and not reason.strip():
+            raise ServiceError(
+                "APPLICABILITY_REASON_REQUIRED",
+                "비적용 또는 범위 밖 판정에는 사유가 필요합니다.",
+                409,
+            )
+        if final_applicability == "NOT_APPLICABLE" and (
+            not related_links or any(not self._locator_replays(link) for link in related_links)
+        ):
+            raise ServiceError(
+                "APPLICABILITY_EVIDENCE_REQUIRED",
+                "비적용 판정에는 근거 EvidenceLink가 필요합니다.",
+                409,
+            )
+        if final_applicability == "OUT_OF_SCOPE" and not project.scope_statement.strip():
+            raise ServiceError(
+                "APPLICABILITY_SCOPE_REQUIRED", "범위 밖 판정을 확인할 수 없습니다.", 409
+            )
         decision = ReviewDecision(
             assessment_id=assessment_id,
             reviewer_id=reviewer_id,
             action=action,
             final_verdict=final_verdict,
             reason=reason,
+            final_applicability=final_applicability,  # type: ignore[arg-type]
         )  # type: ignore[arg-type]
         self.store.reviews[decision.decision_id] = decision
         self.store.audit.append(
@@ -1068,6 +1104,20 @@ class KSecProofService:
                         "COMPLIANT 보고서에는 원본 IR로 재생 가능한 근거 위치가 필요합니다.",
                         409,
                     )
+                if assessment.applicability.value == "UNDECIDED":
+                    raise ServiceError(
+                        "APPLICABILITY_REVIEW_REQUIRED",
+                        "적용성이 확정되지 않은 통제는 보고서에 포함할 수 없습니다.",
+                        409,
+                    )
+                if assessment.applicability.value == "NOT_APPLICABLE":
+                    decision = self.store.reviews.get(assessment.review_decision_id)
+                    if not decision or not decision.reason.strip() or not related_links:
+                        raise ServiceError(
+                            "APPLICABILITY_EVIDENCE_REQUIRED",
+                            "비적용 통제에는 승인·사유·근거가 필요합니다.",
+                            409,
+                        )
                 assessment.assert_invariants(
                     findings,
                     related_links,

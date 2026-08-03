@@ -89,6 +89,22 @@ def test_upload_run_review_and_report_vertical_slice(tmp_path) -> None:
         json={"action": "APPROVE", "final_verdict": "COMPLIANT", "reason": "manual check"},
     )
     assert approved.status_code == 201, approved.text
+    applicability = client.patch(
+        f"/api/v1/control-assessments/{assessment_id}/applicability",
+        headers={"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"},
+        json={
+            "applicability": "NOT_APPLICABLE",
+            "reason": "이 통제는 평가 범위 밖의 시스템입니다.",
+        },
+    )
+    assert applicability.status_code == 201, applicability.text
+    assert applicability.json()["final_applicability"] == "NOT_APPLICABLE"
+    current_assessment = client.get(
+        f"/api/v1/control-assessments/{assessment_id}",
+        headers={"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"},
+    )
+    assert current_assessment.status_code == 200
+    assert current_assessment.json()["applicability"] == "NOT_APPLICABLE"
     final = client.post(
         f"/api/v1/projects/{project_id}/reports?run_id={run_id}&report_state=FINAL_INTERNAL",
         headers={"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"},
@@ -106,6 +122,11 @@ def test_upload_run_review_and_report_vertical_slice(tmp_path) -> None:
     )
     assert download.status_code == 200
     assert download.content.startswith(b"%PDF-")
+    assert any(
+        event.event_type == "REPORT_DOWNLOADED"
+        and event.payload["report_id"] == report_id
+        for event in service_app.state.service.store.audit.events
+    )
 
 
 def test_index_uses_server_rendered_template() -> None:

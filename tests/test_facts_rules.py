@@ -214,3 +214,26 @@ def test_document_evidence_operator_returns_status_and_locator() -> None:
     assert assessments[0].verdict == Verdict.COMPLIANT
     assert links and links[0].locator.points_to_source()
     assert not findings
+
+
+def test_conflicting_document_versions_are_not_silently_selected() -> None:
+    evidence_id = uuid4()
+    artifact = ParserRegistry().parse(
+        hwpx_bytes("정책", "버전 1.0", "버전 2.0"),
+        evidence_version_id=evidence_id,
+        file_name="conflict.hwpx",
+    )
+    assert artifact.ir
+    context = RuleContext(
+        run_id=uuid4(),
+        assessment_period=AssessmentPeriod(start=date(2025, 1, 1), end=date(2025, 12, 31)),
+        evidence_versions=[],
+        artifacts={evidence_id: artifact},
+        facts={evidence_id: extract_facts(artifact.ir)},
+    )
+
+    assessments, findings, _links, results = assess_rules(context, rule_ids=["R-DOC-004"])
+
+    assert results[0].status == "UNDETERMINED"
+    assert findings[0].finding_type.value == "FACT_CONFLICT"
+    assert assessments[0].reason_code == "FACT_CONFLICT"

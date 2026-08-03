@@ -25,6 +25,7 @@ from .domain import (
     Project,
     ReportSnapshot,
     ReviewDecision,
+    ReviewState,
 )
 
 
@@ -132,9 +133,10 @@ class MemoryStore:
         return assessment.model_copy(
             update={
                 "verdict": review.final_verdict,
-                "review_state": "REVIEW_APPROVED"
+                "applicability": review.final_applicability or assessment.applicability,
+                "review_state": ReviewState.REVIEW_APPROVED
                 if review.action == "APPROVE"
-                else "REVIEW_OVERRIDDEN",
+                else ReviewState.REVIEW_OVERRIDDEN,
                 "review_decision_id": review.decision_id,
             }
         )

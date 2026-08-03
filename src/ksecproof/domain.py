@@ -292,16 +292,47 @@ class ControlAssessment(StrictModel):
     decision_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     review_decision_id: UUID | None = None
     proposal_reason: str = ""
+    reason_code: str | None = Field(default=None, min_length=1)
 
     def assert_invariants(self, findings: list[Finding], links: list[EvidenceLink]) -> None:
         related_findings = [item for item in findings if item.finding_id in self.finding_ids]
         related_links = [item for item in links if item.link_id in self.evidence_link_ids]
-        if self.verdict == Verdict.COMPLIANT and (
-            not related_links or any(not item.locator.points_to_source() for item in related_links)
-        ):
+        valid_links = [item for item in related_links if item.locator.points_to_source()]
+        supporting_links = [item for item in valid_links if item.relation == "SUPPORTS"]
+        if self.verdict == Verdict.COMPLIANT and not supporting_links:
             raise ValueError("COMPLIANT requires a valid EvidenceLink locator")
-        if self.verdict == Verdict.NON_COMPLIANT and not related_findings:
-            raise ValueError("NON_COMPLIANT requires a Finding")
+        if self.verdict == Verdict.PARTIAL and (not supporting_links or not related_findings):
+            raise ValueError("PARTIAL requires positive evidence and a gap Finding")
+        if self.verdict == Verdict.NON_COMPLIANT and not any(
+            item.requirement_status == "fail"
+            or item.finding_type
+            in {
+                FindingType.CONTROL_FAILURE,
+                FindingType.MISSING_EVIDENCE,
+                FindingType.MISSING_EXECUTION_RESULT,
+            }
+            for item in related_findings
+        ):
+            raise ValueError("NON_COMPLIANT requires a missing requirement or negative evidence")
+        if self.verdict == Verdict.UNDETERMINED and not self.reason_code:
+            raise ValueError("UNDETERMINED requires a reason code")
+        if self.applicability in {Applicability.NOT_APPLICABLE, Applicability.OUT_OF_SCOPE} and (
+            self.review_state not in {ReviewState.REVIEW_APPROVED, ReviewState.REVIEW_OVERRIDDEN}
+            or self.review_decision_id is None
+        ):
+            raise ValueError("non-applicable assessment requires an approved review decision")
+        if self.review_state == ReviewState.SYSTEM_PROPOSED and any(
+            item.finding_type
+            in {
+                FindingType.PARSER_WARNING,
+                FindingType.PARSER_DIVERGENCE,
+                FindingType.INVALID_LOCATOR,
+                FindingType.OCR_REQUIRED,
+                FindingType.INVALID_QUOTE,
+            }
+            for item in related_findings
+        ):
+            raise ValueError("parser quality errors cannot remain SYSTEM_PROPOSED")
         if self.review_state in {ReviewState.REVIEW_APPROVED, ReviewState.REVIEW_OVERRIDDEN}:
             if self.review_decision_id is None:
                 raise ValueError("reviewed assessment requires ReviewDecision")
@@ -314,6 +345,7 @@ class ReviewDecision(StrictModel):
     action: Literal["APPROVE", "OVERRIDE"]
     final_verdict: Verdict
     reason: str = Field(min_length=1)
+    final_applicability: Applicability | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
 
