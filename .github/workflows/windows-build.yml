@@ -43,7 +43,12 @@ jobs:
                 $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8765/api/v1/frameworks"
                 if ($response.StatusCode -eq 200) {
                   $payload = $response.Content | ConvertFrom-Json
-                  if (@($payload.items).Count -lt 3) { throw "Bundled framework catalog is incomplete." }
+                  $frameworkIds = @($payload.items | ForEach-Object { $_.framework_id })
+                  if ($frameworkIds.Count -ne 2 -or
+                      $frameworkIds -notcontains "nis-cybersecurity-2026" -or
+                      $frameworkIds -notcontains "isms-p-latest") {
+                    throw "Bundled framework catalog is incomplete."
+                  }
                   $ready = $true
                   break
                 }
