@@ -14,10 +14,34 @@ from pathlib import Path
 
 import uvicorn
 
+CRITERIA_PACK_RELATIVE = Path(
+    "criteria-packs/org.ksecproof.dev-document-control/manifest.json"
+)
+
+
+def _resource_candidates() -> list[Path]:
+    candidates: list[Path] = []
+    frozen_root = getattr(sys, "_MEIPASS", None)
+    if frozen_root:
+        candidates.extend([Path(frozen_root), Path(frozen_root).parent])
+    executable = getattr(sys, "executable", None)
+    if executable:
+        executable_root = Path(executable).resolve().parent
+        candidates.extend([executable_root / "_internal", executable_root])
+    candidates.append(Path(__file__).resolve().parents[2])
+    unique: list[Path] = []
+    for candidate in candidates:
+        if candidate not in unique:
+            unique.append(candidate)
+    return unique
+
 
 def resource_root() -> Path:
-    frozen_root = getattr(sys, "_MEIPASS", None)
-    return Path(frozen_root) if frozen_root else Path(__file__).resolve().parents[2]
+    candidates = _resource_candidates()
+    for candidate in candidates:
+        if (candidate / CRITERIA_PACK_RELATIVE).is_file():
+            return candidate
+    return candidates[0]
 
 
 def data_root() -> Path:
@@ -74,17 +98,22 @@ def configure_environment(root: Path) -> None:
         pass
     load_config(root / "config.env")
     if os.name == "nt":
-        load_config(Path(os.getenv("PROGRAMDATA", r"C:\ProgramData")) / "K-SecProof/config.env")
+        load_config(
+            Path(os.getenv("PROGRAMDATA", r"C:\ProgramData")) / "K-SecProof/config.env"
+        )
     packaged_root = resource_root()
+    packaged_criteria = packaged_root / CRITERIA_PACK_RELATIVE
+    if not packaged_criteria.is_file():
+        raise RuntimeError(f"bundled criteria pack is missing: {packaged_criteria}")
+    configured_criteria = os.getenv("KSECPROOF_CRITERIA_PACK")
+    if not configured_criteria or not Path(configured_criteria).is_file():
+        os.environ["KSECPROOF_CRITERIA_PACK"] = str(packaged_criteria)
     os.environ.setdefault("KSECPROOF_ENV", "development")
     os.environ.setdefault("KSECPROOF_STORE", "sqlite")
     os.environ.setdefault("KSECPROOF_DATA_ROOT", str(root))
     os.environ.setdefault("KSECPROOF_SQLITE_PATH", str(root / "ksecproof.sqlite3"))
     os.environ.setdefault("KSECPROOF_OBJECT_ROOT", str(root / "objects"))
-    os.environ.setdefault(
-        "KSECPROOF_CRITERIA_PACK",
-        str(packaged_root / "criteria-packs/org.ksecproof.dev-document-control/manifest.json"),
-    )
+    os.environ.setdefault("KSECPROOF_CRITERIA_PACK", str(packaged_criteria))
     os.environ.setdefault("KSECPROOF_SCHEMA_ROOT", str(packaged_root / "migrations"))
     os.environ.setdefault("KSECPROOF_TEMPLATE_ROOT", str(packaged_root / "templates"))
     os.environ.setdefault(

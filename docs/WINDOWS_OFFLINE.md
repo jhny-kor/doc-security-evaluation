@@ -38,6 +38,8 @@ Python 3.12·3.13·3.14 중 하나를 특정 경로에 설치했지만 `py`가 �
 .\scripts\build_windows.ps1 -PythonPath "C:\Users\사용자명\AppData\Local\Programs\Python\Python314\python.exe"
 ```
 
+설치 후 `SQLite local persistence could not be initialized`와 함께 `criteria.py`의 `FileNotFoundError`가 나오면 기준팩이 포함되지 않은 이전 번들입니다. 최신 저장소를 다시 받아 설치파일을 재생성하고, EXE 하나만 복사하지 말고 설치파일로 전체 번들을 설치한다.
+
 결과물은 `dist\windows`에 생성된다.
 
 - `K-SecProof-Setup-0.1.0.exe`: 설치파일

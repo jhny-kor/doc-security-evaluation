@@ -145,8 +145,16 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 New-Item -ItemType Directory -Force -Path $build | Out-Null
 & $venvPython -m PyInstaller packaging\windows\ksecproof.spec --noconfirm --clean --distpath $dist --workpath $build
 Copy-Item packaging\windows\config.example.env (Join-Path $dist "config.example.env") -Force
+$bundleRoot = Join-Path $dist "K-SecProof"
+$criteriaCandidates = @(
+    (Join-Path $bundleRoot "_internal\criteria-packs\org.ksecproof.dev-document-control\manifest.json"),
+    (Join-Path $bundleRoot "criteria-packs\org.ksecproof.dev-document-control\manifest.json")
+)
+if (-not ($criteriaCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })) {
+    throw "PyInstaller bundle is missing the development criteria pack manifest."
+}
 
-& $venvPython scripts\windows_bundle_manifest.py --root (Join-Path $dist "K-SecProof") --output $dist
+& $venvPython scripts\windows_bundle_manifest.py --root $bundleRoot --output $dist
 & $venvPython scripts\generate_supply_chain.py --output (Join-Path $dist "supply-chain")
 
 if (-not $SkipInstaller) {
