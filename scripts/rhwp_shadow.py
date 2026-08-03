@@ -60,6 +60,11 @@ def _provenance(item: Any) -> tuple[int, int, int | None, int | None]:
     )
 
 
+def _package_version() -> str:
+    value = getattr(rhwp, "version", "unknown")
+    return str(value() if callable(value) else value)
+
+
 def _locator(
     item: Any,
     *,
@@ -152,7 +157,7 @@ def build_ir(path: Path) -> Any:
     if file_type not in {"hwp", "hwpx"}:
         raise ValueError(f"rhwp shadow only supports HWP/HWPX, got {file_type}")
     evidence_id = UUID(os.getenv("KSECPROOF_SHADOW_EVIDENCE_VERSION_ID", str(uuid4())))
-    parser_version = str(getattr(rhwp, "version", "unknown"))
+    parser_version = _package_version()
     upstream_commit = os.getenv("KSECPROOF_RHWP_UPSTREAM_COMMIT")
     artifact_sha256 = os.getenv("KSECPROOF_RHWP_ARTIFACT_SHA256")
     document = rhwp.parse(str(path)).to_ir()

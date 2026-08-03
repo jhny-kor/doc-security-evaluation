@@ -161,23 +161,94 @@ def _hwp_bytes(index: int) -> bytes:
 
 def _hwpx_bytes(index: int) -> bytes:
     text = f"DOC-{index:02d} SECURITY-{index:02d}"
-    table = (
-        f"<hp:tbl><hp:tr><hp:tc><hp:p><hp:t>TYPE-{index:02d}</hp:t></hp:p></hp:tc>"
-        f"<hp:tc><hp:p><hp:t>PASS-{index:02d}</hp:t></hp:p></hp:tc></hp:tr></hp:tbl>"
+    namespaces = (
+        'xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" '
+        'xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" '
+        'xmlns:hp10="http://www.hancom.co.kr/hwpml/2016/paragraph" '
+        'xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" '
+        'xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" '
+        'xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" '
+        'xmlns:hhs="http://www.hancom.co.kr/hwpml/2011/history" '
+        'xmlns:hm="http://www.hancom.co.kr/hwpml/2011/master-page" '
+        'xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:opf="http://www.idpf.org/2007/opf/" '
+        'xmlns:ooxmlchart="http://www.hancom.co.kr/hwpml/2016/ooxmlchart" '
+        'xmlns:hwpunitchar="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar" '
+        'xmlns:epub="http://www.idpf.org/2007/ops" '
+        'xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"'
     )
-    section = (
-        "<hp:section xmlns:hp='urn:hancom:hwpx'><hp:body>"
-        f"<hp:p><hp:t>{escape(text)}</hp:t></hp:p>{table}"
-        "</hp:body></hp:section>"
-    ).encode()
+    header = f'''<?xml version="1.0" encoding="UTF-8"?>
+<hh:head {namespaces} version="1.2" secCnt="1">
+  <hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>
+  <hh:refList>
+    <hh:fontfaces itemCnt="0"/>
+    <hh:borderFills itemCnt="0"/>
+    <hh:charProperties itemCnt="1">
+      <hh:charPr id="0" height="1000" textColor="#000000" shadeColor="none"
+        useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="0"/>
+    </hh:charProperties>
+    <hh:paraProperties itemCnt="1">
+      <hh:paraPr id="0" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1"/>
+    </hh:paraProperties>
+    <hh:styles itemCnt="0"/>
+  </hh:refList>
+</hh:head>'''
+    table = (
+        '<hp:tbl id="1" rowCnt="1" colCnt="2">'
+        '<hp:tr>'
+        '<hp:tc><hp:subList><hp:p id="0" paraPrIDRef="0" styleIDRef="0">'
+        '<hp:run charPrIDRef="0"><hp:t>'
+        f"TYPE-{index:02d}"
+        '</hp:t></hp:run></hp:p></hp:subList>'
+        '<hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>'
+        '<hp:tc><hp:subList><hp:p id="0" paraPrIDRef="0" styleIDRef="0">'
+        '<hp:run charPrIDRef="0"><hp:t>'
+        f"PASS-{index:02d}"
+        '</hp:t></hp:run></hp:p></hp:subList>'
+        '<hp:cellAddr colAddr="1" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>'
+        '</hp:tr></hp:tbl>'
+    )
+    section = f'''<?xml version="1.0" encoding="UTF-8"?>
+<hs:sec {namespaces}>
+  <hp:p id="0" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">
+    <hp:run charPrIDRef="0"><hp:t>{escape(text)}</hp:t></hp:run>
+  </hp:p>
+  <hp:p id="1" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">
+    <hp:run charPrIDRef="0">{table}</hp:run>
+  </hp:p>
+</hs:sec>'''
+    content_hpf = f'''<?xml version="1.0" encoding="UTF-8"?>
+<opf:package {namespaces} version="1.0" unique-identifier="" id="">
+  <opf:metadata><opf:title/><opf:language>ko</opf:language></opf:metadata>
+  <opf:manifest>
+    <opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>
+    <opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>
+  </opf:manifest>
+  <opf:spine><opf:itemref idref="section0" linear="yes"/></opf:spine>
+</opf:package>'''
+    container = '''<?xml version="1.0" encoding="UTF-8"?>
+<ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container">
+  <ocf:rootfiles>
+    <ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/>
+  </ocf:rootfiles>
+</ocf:container>'''
+    files = (
+        ("mimetype", b"application/hwp+zip"),
+        ("settings.xml", b"<settings/>"),
+        ("version.xml", b"<version/>"),
+        ("Contents/content.hpf", content_hpf.encode()),
+        ("Contents/header.xml", header.encode()),
+        ("Contents/section0.xml", section.encode()),
+        ("META-INF/container.rdf", b"<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>"),
+        ("META-INF/container.xml", container.encode()),
+        ("META-INF/manifest.xml", b"<manifest/>"),
+    )
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, content in (
-            ("Contents/content.hpf", b"<opf:package xmlns:opf='urn:opf'/>") ,
-            ("Contents/section0.xml", section),
-        ):
+        for name, content in files:
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED if name == "mimetype" else zipfile.ZIP_DEFLATED
             archive.writestr(info, content)
     return output.getvalue()
 

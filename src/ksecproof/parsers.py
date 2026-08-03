@@ -15,7 +15,7 @@ import zipfile
 import zlib
 from collections import Counter
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from defusedxml import ElementTree as SafeET
@@ -441,7 +441,36 @@ class HwpxAdapter:
                 continue
             if id(element) in table_descendants:
                 continue
-            text = normalize_text("".join(element.itertext()))
+            has_table = any(
+                str(item.tag).rsplit("}", 1)[-1].lower() in {"tbl", "table"}
+                for item in element.iter()
+                if item is not element
+            )
+            if has_table:
+                # HWPX stores a table inside the paragraph/run that anchors it.
+                # Do not emit the table text a second time as a paragraph; retain
+                # only text nodes outside the table subtree.
+                text_parts: list[str] = []
+
+                def collect_text(
+                    item: Any,
+                    parts: list[str],
+                    *,
+                    inside_table: bool = False,
+                ) -> None:
+                    item_tag = str(item.tag).rsplit("}", 1)[-1].lower()
+                    current_inside_table = inside_table or item_tag in {"tbl", "table"}
+                    if not current_inside_table and item.text:
+                        parts.append(item.text)
+                    for child in item:
+                        collect_text(child, parts, inside_table=current_inside_table)
+                        if not current_inside_table and child.tail:
+                            parts.append(child.tail)
+
+                collect_text(element, text_parts)
+                text = normalize_text("".join(text_parts))
+            else:
+                text = normalize_text("".join(element.itertext()))
             if not text:
                 continue
             order = len(blocks)
