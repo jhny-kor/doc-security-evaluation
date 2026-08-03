@@ -3,7 +3,7 @@ name = "ksecproof"
 version = "0.1.0"
 description = "K-SecProof rules-centered document evidence pre-check Technical Alpha"
 readme = "README.md"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.12,<3.15"
 dependencies = [
   "cryptography>=44,<47",
   "defusedxml>=0.7.1,<0.8",

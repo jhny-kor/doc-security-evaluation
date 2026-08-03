@@ -12,7 +12,7 @@ if ($env:OS -ne "Windows_NT") {
     throw "Run this script on an internet-connected Windows x86_64 computer."
 }
 
-function Get-Python312Info {
+function Get-SupportedPythonInfo {
     param(
         [Parameter(Mandatory = $true)]
         [string]$Command,
@@ -26,7 +26,7 @@ function Get-Python312Info {
     } catch {
         return $null
     }
-    if ($exitCode -eq 0 -and $probe -match "^Python 3\.12\.") {
+    if ($exitCode -eq 0 -and $probe -match "^Python 3\.(12|13|14)\.") {
         return [pscustomobject]@{
             Command = $Command
             Prefix = $Prefix
@@ -36,7 +36,7 @@ function Get-Python312Info {
     return $null
 }
 
-function Find-Python312 {
+function Find-SupportedPython {
     param(
         [string]$RequestedPath,
         [switch]$AllowInstall
@@ -46,42 +46,46 @@ function Find-Python312 {
             throw "PythonPath does not exist: $RequestedPath"
         }
         $resolvedPath = (Resolve-Path -LiteralPath $RequestedPath).Path
-        $info = Get-Python312Info -Command $resolvedPath
+        $info = Get-SupportedPythonInfo -Command $resolvedPath
         if ($info) {
             return $info
         }
-        throw "PythonPath is not a working Python 3.12 executable: $resolvedPath"
+        throw "PythonPath is not a supported Python 3.12, 3.13, or 3.14 executable: $resolvedPath"
     }
 
     $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
     if ($pyLauncher) {
-        $info = Get-Python312Info -Command "py" -Prefix @("-3.12")
-        if ($info) {
-            return $info
+        foreach ($version in @("3.14", "3.13", "3.12")) {
+            $info = Get-SupportedPythonInfo -Command "py" -Prefix @("-$version")
+            if ($info) {
+                return $info
+            }
         }
     }
 
     $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
     if ($pythonCommand) {
-        $info = Get-Python312Info -Command "python"
+        $info = Get-SupportedPythonInfo -Command "python"
         if ($info) {
             return $info
         }
     }
 
     $knownPaths = @()
-    if ($env:LOCALAPPDATA) {
-        $knownPaths += Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe"
-    }
-    if ($env:ProgramFiles) {
-        $knownPaths += Join-Path $env:ProgramFiles "Python312\python.exe"
-    }
-    if (${env:ProgramFiles(x86)}) {
-        $knownPaths += Join-Path ${env:ProgramFiles(x86)} "Python312\python.exe"
+    foreach ($version in @("312", "313", "314")) {
+        if ($env:LOCALAPPDATA) {
+            $knownPaths += Join-Path $env:LOCALAPPDATA "Programs\Python\Python$version\python.exe"
+        }
+        if ($env:ProgramFiles) {
+            $knownPaths += Join-Path $env:ProgramFiles "Python$version\python.exe"
+        }
+        if (${env:ProgramFiles(x86)}) {
+            $knownPaths += Join-Path ${env:ProgramFiles(x86)} "Python$version\python.exe"
+        }
     }
     foreach ($knownPath in $knownPaths) {
         if (Test-Path -LiteralPath $knownPath -PathType Leaf) {
-            $info = Get-Python312Info -Command $knownPath
+            $info = Get-SupportedPythonInfo -Command $knownPath
             if ($info) {
                 return $info
             }
@@ -97,7 +101,7 @@ function Find-Python312 {
         if ($LASTEXITCODE -ne 0) {
             throw "winget could not install Python 3.12. Run winget install manually and inspect its output."
         }
-        return Find-Python312 -RequestedPath $RequestedPath
+        return Find-SupportedPython -RequestedPath $RequestedPath
     }
 
     $installed = "Python launcher is not installed."
@@ -109,17 +113,19 @@ function Find-Python312 {
         }
     }
     throw @"
-Python 3.12 was not found.
-Install it on this internet-connected Windows machine, then open a new PowerShell:
+Supported Python 3.12, 3.13, or 3.14 was not found.
+Install Python 3.14 on this internet-connected Windows machine, then open a new PowerShell:
+  winget install --id Python.Python.3.14 -e
+or use the Python 3.12 fallback:
   winget install --id Python.Python.3.12 -e
-or install Python 3.12 from https://www.python.org/downloads/windows/.
+or install a supported version from https://www.python.org/downloads/windows/.
 
 Detected runtimes:
 $installed
 "@
 }
 
-$pythonInfo = Find-Python312 -RequestedPath $PythonPath -AllowInstall:$InstallPython312
+$pythonInfo = Find-SupportedPython -RequestedPath $PythonPath -AllowInstall:$InstallPython312
 $python = $pythonInfo.Command
 $pythonPrefix = @($pythonInfo.Prefix)
 Write-Host "Using $($pythonInfo.Version)"

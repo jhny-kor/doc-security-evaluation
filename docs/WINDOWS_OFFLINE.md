@@ -7,7 +7,7 @@
 준비물:
 
 - Windows x86_64
-- Python 3.12
+- Python 3.12, 3.13, or 3.14
 - Inno Setup 6의 `iscc.exe`가 PATH에 등록된 상태
 
 PowerShell에서 저장소 루트로 이동해 실행한다.
@@ -17,25 +17,25 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\build_windows.ps1
 ```
 
-`Python 3.12 was not found`가 나오면 Python 3.12를 설치한 뒤 PowerShell을 새로 열어 다시 실행한다.
+지원되는 Python이 없다고 나오면 Python 3.14를 설치한 뒤 PowerShell을 새로 열어 다시 실행한다.
 
 ```powershell
-winget install --id Python.Python.3.12 -e
-py -3.12 --version
+winget install --id Python.Python.3.14 -e
+py -3.14 --version
 ```
 
-Python 3.13·3.14만 설치되어 있으면 이 프로젝트의 `requires-python` 범위와 맞지 않으므로 3.12를 별도로 설치해야 한다.
+Python 3.12·3.13·3.14 모두 지원한다. 빌드 스크립트는 3.14를 우선 사용하고, 없으면 3.13·3.12 순서로 찾는다.
 
-스크립트가 Python 3.12를 자동으로 설치하게 하려면:
+지원되는 Python이 없을 때 스크립트가 Python 3.12를 자동으로 설치하게 하려면:
 
 ```powershell
 .\scripts\build_windows.ps1 -InstallPython312
 ```
 
-Python 3.12를 특정 경로에 설치했지만 `py`가 찾지 못하면 직접 경로를 지정한다.
+Python 3.12·3.13·3.14 중 하나를 특정 경로에 설치했지만 `py`가 찾지 못하면 직접 경로를 지정한다.
 
 ```powershell
-.\scripts\build_windows.ps1 -PythonPath "C:\Users\사용자명\AppData\Local\Programs\Python\Python312\python.exe"
+.\scripts\build_windows.ps1 -PythonPath "C:\Users\사용자명\AppData\Local\Programs\Python\Python314\python.exe"
 ```
 
 결과물은 `dist\windows`에 생성된다.

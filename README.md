@@ -5,7 +5,7 @@ K-SecProof is a rules-centered Technical Alpha for pre-checking Korean security 
 ## Local run
 
 ```bash
-uv sync --python 3.12
+uv sync --python 3.12  # Python 3.14도 지원
 uv run ksecproof
 ```
 
@@ -26,7 +26,7 @@ uv run ruff check .
 
 ## Windows 폐쇄망 EXE
 
-인터넷 연결된 Windows x86_64에서 Python 3.12와 Inno Setup을 준비한 뒤 다음을 실행하면 PyInstaller EXE와 설치파일을 만든다.
+인터넷 연결된 Windows x86_64에서 Python 3.12~3.14와 Inno Setup을 준비한 뒤 다음을 실행하면 PyInstaller EXE와 설치파일을 만든다.
 
 ```powershell
 .\scripts\build_windows.ps1

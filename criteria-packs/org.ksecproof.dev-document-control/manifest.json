@@ -47,6 +47,6 @@
     "parser-warning": ["synthetic-parser-error"],
     "regression": ["synthetic-version-mismatch"]
   },
-  "compatibility": {"application": ">=0.1.0,<0.2.0", "document_ir": "1.1.0", "python": ">=3.12,<3.13"},
+  "compatibility": {"application": ">=0.1.0,<0.2.0", "document_ir": "1.1.0", "python": ">=3.12,<3.15"},
   "signature": null
 }
