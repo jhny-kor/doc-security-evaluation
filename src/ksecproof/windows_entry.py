@@ -180,7 +180,8 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    threading.Thread(target=open_local_page, args=(port,), daemon=True).start()
+    if os.getenv("KSECPROOF_DISABLE_BROWSER", "0").casefold() not in {"1", "true", "yes"}:
+        threading.Thread(target=open_local_page, args=(port,), daemon=True).start()
     uvicorn.run("ksecproof.api:app", host="127.0.0.1", port=port, reload=False, log_config=None)
 
 
