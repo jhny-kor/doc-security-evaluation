@@ -40,6 +40,8 @@ def _records() -> list[dict[str, object]]:
                 "parse_success": True,
                 "locator_valid": True,
                 "critical_silent_omissions": 0,
+                "review_override": False,
+                "external_egress_attempts": 0,
             }
         )
     return records
@@ -122,7 +124,22 @@ def test_metrics_are_conservative_and_cover_pilot_targets() -> None:
     assert result["missing_evidence"]["recall"] == 1.0
     assert result["operations"]["time_reduction"] == 0.4
     assert result["operations"]["manual_review_rate"] == 0.25
+    assert result["operations"]["override_rate"] == 0.0
     assert result["parser"]["m02_critical_silent_omissions"] == 0
+    assert result["security"]["external_egress_attempts"] == 0
+
+
+def test_override_rate_is_explicit_not_system_gold_disagreement() -> None:
+    records = _records()
+    records[0]["system"] = {"verdict": "NON_COMPLIANT"}
+    assert compute_metrics(records)["operations"]["override_rate"] == 0.0
+
+
+def test_optional_pilot_measurements_must_cover_every_record() -> None:
+    records = _records()
+    del records[0]["review_override"]
+    with pytest.raises(PilotDataError):
+        compute_metrics(records)
 
 
 def test_metrics_reject_incomplete_or_invalid_labels() -> None:

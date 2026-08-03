@@ -147,6 +147,11 @@ def test_upload_run_review_and_report_vertical_slice(tmp_path) -> None:
         event.event_type == "REPORT_DOWNLOADED" and event.payload["report_id"] == report_id
         for event in service_app.state.service.store.audit.events
     )
+    metrics = client.get("/metrics")
+    assert metrics.status_code == 200
+    assert "ksecproof_evidence_uploads_total 2" in metrics.text
+    assert "ksecproof_reports_total 2" in metrics.text
+    assert "ksecproof_external_egress_attempts_total 0" in metrics.text
 
 
 def test_index_uses_server_rendered_template() -> None:

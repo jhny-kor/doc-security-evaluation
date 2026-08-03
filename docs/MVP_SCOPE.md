@@ -39,7 +39,7 @@
 - 기관 운영망에서의 parser worker OCI digest·egress 증거, ClamAV/기관 AV fail-closed 연동
 - 고정 Chromium/Noto Sans KR 패키지와 x86_64 Linux 오프라인 설치·롤백
 - 기관 PostgreSQL 운영 계정 분리, backup/restore·RPO/RTO 리허설, WORM 연동
-- M-01~M-11 정확도·false-compliant·시간절감 지표
+- M-01~M-12 정확도·false-compliant·시간절감·검토 override·외부송신 지표
 
 `scripts/pilot_readiness.py`는 위 증거 파일의 서명·경로·SHA-256과 수치를
 자동으로 판정하지만 증거를 생성하거나 사실을 대신할 수 없다. 현재

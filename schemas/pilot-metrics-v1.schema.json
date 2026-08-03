@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ksecproof.local/schema/pilot-metrics-v1.json",
+  "title": "K-SecProof Rules MVP/Pilot metrics v1",
+  "type": "object",
+  "required": ["schema", "records", "inter_rater", "verdict", "evidence_link", "missing_evidence", "operations", "parser", "security"],
+  "properties": {
+    "schema": {"const": "ksecproof-pilot-metrics-v1"},
+    "records": {"type": "integer", "minimum": 1},
+    "inter_rater": {
+      "type": "object",
+      "required": ["raw_agreement", "cohen_kappa", "labels"],
+      "properties": {
+        "raw_agreement": {"type": "number", "minimum": 0, "maximum": 1},
+        "cohen_kappa": {"type": "number", "minimum": -1, "maximum": 1},
+        "labels": {
+          "type": "object",
+          "required": ["expert_a", "expert_b"],
+          "properties": {
+            "expert_a": {"type": "array", "items": {"type": "string"}},
+            "expert_b": {"type": "array", "items": {"type": "string"}}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "verdict": {
+      "type": "object",
+      "required": ["macro_f1", "coverage", "dangerous_false_compliant_rate"],
+      "properties": {
+        "macro_f1": {"type": "number", "minimum": 0, "maximum": 1},
+        "coverage": {"type": "number", "minimum": 0, "maximum": 1},
+        "dangerous_false_compliant_rate": {"type": "number", "minimum": 0, "maximum": 1}
+      },
+      "additionalProperties": false
+    },
+    "evidence_link": {"$ref": "#/$defs/set_metrics"},
+    "missing_evidence": {"$ref": "#/$defs/set_metrics"},
+    "operations": {
+      "type": "object",
+      "required": ["manual_review_rate", "baseline_seconds", "system_seconds", "time_reduction", "override_rate"],
+      "properties": {
+        "manual_review_rate": {"type": "number", "minimum": 0, "maximum": 1},
+        "baseline_seconds": {"type": ["number", "null"], "minimum": 0},
+        "system_seconds": {"type": ["number", "null"], "minimum": 0},
+        "time_reduction": {"type": ["number", "null"]},
+        "override_rate": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+      },
+      "additionalProperties": false
+    },
+    "parser": {
+      "type": "object",
+      "required": ["m01_parse_success_rate", "m03_locator_valid_rate", "m02_critical_silent_omissions"],
+      "properties": {
+        "m01_parse_success_rate": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "m03_locator_valid_rate": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "m02_critical_silent_omissions": {"type": ["integer", "null"], "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "security": {
+      "type": "object",
+      "required": ["external_egress_attempts"],
+      "properties": {"external_egress_attempts": {"type": ["integer", "null"], "minimum": 0}},
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "set_metrics": {
+      "type": "object",
+      "required": ["precision", "recall", "true_positive", "predicted", "gold"],
+      "properties": {
+        "precision": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "recall": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "true_positive": {"type": "integer", "minimum": 0},
+        "predicted": {"type": "integer", "minimum": 0},
+        "gold": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

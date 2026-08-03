@@ -3,8 +3,9 @@
 The repository contains the executable gate, not fabricated approval or field
 evidence. Store the real evidence manifest outside the source tree when it
 contains organization names, document hashes, expert identities, or sensitive
-operational details. The checked-in schema is
-`schemas/pilot-evidence-v1.schema.json`.
+operational details. The checked-in contracts are
+`schemas/pilot-evidence-v1.schema.json` and
+`schemas/pilot-metrics-v1.schema.json`.
 
 ## 1. Independent labels and metrics
 
@@ -29,7 +30,9 @@ Create a JSON array (or `{ "records": [...] }`) with one record per
   "system_seconds": 540,
   "parse_success": true,
   "locator_valid": true,
-  "critical_silent_omissions": 0
+  "critical_silent_omissions": 0,
+  "review_override": false,
+  "external_egress_attempts": 0
 }
 ```
 
@@ -43,7 +46,11 @@ uv run python scripts/pilot_metrics.py labels.json --output metrics.json
 
 It calculates kappa, raw agreement, macro-F1, dangerous false-compliant rate,
 EvidenceLink precision/recall, missing-evidence recall, manual-review rate,
-override rate, parser M-01~M-03 fields, and as-is/to-be time reduction.
+explicit reviewer override rate, parser M-01~M-03 fields, external egress
+attempts, and as-is/to-be time reduction. `review_override` records an actual
+review decision that changed the system proposal; it is not inferred from a
+system-versus-gold disagreement. Both optional fields must be present for every
+record when supplied, otherwise the corresponding Pilot gate is `UNMEASURED`.
 
 ## 2. Release evidence manifest
 

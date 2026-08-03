@@ -107,6 +107,19 @@ def _optional_rate(records: Sequence[Mapping[str, Any]], key: str) -> float | No
     return sum(bool(value) for value in values) / len(values)
 
 
+def _optional_nonnegative_total(records: Sequence[Mapping[str, Any]], key: str) -> int | None:
+    values = [record[key] for record in records if key in record]
+    if not values:
+        return None
+    if len(values) != len(records):
+        raise PilotDataError(f"{key} must be present for every record when supplied")
+    if any(isinstance(value, bool) or not isinstance(value, int) for value in values):
+        raise PilotDataError(f"{key} must contain non-negative integers")
+    if any(value < 0 for value in values):
+        raise PilotDataError(f"{key} must contain non-negative integers")
+    return sum(values)
+
+
 def compute_metrics(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Return an auditable metrics report from double-labelled case records."""
     if not records:
@@ -143,7 +156,10 @@ def compute_metrics(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     gold_missing = [_span_set(record.get("gold_missing_elements", [])) for record in normalized]
     evidence = _set_metrics(gold_evidence, system_evidence)
     missing = _set_metrics(gold_missing, system_missing)
-    overrides = sum(actual != guess for actual, guess in zip(gold, system, strict=True))
+    override_rate = _optional_rate(normalized, "review_override")
+    external_egress_attempts = _optional_nonnegative_total(
+        normalized, "external_egress_attempts"
+    )
     def measurements(key: str) -> list[float]:
         values = [record[key] for record in normalized if key in record]
         if values and any(isinstance(value, bool) for value in values):
@@ -206,7 +222,6 @@ def compute_metrics(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
                 for actual, guess in zip(gold, system, strict=True)
             )
             / len(system),
-            "override_rate": overrides / len(system),
         },
         "evidence_link": evidence,
         "missing_evidence": missing,
@@ -220,6 +235,7 @@ def compute_metrics(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             "baseline_seconds": baseline_total,
             "system_seconds": current_total,
             "time_reduction": time_reduction,
+            "override_rate": override_rate,
         },
         "parser": {
             **parser_rates,
@@ -227,4 +243,5 @@ def compute_metrics(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             if omissions
             else None,
         },
+        "security": {"external_egress_attempts": external_egress_attempts},
     }

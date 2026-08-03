@@ -141,6 +141,7 @@ def _metrics_gates(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "missing_evidence",
             "operations",
             "parser",
+            "security",
         )
     }
     if any(not isinstance(value, dict) for value in sections.values()):
@@ -151,6 +152,7 @@ def _metrics_gates(metrics: dict[str, Any]) -> list[dict[str, Any]]:
     missing = sections["missing_evidence"]
     operations = sections["operations"]
     parser = sections["parser"]
+    security = sections["security"]
     return [
         _numeric(inter_rater, "cohen_kappa", "kappa", minimum=0.70, maximum=1.0),
         _numeric(parser, "m01_parse_success_rate", "M-01", minimum=0.95, maximum=1.0),
@@ -167,8 +169,10 @@ def _metrics_gates(metrics: dict[str, Any]) -> list[dict[str, Any]]:
         ),
         _numeric(missing, "recall", "M-08", minimum=0.90, maximum=1.0),
         _numeric(operations, "manual_review_rate", "M-09", minimum=0.0, maximum=0.25),
+        _numeric(operations, "override_rate", "M-10", minimum=0.0, maximum=1.0),
         _numeric(operations, "time_reduction", "M-11", minimum=0.30, maximum=1.0),
         _numeric(parser, "m02_critical_silent_omissions", "M-02", maximum=0.0),
+        _numeric(security, "external_egress_attempts", "M-12", maximum=0.0),
     ]
 
 

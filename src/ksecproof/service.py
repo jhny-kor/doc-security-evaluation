@@ -156,10 +156,15 @@ class KSecProofService:
         self.signer = Signer(required=production_store)
         self.metrics: dict[str, int] = {
             "runs_total": 0,
+            "evidence_uploads_total": 0,
+            "evidence_upload_rejections_total": 0,
+            "reports_total": 0,
             "parser_documents_total": 0,
             "parser_warnings_total": 0,
             "parser_divergence_total": 0,
             "manual_review_total": 0,
+            "external_egress_attempts_total": 0,
+            "audit_integrity_failures_total": 0,
         }
 
     def _seed_criteria_registry(self, production_environment: bool) -> None:
@@ -1422,6 +1427,7 @@ class KSecProofService:
             },
             project.project_id,
         )
+        self.metrics["evidence_uploads_total"] += 1
         self._flush()
         return version
 
@@ -2705,5 +2711,6 @@ class KSecProofService:
             {"report_id": str(report.report_id), "snapshot_hash": report.snapshot_hash},
             project.project_id,
         )
+        self.metrics["reports_total"] += 1
         self._flush()
         return report

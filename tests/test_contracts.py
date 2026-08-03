@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from uuid import uuid4
 
 from ksecproof.domain import ParseState
@@ -7,6 +9,28 @@ from ksecproof.parsers import ParserRegistry
 from scripts.generate_benchmark_corpus import _hwpx_bytes
 
 from .helpers import hwpx_bytes
+
+
+def test_pilot_metrics_schema_declares_release_sections() -> None:
+    schema = json.loads(
+        Path(__file__)
+        .resolve()
+        .parents[1]
+        .joinpath("schemas/pilot-metrics-v1.schema.json")
+        .read_text(encoding="utf-8")
+    )
+    assert schema["$id"].endswith("pilot-metrics-v1.json")
+    assert set(schema["required"]) == {
+        "schema",
+        "records",
+        "inter_rater",
+        "verdict",
+        "evidence_link",
+        "missing_evidence",
+        "operations",
+        "parser",
+        "security",
+    }
 
 
 def test_document_ir_is_deterministic_and_has_locators() -> None:

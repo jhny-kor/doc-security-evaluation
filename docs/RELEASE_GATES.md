@@ -12,7 +12,7 @@
 | Supply chain/offline bundle | SBOM CycloneDX·SPDX, license inventory, deterministic NOTICE, bundle checker | x86_64 Linux bundle with parser artifacts, OCI digest/signature, AV/font, backup/restore evidence, vulnerability/SAST/secret reports |
 | Reports | JSON/HTML/PDF snapshot, hash and Ed25519 signature; Windows EXE uses the Technical Alpha PDF fallback unless Chromium is configured | Pinned Chromium and Noto Sans KR file, both SHA-256 pinned through `KSECPROOF_CHROMIUM_SHA256` and `KSECPROOF_FONT_SHA256` |
 | Persistence | PostgreSQL runtime snapshot/queue plus normalized reporting projection, privilege verifier, and Windows SQLite restart-recovery smoke-tested locally | 기관 PostgreSQL roles, backup/restore, RPO/RTO rehearsal; project retention policy required before Rules MVP/Pilot execution |
-| Accuracy/time | M-01~M-11 `UNMEASURED` | kappa ≥0.7, then accuracy/false-compliant/time gates |
+| Accuracy/time/security | M-01~M-12 `UNMEASURED` | kappa ≥0.7, accuracy/false-compliant/time, reviewer override, and zero-egress gates |
 
 The executable readiness check is:
 

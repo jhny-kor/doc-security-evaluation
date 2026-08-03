@@ -885,17 +885,22 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             return _public_evidence(app.state.service.store.idempotency[key])
         data = await file.read(MAX_FILE_BYTES + 1)
         if len(data) > MAX_FILE_BYTES:
+            app.state.service.metrics["evidence_upload_rejections_total"] += 1
             raise ServiceError("LIMIT_EXCEEDED", "파일 크기 한도를 초과했습니다.", 413)
-        version = app.state.service.add_evidence(
-            project_id,
-            user_id,
-            file.filename or "upload",
-            data,
-            evidence_type,
-            role=role,
-            evidence_id=evidence_id,
-            supersedes_version_id=supersedes_version_id,
-        )
+        try:
+            version = app.state.service.add_evidence(
+                project_id,
+                user_id,
+                file.filename or "upload",
+                data,
+                evidence_type,
+                role=role,
+                evidence_id=evidence_id,
+                supersedes_version_id=supersedes_version_id,
+            )
+        except ServiceError:
+            app.state.service.metrics["evidence_upload_rejections_total"] += 1
+            raise
         if key:
             app.state.service.store.idempotency[key] = version
             persist()
@@ -1172,8 +1177,15 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         if role not in {"admin", "auditor"}:
             raise ServiceError("FORBIDDEN", "관리자 또는 감사자 역할이 필요합니다.", 403)
         checkpoints = app.state.service.store.audit.checkpoints
+        chain_valid = app.state.service.store.audit.verify()
+        checkpoint_valid = all(
+            app.state.service.store.audit.verify_checkpoint_against_chain(item)
+            for item in checkpoints
+        )
+        if not chain_valid or not checkpoint_valid:
+            app.state.service.metrics["audit_integrity_failures_total"] += 1
         return {
-            "chain_valid": app.state.service.store.audit.verify(),
+            "chain_valid": chain_valid,
             "checkpoints": [
                 {
                     "valid": app.state.service.store.audit.verify_checkpoint_against_chain(item),
