@@ -17,6 +17,7 @@
 - 업로드 격리·SHA-256·magic/ZIP/XML 제한·UUID 객체키·구조화 오류
 - FastAPI 최소 API, 프로젝트 ACL 헤더, Idempotency-Key, cursor 목록, 검토 결정 append-only 모델
 - JSON/HTML/PDF Technical Alpha 보고서 snapshot, SHA-256, Ed25519 서명, 감사 hash chain
+- 프로젝트·실행 매니페스트·Finding 조회 API와 출시 단계명 fail-closed 검증
 - PostgreSQL 16 runtime snapshot·polling queue·assessment worker, Docker Compose
 - Windows x86_64 Technical Alpha용 SQLite runtime snapshot, 암호화 객체 폴더, PyInstaller/Inno Setup 배포 경로
 - AES-GCM 객체 암호화, HMAC 세션·PBKDF2 local auth·CSRF, ACL·metrics·감사 checkpoint API

@@ -34,7 +34,7 @@ class ProjectRequest(BaseModel):
     scope_statement: str = ""
     assessment_period_start: date
     assessment_period_end: date
-    data_classification: str = "INTERNAL"
+    data_classification: Literal["GENERAL", "INTERNAL", "SENSITIVE", "ORG_DEFINED"] = "INTERNAL"
     framework_ids: list[str] = Field(default_factory=lambda: list(DEFAULT_FRAMEWORK_IDS))
 
 
@@ -58,7 +58,7 @@ class ApplicabilityRequest(BaseModel):
 
 class MemberRequest(BaseModel):
     user_id: str = Field(min_length=1, max_length=100)
-    role: str
+    role: Literal["operator", "reviewer", "auditor"]
 
 
 SESSION_MAX_AGE_SECONDS = 8 * 60 * 60
@@ -313,6 +313,11 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         selected, next_cursor = _paginate(items, cursor, limit)
         return {"items": [_public_project(item) for item in selected], "next_cursor": next_cursor}
 
+    @app.get("/api/v1/projects/{project_id}")
+    async def get_project(request: Request, project_id: UUID) -> dict[str, Any]:
+        user_id, role = current(request)
+        return _public_project(app.state.service.assert_access(project_id, user_id, role=role))
+
     @app.post("/api/v1/projects", status_code=201)
     async def create_project(
         request: Request,
@@ -431,6 +436,17 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         selected, next_cursor = _paginate(events, cursor, limit)
         return {"items": selected, "next_cursor": next_cursor}
 
+    @app.get("/api/v1/runs/{run_id}/manifest")
+    async def run_manifest(request: Request, run_id: UUID) -> dict[str, Any]:
+        user_id, role = current(request)
+        run = app.state.service.store.runs.get(run_id)
+        if not run:
+            raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
+        app.state.service.assert_access(run.project_id, user_id, role=role)
+        if not run.manifest:
+            raise ServiceError("NOT_READY", "실행 매니페스트가 아직 생성되지 않았습니다.", 409)
+        return run.manifest.model_dump(mode="json")
+
     @app.get("/api/v1/audit-events")
     async def audit_events(
         request: Request,
@@ -497,6 +513,64 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         return {
             "items": [item.model_dump(mode="json") for item in selected],
             "next_cursor": next_cursor,
+        }
+
+    @app.get("/api/v1/projects/{project_id}/findings")
+    async def findings(
+        request: Request, project_id: UUID, cursor: str | None = None, limit: int = 100
+    ) -> dict[str, Any]:
+        access(request, project_id)
+        assessment_ids = {
+            assessment.assessment_id
+            for assessment in app.state.service.store.assessments.values()
+            if assessment.run_id in app.state.service.store.runs
+            and app.state.service.store.runs[assessment.run_id].project_id == project_id
+        }
+        finding_ids = {
+            finding_id
+            for assessment in app.state.service.store.assessments.values()
+            if assessment.assessment_id in assessment_ids
+            for finding_id in assessment.finding_ids
+        }
+        items, next_cursor = _paginate(
+            [
+                item
+                for item in app.state.service.store.findings.values()
+                if item.finding_id in finding_ids
+            ],
+            cursor,
+            limit,
+        )
+        return {
+            "items": [item.model_dump(mode="json") for item in items],
+            "next_cursor": next_cursor,
+        }
+
+    @app.get("/api/v1/findings/{finding_id}")
+    async def finding(request: Request, finding_id: UUID) -> dict[str, Any]:
+        item = app.state.service.store.findings.get(finding_id)
+        if not item:
+            raise ServiceError("NOT_FOUND", "Finding을 찾을 수 없습니다.", 404)
+        owner_run = next(
+            (
+                app.state.service.store.runs[assessment.run_id]
+                for assessment in app.state.service.store.assessments.values()
+                if finding_id in assessment.finding_ids
+                and assessment.run_id in app.state.service.store.runs
+            ),
+            None,
+        )
+        if not owner_run:
+            raise ServiceError("NOT_FOUND", "Finding을 찾을 수 없습니다.", 404)
+        user_id, role = current(request)
+        app.state.service.assert_access(owner_run.project_id, user_id, role=role)
+        return {
+            **item.model_dump(mode="json"),
+            "evidence_links": [
+                app.state.service.store.links[link_id].model_dump(mode="json")
+                for link_id in item.evidence_link_ids
+                if link_id in app.state.service.store.links
+            ],
         }
 
     @app.get("/api/v1/projects/{project_id}/framework-results")

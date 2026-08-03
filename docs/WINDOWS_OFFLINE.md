@@ -82,6 +82,8 @@ Copy-Item "$env:PROGRAMDATA\K-SecProof\config.example.env" "$env:LOCALAPPDATA\K-
 - `KSECPROOF_KORDOC_PACKAGE`: `kordoc` 4.5.x 압축 해제 디렉터리 또는 `dist/index.js` 경로.
 - `KSECPROOF_NIS_2026_CRITERIA_PACK`: 기본 번들 DRAFT를 기관 승인·서명 완료 기준팩으로 교체할 때의 manifest 경로.
 - `KSECPROOF_ISMS_P_CRITERIA_PACK`: 기본 번들 DRAFT를 기관 승인·서명 완료 기준팩으로 교체할 때의 manifest 경로.
+- `KSECPROOF_REPORT_STAGE`: 기본값은 `TECHNICAL_ALPHA`. `RULES_MVP`·`PILOT`은 아래 세 경로의 strict readiness PASS가 있어야만 사용할 수 있다.
+- `KSECPROOF_RELEASE_EVIDENCE_PATH`, `KSECPROOF_RELEASE_METRICS_PATH`, `KSECPROOF_RELEASE_EVIDENCE_ROOT`: `scripts/pilot_readiness.py`에 사용한 서명 증적·metrics·artifact 루트.
 
 경로에 공백이 있으면 큰따옴표로 감싸되, Windows 명령 문자열은 셸을 거치지 않는다. 예시는 `C:/Program Files/...`처럼 `/`를 사용한다.
 
@@ -95,6 +97,7 @@ Copy-Item "$env:PROGRAMDATA\K-SecProof\config.example.env" "$env:LOCALAPPDATA\K-
 - 두 트랙은 Technical Alpha에서 100·101개 기준을 실행하고, 운영 환경에서 승인된 기준팩이 없으면 `UNMEASURED`로 표시된다. 공통 문서·증적 품질 게이트와 분리된다.
 - 사람 검토 전 결과는 시스템 제안이다.
 - 개발 기준팩·실제 자료 권리·전문가 이중 라벨링을 확보하기 전에는 Rules MVP 성능을 주장하지 않는다.
+- 보고서 단계 환경변수만 바꾸어 Rules MVP/Pilot으로 표시할 수 없다. 앱이 동일한 기준팩·증적 hash·신뢰키로 readiness를 다시 확인한다.
 
 ## 폐쇄망 반입 점검
 

@@ -62,6 +62,26 @@ def test_upload_run_review_and_report_vertical_slice(tmp_path) -> None:
     )
     assert run_response.status_code == 201, run_response.text
     run_id = run_response.json()["run_id"]
+    project_lookup = client.get(
+        f"/api/v1/projects/{project_id}", headers={"X-KSecProof-User": "owner"}
+    )
+    assert project_lookup.status_code == 200
+    assert project_lookup.json()["project_id"] == project_id
+    manifest = client.get(
+        f"/api/v1/runs/{run_id}/manifest", headers={"X-KSecProof-User": "owner"}
+    )
+    assert manifest.status_code == 200
+    assert manifest.json()["run_id"] == run_id
+    findings = client.get(
+        f"/api/v1/projects/{project_id}/findings", headers={"X-KSecProof-User": "owner"}
+    )
+    assert findings.status_code == 200
+    if findings.json()["items"]:
+        finding = client.get(
+            f"/api/v1/findings/{findings.json()['items'][0]['finding_id']}",
+            headers={"X-KSecProof-User": "owner"},
+        )
+        assert finding.status_code == 200
     draft = client.post(
         f"/api/v1/projects/{project_id}/reports?run_id={run_id}&report_state=DRAFT",
         headers={"X-KSecProof-User": "owner", "X-KSecProof-Role": "operator"},

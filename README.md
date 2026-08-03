@@ -13,6 +13,8 @@ Open `http://127.0.0.1:8000/`. Local development uses an in-memory repository. T
 
 The UI separates two evaluation tracks: the NIS 2026 cybersecurity evaluation and the ISMS-P latest verified official-material set. The bundle includes source-derived, signed `DRAFT` Technical Alpha packs with 100 and 101 executable criteria respectively, so each track can be tested immediately. Production still requires an institution-approved signed replacement through `KSECPROOF_NIS_2026_CRITERIA_PACK` or `KSECPROOF_ISMS_P_CRITERIA_PACK`. The ten development rules appear separately as a common document/evidence quality gate.
 
+Report stage labels are fail-closed: `KSECPROOF_REPORT_STAGE=RULES_MVP` or `PILOT` is accepted only when `KSECPROOF_RELEASE_EVIDENCE_PATH`, `KSECPROOF_RELEASE_METRICS_PATH`, and `KSECPROOF_RELEASE_EVIDENCE_ROOT` point to a strict `pilot_readiness.py` result whose requested stage is `PASS`. Without that result the report stays Technical Alpha.
+
 보고서는 담당자도 `DRAFT`로 만들 수 있으며 미검토 수를 표시한다. `FINAL_INTERNAL`은 검토자 또는 관리자만 만들 수 있고 모든 실행 통제의 검토 결정이 필요하다. 화면과 보고서의 기준표에는 기준 ID·명칭·필수 여부·판정·검토상태가 함께 표시된다.
 
 For the explicit local-session deployment option, generate a PBKDF2 user record and place it in `KSECPROOF_AUTH_USERS_JSON`:

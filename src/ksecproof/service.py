@@ -38,6 +38,7 @@ from .frameworks import (
 )
 from .parser_ipc import ParserIPCError, submit_parse
 from .parsers import ParserRegistry, canonical_ir_hash
+from .readiness import PASS, check_readiness, load_json
 from .reporting import Signer, build_report
 from .rules import RuleContext, assess_rules
 from .safety import detect_bytes
@@ -1043,6 +1044,51 @@ class KSecProofService:
             return False
         return any(block.locator == link.locator for block in artifact.ir.blocks)
 
+    def report_stage(self) -> str:
+        """Return the configured report stage only after its release gate passes."""
+        stage = os.getenv("KSECPROOF_REPORT_STAGE", "TECHNICAL_ALPHA").strip().upper()
+        if stage == "TECHNICAL_ALPHA":
+            return stage
+        if stage not in {"RULES_MVP", "PILOT"}:
+            raise ServiceError("INVALID_REPORT_STAGE", "지원하지 않는 보고서 단계입니다.", 503)
+
+        evidence_path = os.getenv("KSECPROOF_RELEASE_EVIDENCE_PATH")
+        metrics_path = os.getenv("KSECPROOF_RELEASE_METRICS_PATH")
+        evidence_root = os.getenv("KSECPROOF_RELEASE_EVIDENCE_ROOT")
+        if not evidence_path or not metrics_path or not evidence_root:
+            raise ServiceError(
+                "RELEASE_GATE_REQUIRED",
+                "Rules MVP/Pilot 보고서에는 서명된 출시 증적과 readiness PASS가 필요합니다.",
+                503,
+            )
+        try:
+            evidence = load_json(evidence_path)
+            metrics = load_json(metrics_path)
+            result = check_readiness(
+                evidence=evidence,
+                metrics=metrics,
+                stage="rules-mvp" if stage == "RULES_MVP" else "pilot",
+                evidence_root=evidence_root,
+                pack_paths=[
+                    os.getenv("KSECPROOF_NIS_2026_CRITERIA_PACK", "__missing_nis_pack__"),
+                    os.getenv("KSECPROOF_ISMS_P_CRITERIA_PACK", "__missing_isms_p_pack__"),
+                ],
+                require_artifacts=True,
+            )
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            raise ServiceError(
+                "RELEASE_GATE_INVALID",
+                "출시 readiness 증적을 검증할 수 없습니다.",
+                503,
+            ) from exc
+        if result.get("status") != PASS:
+            raise ServiceError(
+                "RELEASE_GATE_NOT_PASSED",
+                "Rules MVP/Pilot 출시 게이트가 통과되지 않았습니다.",
+                503,
+            )
+        return stage
+
     def create_report(
         self,
         project_id: UUID,
@@ -1126,9 +1172,7 @@ class KSecProofService:
             raise ServiceError(
                 "ASSESSMENT_INVARIANT_FAILED", "보고서에 포함할 판정 불변식이 깨졌습니다.", 409
             ) from exc
-        report_stage = os.getenv("KSECPROOF_REPORT_STAGE", "TECHNICAL_ALPHA").strip().upper()
-        if report_stage not in {"TECHNICAL_ALPHA", "RULES_MVP", "PILOT"}:
-            raise ServiceError("INVALID_REPORT_STAGE", "지원하지 않는 보고서 단계입니다.", 503)
+        report_stage = self.report_stage()
         revision = (
             max(
                 (

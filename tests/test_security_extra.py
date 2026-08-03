@@ -330,7 +330,7 @@ def test_report_contains_verifiable_snapshot_signature_and_pdf(tmp_path) -> None
     assert "Technical Alpha" in html_report.text
 
 
-def test_report_stage_is_recorded_in_all_snapshot_formats(tmp_path, monkeypatch) -> None:
+def test_report_stage_requires_release_readiness(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("KSECPROOF_REPORT_STAGE", "RULES_MVP")
     client = _client(tmp_path)
     project_id = _project(client)
@@ -341,19 +341,22 @@ def test_report_stage_is_recorded_in_all_snapshot_formats(tmp_path, monkeypatch)
         headers={"X-KSecProof-User": "owner"},
     )
 
-    assert response.status_code == 201, response.text
-    payload = response.json()
-    assert payload["json_content"]["stage"] == "RULES_MVP"
-    html_report = client.get(
-        f"/api/v1/reports/{payload['report_id']}/download?format=html",
-        headers={"X-KSecProof-User": "owner"},
-    )
-    pdf_report = client.get(
-        f"/api/v1/reports/{payload['report_id']}/download?format=pdf",
-        headers={"X-KSecProof-User": "owner"},
-    )
-    assert "RULES MVP" in html_report.text
-    assert pdf_report.content.startswith(b"%PDF-")
+    assert response.status_code == 503, response.text
+    assert response.json()["error"]["code"] == "RELEASE_GATE_REQUIRED"
+
+
+def test_read_only_project_run_and_finding_endpoints_enforce_acl(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    run_id = _run(client, project_id)
+
+    for path in (
+        f"/api/v1/projects/{project_id}",
+        f"/api/v1/runs/{run_id}/manifest",
+        f"/api/v1/projects/{project_id}/findings",
+    ):
+        response = client.get(path, headers={"X-KSecProof-User": "other-user"})
+        assert response.status_code == 403, (path, response.text)
 
 
 def test_audit_hash_chain_detects_event_payload_tampering() -> None:
