@@ -93,6 +93,26 @@ necessary but not sufficient for production approval: signatures, CVE policy,
 rights review, parser isolation, outbound-network blocking, and the live
 PostgreSQL/restore rehearsal still require their own evidence.
 
+The lower-level bundle builder can enforce the complete release artifact
+family before writing a manifest. `--release` requires parser wheels and npm
+tarballs, migration SQL, criteria-pack JSON, Noto/font files, AV data, an OCI
+digest record, SBOM, and a license/NOTICE file; omit it only for a Technical
+Alpha rehearsal:
+
+```bash
+uv run python scripts/build_offline_bundle.py --release \
+  --output dist/ksecproof-offline \
+  --artifact /release/rhwp.whl \
+  --artifact /release/kordoc.tgz \
+  --artifact /release/migrations-005.sql \
+  --artifact /release/criteria-pack-approved.json \
+  --artifact /release/NotoSansKR.ttf \
+  --artifact /release/clamav.cvd \
+  --artifact /release/oci-image-digest.txt \
+  --artifact /release/SBOM.cdx.json \
+  --artifact /release/NOTICE
+```
+
 Rules MVP/Pilot readiness is evaluated separately from this bundle inventory:
 
 ```bash

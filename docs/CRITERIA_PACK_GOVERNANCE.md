@@ -36,6 +36,13 @@ only a signed `APPROVED` replacement pack whose approval scope covers the
 requested stage, and separately requires the institution's rights ledger,
 independent labels, parser/security/offline evidence, and measured metrics.
 
+The application registry persists each immutable `pack_id@version` and its
+workflow state in SQLite or PostgreSQL. The allowed transitions are
+`REGISTERED → IN_REVIEW → APPROVED → ACTIVE → RETIRED`; activation changes only
+the active pointer, while retirement prevents reactivation. The API exposes
+registration, validation, review, approval, activation, retirement, and
+version-diff endpoints under `/api/v1/criteria-packs`.
+
 ## CLI
 
 The CLI never reads a signing key from an environment variable. Supply a raw

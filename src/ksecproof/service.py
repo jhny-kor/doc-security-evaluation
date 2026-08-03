@@ -12,7 +12,18 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from .canonical import canonical_hash, sha256_bytes
-from .criteria import bundled_framework_pack_path, criteria_pack_hash, load_criteria_pack
+from .criteria import (
+    bundled_framework_pack_path,
+    criteria_pack_hash,
+    default_pack_path,
+    load_criteria_pack,
+)
+from .criteria_registry import (
+    CriteriaPackRegistry,
+    CriteriaRegistryError,
+    manifest_hash,
+    trusted_public_keys_from_env,
+)
 from .domain import (
     AssessmentRun,
     ControlAssessment,
@@ -46,10 +57,22 @@ from .storage import MemoryStore
 
 
 class ServiceError(ValueError):
-    def __init__(self, code: str, message: str, status_code: int = 400):
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status_code: int = 400,
+        *,
+        retryable: bool | None = None,
+        details: dict[str, Any] | None = None,
+        correlation_id: str | None = None,
+    ):
         super().__init__(message)
         self.code = code
         self.status_code = status_code
+        self.retryable = status_code >= 500 if retryable is None else retryable
+        self.details = details or {}
+        self.correlation_id = correlation_id
 
 
 def _file_set_hash(root: Path, suffixes: tuple[str, ...]) -> str:
@@ -67,6 +90,15 @@ def _file_set_hash(root: Path, suffixes: tuple[str, ...]) -> str:
 class KSecProofService:
     def __init__(self, store: MemoryStore | None = None) -> None:
         self.store = store or MemoryStore()
+        self.criteria_registry = CriteriaPackRegistry(
+            self.store.criteria_packs,
+            retired={
+                key
+                for key, state in self.store.criteria_pack_lifecycle.items()
+                if state == "RETIRED"
+            },
+        )
+        self.criteria_registry.active = self.store.criteria_pack_active
         self.parsers = ParserRegistry()
         production_store = os.getenv("KSECPROOF_ENV", "development") == "production" and getattr(
             self.store, "queue_runs", False
@@ -113,6 +145,7 @@ class KSecProofService:
                         "평가 기준팩 설정을 확인할 수 없습니다.",
                         503,
                     ) from exc
+        self._seed_criteria_registry(production_environment)
         self.signer = Signer(required=production_store)
         self.metrics: dict[str, int] = {
             "runs_total": 0,
@@ -120,6 +153,287 @@ class KSecProofService:
             "parser_warnings_total": 0,
             "parser_divergence_total": 0,
             "manual_review_total": 0,
+        }
+
+    def _seed_criteria_registry(self, production_environment: bool) -> None:
+        paths: list[Path] = [default_pack_path()]
+        for definition in framework_catalog():
+            configured = os.getenv(definition["criteria_pack_env"])
+            candidate = Path(configured) if configured else bundled_framework_pack_path(
+                definition["criteria_pack_id"]
+            )
+            if candidate:
+                paths.append(candidate)
+        for path in paths:
+            try:
+                manifest = json.loads(path.read_text(encoding="utf-8"))
+                key = f"{manifest.get('pack_id', '')}@{manifest.get('version', '')}"
+                if key not in self.store.criteria_packs:
+                    self.criteria_registry.register(
+                        manifest, development=not production_environment
+                    )
+                if key in self.store.criteria_packs:
+                    self.store.criteria_pack_lifecycle.setdefault(key, "REGISTERED")
+            except (OSError, json.JSONDecodeError, ValueError, CriteriaRegistryError):
+                # Bundled draft packs are intentionally absent from the
+                # production registry until an institution supplies a signed
+                # approved replacement.
+                continue
+
+    @staticmethod
+    def _criteria_error(exc: CriteriaRegistryError) -> ServiceError:
+        message = str(exc)
+        if "signature" in message or "trusted" in message:
+            code = "CRITERIA_SIGNATURE_INVALID"
+        elif "rights" in message or "approval" in message:
+            code = "CRITERIA_RIGHTS_INCOMPLETE"
+        elif "compatibility" in message:
+            code = "CRITERIA_INCOMPATIBLE_ENGINE"
+        elif "immutable" in message:
+            code = "CRITERIA_VERSION_IMMUTABLE"
+        elif "retired" in message:
+            code = "CRITERIA_RETIRED"
+        else:
+            code = "CRITERIA_SCHEMA_INVALID"
+        return ServiceError(
+            code,
+            "기준팩 거버넌스 검증에 실패했습니다.",
+            400,
+            details={"reason": message},
+        )
+
+    def criteria_pack_catalog(self) -> list[dict[str, Any]]:
+        production = os.getenv("KSECPROOF_ENV", "development") == "production"
+        trusted = (
+            trusted_public_keys_from_env("KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON")
+            if production
+            else None
+        )
+        items = []
+        for manifest in self.criteria_registry.list():
+            status = self.criteria_registry.status(
+                str(manifest["pack_id"]),
+                str(manifest["version"]),
+                development=not production,
+                trusted_public_keys=trusted,
+                require_trusted_signature=production,
+            )
+            items.append(
+                {
+                    "pack_id": status.pack_id,
+                    "version": status.version,
+                    "status": status.status,
+                    "active": self.criteria_registry.is_active(status.pack_id, status.version),
+                    "lifecycle_state": self.store.criteria_pack_lifecycle.get(
+                        f"{status.pack_id}@{status.version}",
+                        "ACTIVE"
+                        if self.criteria_registry.is_active(status.pack_id, status.version)
+                        else status.status,
+                    ),
+                    "manifest_sha256": manifest_hash(manifest),
+                    "governance": {
+                        "valid": status.valid,
+                        "signature_valid": status.signature_valid,
+                        "rights_valid": status.rights_valid,
+                        "approval_valid": status.approval_valid,
+                        "compatibility_valid": status.compatibility_valid,
+                        "activation_allowed": status.activation_allowed,
+                        "errors": list(status.errors),
+                    },
+                    "control_count": len(manifest.get("controls", [])),
+                    "rule_count": len(manifest.get("rules", [])),
+                }
+            )
+        return items
+
+    def criteria_pack_manifest(self, pack_id: str, version: str) -> dict[str, Any]:
+        try:
+            return self.criteria_registry.get(pack_id, version)
+        except CriteriaRegistryError as exc:
+            raise ServiceError("OBJECT_NOT_FOUND", "기준팩을 찾을 수 없습니다.", 404) from exc
+
+    def import_criteria_pack(
+        self, manifest: dict[str, Any], actor_id: str, *, role: str
+    ) -> dict[str, Any]:
+        if role != "admin":
+            raise ServiceError("FORBIDDEN", "기준팩 등록은 관리자만 수행할 수 있습니다.", 403)
+        if len(json.dumps(manifest, ensure_ascii=False).encode("utf-8")) > 5 * 1024 * 1024:
+            raise ServiceError("CRITERIA_SIZE_EXCEEDED", "기준팩 크기 한도를 초과했습니다.", 413)
+        production = os.getenv("KSECPROOF_ENV", "development") == "production"
+        try:
+            status = self.criteria_registry.register(
+                manifest,
+                development=not production,
+                trusted_public_keys=(
+                    trusted_public_keys_from_env("KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON")
+                    if production
+                    else None
+                ),
+                require_trusted_signature=production,
+            )
+        except CriteriaRegistryError as exc:
+            raise self._criteria_error(exc) from exc
+        self.store.audit.append(
+            "CRITERIA_PACK_IMPORTED",
+            actor_id,
+            {
+                "pack_id": status.pack_id,
+                "version": status.version,
+                "manifest_sha256": manifest_hash(manifest),
+            },
+            None,
+        )
+        self.store.criteria_pack_lifecycle.setdefault(
+            f"{status.pack_id}@{status.version}", "REGISTERED"
+        )
+        self._flush()
+        return next(
+            item
+            for item in self.criteria_pack_catalog()
+            if item["pack_id"] == status.pack_id and item["version"] == status.version
+        )
+
+    def validate_criteria_pack(self, pack_id: str, version: str) -> dict[str, Any]:
+        self.criteria_pack_manifest(pack_id, version)
+        return next(
+            item
+            for item in self.criteria_pack_catalog()
+            if item["pack_id"] == pack_id and item["version"] == version
+        )
+
+    def activate_criteria_pack(
+        self, pack_id: str, version: str, actor_id: str, *, role: str
+    ) -> dict[str, Any]:
+        if role != "admin":
+            raise ServiceError("FORBIDDEN", "기준팩 활성화는 관리자만 수행할 수 있습니다.", 403)
+        production = os.getenv("KSECPROOF_ENV", "development") == "production"
+        try:
+            key = f"{pack_id}@{version}"
+            lifecycle_state = self.store.criteria_pack_lifecycle.get(key, "REGISTERED")
+            if lifecycle_state == "RETIRED":
+                raise CriteriaRegistryError("retired criteria pack cannot be activated")
+            if production and lifecycle_state != "APPROVED":
+                raise ServiceError(
+                    "CRITERIA_APPROVAL_REQUIRED",
+                    "production 기준팩은 승인 상태에서만 활성화할 수 있습니다.",
+                    409,
+                    details={"lifecycle_state": lifecycle_state},
+                )
+            result = self.criteria_registry.activate(
+                pack_id,
+                version,
+                development=not production,
+            )
+        except CriteriaRegistryError as exc:
+            raise self._criteria_error(exc) from exc
+        self.store.criteria_pack_active = self.criteria_registry.active
+        self.store.criteria_pack_lifecycle[f"{result.pack_id}@{result.version}"] = "ACTIVE"
+        for key, state in list(self.store.criteria_pack_lifecycle.items()):
+            if key != self.store.criteria_pack_active and state == "ACTIVE":
+                self.store.criteria_pack_lifecycle[key] = "APPROVED"
+        self.store.audit.append(
+            "CRITERIA_PACK_ACTIVATED",
+            actor_id,
+            {"pack_id": result.pack_id, "version": result.version},
+            None,
+        )
+        self._flush()
+        return self.validate_criteria_pack(pack_id, version)
+
+    def retire_criteria_pack(
+        self, pack_id: str, version: str, actor_id: str, *, role: str
+    ) -> dict[str, Any]:
+        if role != "admin":
+            raise ServiceError("FORBIDDEN", "기준팩 폐기는 관리자만 수행할 수 있습니다.", 403)
+        try:
+            self.criteria_registry.retire(pack_id, version)
+        except CriteriaRegistryError as exc:
+            raise ServiceError("OBJECT_NOT_FOUND", "기준팩을 찾을 수 없습니다.", 404) from exc
+        self.store.criteria_pack_active = self.criteria_registry.active
+        self.store.criteria_pack_lifecycle[f"{pack_id}@{version}"] = "RETIRED"
+        self.store.audit.append(
+            "CRITERIA_PACK_RETIRED",
+            actor_id,
+            {"pack_id": pack_id, "version": version},
+            None,
+        )
+        self._flush()
+        return self.validate_criteria_pack(pack_id, version)
+
+    def submit_criteria_pack_review(
+        self, pack_id: str, version: str, actor_id: str, *, role: str
+    ) -> dict[str, Any]:
+        if role not in {"admin", "reviewer"}:
+            raise ServiceError("FORBIDDEN", "기준팩 검토 제출은 검토자만 수행할 수 있습니다.", 403)
+        if self.store.criteria_pack_lifecycle.get(f"{pack_id}@{version}") == "RETIRED":
+            raise ServiceError("CRITERIA_RETIRED", "폐기된 기준팩은 다시 검토할 수 없습니다.", 409)
+        result = self.validate_criteria_pack(pack_id, version)
+        self.store.criteria_pack_lifecycle[f"{pack_id}@{version}"] = "IN_REVIEW"
+        self.store.audit.append(
+            "CRITERIA_PACK_SUBMITTED_FOR_REVIEW",
+            actor_id,
+            {"pack_id": pack_id, "version": version},
+            None,
+        )
+        self._flush()
+        return {**result, "workflow_state": "IN_REVIEW"}
+
+    def approve_criteria_pack(
+        self, pack_id: str, version: str, actor_id: str, *, role: str
+    ) -> dict[str, Any]:
+        if role not in {"admin", "reviewer"}:
+            raise ServiceError("FORBIDDEN", "기준팩 승인은 검토자만 수행할 수 있습니다.", 403)
+        result = self.validate_criteria_pack(pack_id, version)
+        key = f"{pack_id}@{version}"
+        lifecycle_state = self.store.criteria_pack_lifecycle.get(key, "REGISTERED")
+        if lifecycle_state == "RETIRED":
+            raise ServiceError("CRITERIA_RETIRED", "폐기된 기준팩은 승인할 수 없습니다.", 409)
+        if lifecycle_state != "IN_REVIEW":
+            raise ServiceError(
+                "CRITERIA_REVIEW_REQUIRED",
+                "기준팩 승인 전에 검토 제출이 필요합니다.",
+                409,
+                details={"lifecycle_state": lifecycle_state},
+            )
+        if not result["governance"]["valid"]:
+            raise ServiceError(
+                "CRITERIA_APPROVAL_REQUIRED",
+                "기준팩 승인 전에 권리·서명·호환성 검증을 통과해야 합니다.",
+                409,
+                details={"errors": result["governance"]["errors"]},
+            )
+        if result["status"] != "APPROVED":
+            raise ServiceError(
+                "CRITERIA_APPROVAL_REQUIRES_SIGNED_VERSION",
+                "승인은 status=APPROVED와 승인된 서명이 포함된 새 불변 버전으로 등록해야 합니다.",
+                409,
+            )
+        self.store.criteria_pack_lifecycle[f"{pack_id}@{version}"] = "APPROVED"
+        self.store.audit.append(
+            "CRITERIA_PACK_APPROVED",
+            actor_id,
+            {"pack_id": pack_id, "version": version},
+            None,
+        )
+        self._flush()
+        return {**result, "workflow_state": "APPROVED"}
+
+    def criteria_pack_diff(
+        self, pack_id: str, from_version: str, to_version: str
+    ) -> dict[str, Any]:
+        left = self.criteria_pack_manifest(pack_id, from_version)
+        right = self.criteria_pack_manifest(pack_id, to_version)
+        changed: dict[str, Any] = {}
+        for field in ("rights", "controls", "rules", "aggregation", "compatibility", "fixtures"):
+            if left.get(field) != right.get(field):
+                changed[field] = {"from": left.get(field), "to": right.get(field)}
+        return {
+            "pack_id": pack_id,
+            "from_version": from_version,
+            "to_version": to_version,
+            "from_manifest_sha256": manifest_hash(left),
+            "to_manifest_sha256": manifest_hash(right),
+            "changed": changed,
         }
 
     def framework_catalog(self) -> list[dict[str, Any]]:

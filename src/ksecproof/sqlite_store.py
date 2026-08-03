@@ -95,6 +95,14 @@ class SQLiteStore(MemoryStore):
                     payload TEXT NOT NULL,
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
+                CREATE TABLE IF NOT EXISTS runtime_criteria_packs (
+                    pack_key TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    active INTEGER NOT NULL DEFAULT 0,
+                    retired INTEGER NOT NULL DEFAULT 0,
+                    lifecycle_state TEXT NOT NULL DEFAULT 'REGISTERED',
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
                 CREATE TABLE IF NOT EXISTS runtime_audit_events (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     event_id TEXT NOT NULL UNIQUE,
@@ -107,6 +115,20 @@ class SQLiteStore(MemoryStore):
                 );
                 """
             )
+            columns = {
+                str(row[1])
+                for row in connection.execute("PRAGMA table_info(runtime_criteria_packs)")
+            }
+            if "retired" not in columns:
+                connection.execute(
+                    "ALTER TABLE runtime_criteria_packs "
+                    "ADD COLUMN retired INTEGER NOT NULL DEFAULT 0"
+                )
+            if "lifecycle_state" not in columns:
+                connection.execute(
+                    "ALTER TABLE runtime_criteria_packs "
+                    "ADD COLUMN lifecycle_state TEXT NOT NULL DEFAULT 'REGISTERED'"
+                )
 
     def health_check(self) -> bool:
         try:
@@ -180,6 +202,29 @@ class SQLiteStore(MemoryStore):
             )
             connection.executemany(
                 """
+                INSERT INTO runtime_criteria_packs
+                    (pack_key, payload, active, retired, lifecycle_state)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(pack_key) DO UPDATE SET
+                    payload = excluded.payload,
+                    active = excluded.active,
+                    retired = excluded.retired,
+                    lifecycle_state = excluded.lifecycle_state,
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                [
+                    (
+                        key,
+                        _encoded(value),
+                        int(key == self.criteria_pack_active),
+                        int(self.criteria_pack_lifecycle.get(key) == "RETIRED"),
+                        self.criteria_pack_lifecycle.get(key, "REGISTERED"),
+                    )
+                    for key, value in self.criteria_packs.items()
+                ],
+            )
+            connection.executemany(
+                """
                 INSERT INTO runtime_audit_events (event_id, payload)
                 VALUES (?, ?)
                 ON CONFLICT(event_id) DO NOTHING
@@ -209,6 +254,10 @@ class SQLiteStore(MemoryStore):
             ).fetchall()
             idempotency_rows = connection.execute(
                 "SELECT idempotency_key, payload FROM runtime_idempotency"
+            ).fetchall()
+            criteria_rows = connection.execute(
+                "SELECT pack_key, payload, active, retired, lifecycle_state "
+                "FROM runtime_criteria_packs"
             ).fetchall()
             audit_rows = connection.execute(
                 "SELECT payload FROM runtime_audit_events ORDER BY sequence"
@@ -286,3 +335,13 @@ class SQLiteStore(MemoryStore):
         self.audit.checkpoints = [
             _json_restore(json.loads(row["payload"])) for row in checkpoint_rows
         ]
+        self.criteria_packs = {
+            row["pack_key"]: _json_restore(json.loads(row["payload"])) for row in criteria_rows
+        }
+        self.criteria_pack_active = next(
+            (row["pack_key"] for row in criteria_rows if row["active"]), None
+        )
+        self.criteria_pack_lifecycle = {
+            row["pack_key"]: str(row["lifecycle_state"] or "REGISTERED")
+            for row in criteria_rows
+        }

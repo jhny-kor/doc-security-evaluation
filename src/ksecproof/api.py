@@ -7,12 +7,13 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import time
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, File, Form, Header, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
@@ -21,6 +22,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from .auth import verify_password
+from .criteria_registry import manifest_hash
 from .domain import Applicability, AssessmentPeriod, Project, Verdict
 from .frameworks import DEFAULT_FRAMEWORK_IDS
 from .safety import MAX_FILE_BYTES
@@ -61,8 +63,29 @@ class MemberRequest(BaseModel):
     role: Literal["operator", "reviewer", "auditor"]
 
 
+class CriteriaPackImportRequest(BaseModel):
+    manifest: dict[str, Any] = Field(min_length=1)
+
+
 SESSION_MAX_AGE_SECONDS = 8 * 60 * 60
 VALID_ROLES = {"operator", "reviewer", "admin", "auditor"}
+_IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+
+
+def _no_store(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+
+
+def _validate_idempotency_key(request: Request) -> None:
+    key = request.headers.get("Idempotency-Key")
+    if key and not _IDEMPOTENCY_KEY.fullmatch(key):
+        raise ServiceError(
+            "INVALID_IDEMPOTENCY_KEY",
+            "Idempotency-Key는 영문·숫자와 . _ : -만 사용하는 128자 이내 값이어야 합니다.",
+            400,
+        )
 
 
 def _paginate(items: list[Any], cursor: str | None, limit: int) -> tuple[list[Any], str | None]:
@@ -186,40 +209,87 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
     @app.middleware("http")
     async def collect_metrics(request: Request, call_next: Any) -> Response:
         app.state.metrics["http_requests_total"] += 1
+        correlation_id = request.headers.get("X-Correlation-ID")
+        try:
+            UUID(correlation_id or "")
+        except ValueError:
+            correlation_id = str(uuid4())
+        request.state.correlation_id = correlation_id
         response = await call_next(request)
+        response.headers["X-Correlation-ID"] = correlation_id
         if response.status_code >= 400:
             app.state.metrics["http_errors_total"] += 1
         return response
 
     @app.exception_handler(ServiceError)
-    async def service_error(_request: Request, exc: ServiceError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status_code, content={"error": {"code": exc.code, "message": str(exc)}}
+    async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
+        correlation_id = exc.correlation_id or getattr(
+            request.state, "correlation_id", str(uuid4())
         )
+        response = JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": {
+                    "code": exc.code,
+                    "message": str(exc),
+                    "retryable": exc.retryable,
+                    "correlation_id": correlation_id,
+                    "details": exc.details,
+                }
+            },
+        )
+        response.headers["X-Correlation-ID"] = correlation_id
+        return response
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error(_request: Request, _exc: RequestValidationError) -> JSONResponse:
-        return JSONResponse(
+    async def validation_error(request: Request, _exc: RequestValidationError) -> JSONResponse:
+        correlation_id = getattr(request.state, "correlation_id", str(uuid4()))
+        response = JSONResponse(
             status_code=422,
             content={
-                "error": {"code": "VALIDATION_ERROR", "message": "입력 형식이 올바르지 않습니다."}
+                "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "입력 형식이 올바르지 않습니다.",
+                    "retryable": False,
+                    "correlation_id": correlation_id,
+                    "details": {},
+                }
             },
         )
+        response.headers["X-Correlation-ID"] = correlation_id
+        return response
 
     @app.exception_handler(Exception)
-    async def safe_error(_request: Request, _exc: Exception) -> JSONResponse:
-        return JSONResponse(
+    async def safe_error(request: Request, _exc: Exception) -> JSONResponse:
+        correlation_id = getattr(request.state, "correlation_id", str(uuid4()))
+        response = JSONResponse(
             status_code=500,
             content={
-                "error": {"code": "INTERNAL_ERROR", "message": "처리 중 오류가 발생했습니다."}
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "처리 중 오류가 발생했습니다.",
+                    "retryable": True,
+                    "correlation_id": correlation_id,
+                    "details": {},
+                }
             },
         )
+        response.headers["X-Correlation-ID"] = correlation_id
+        return response
 
     def current(request: Request) -> tuple[str, str]:
         store = app.state.service.store
+        _validate_idempotency_key(request)
         if getattr(store, "queue_runs", False):
             try:
                 store.load_state()
+                app.state.service.criteria_registry.packs = store.criteria_packs
+                app.state.service.criteria_registry.active = store.criteria_pack_active
+                app.state.service.criteria_registry.retired = {
+                    key
+                    for key, state in store.criteria_pack_lifecycle.items()
+                    if state == "RETIRED"
+                }
             except Exception as exc:
                 raise ServiceError(
                     "PERSISTENCE_FAILED", "최신 저장 상태를 불러올 수 없습니다.", 503
@@ -328,6 +398,95 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
     @app.get("/api/v1/frameworks")
     async def frameworks() -> dict[str, Any]:
         return {"items": app.state.service.framework_catalog()}
+
+    @app.get("/api/v1/criteria-packs")
+    async def criteria_packs(request: Request, response: Response) -> dict[str, Any]:
+        _no_store(response)
+        current(request)
+        try:
+            return {"items": app.state.service.criteria_pack_catalog()}
+        except ValueError as exc:
+            raise ServiceError(
+                "CRITERIA_CONFIGURATION_INVALID",
+                "기준팩 신뢰 설정을 확인할 수 없습니다.",
+                503,
+            ) from exc
+
+    @app.post("/api/v1/criteria-packs/import", status_code=201)
+    async def import_criteria_pack(
+        request: Request, body: CriteriaPackImportRequest
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        idempotency_key = request.headers.get("Idempotency-Key")
+        cache_key = f"criteria-import:{user_id}:{idempotency_key}" if idempotency_key else None
+        if cache_key and cache_key in app.state.service.store.idempotency:
+            cached = app.state.service.store.idempotency[cache_key]
+            if isinstance(cached, dict):
+                return cached
+        result = app.state.service.import_criteria_pack(body.manifest, user_id, role=role)
+        if cache_key:
+            app.state.service.store.idempotency[cache_key] = result
+            persist()
+        return result
+
+    @app.get("/api/v1/criteria-packs/{pack_id}/versions/{version}")
+    async def criteria_pack_version(
+        request: Request, pack_id: str, version: str, response: Response
+    ) -> dict[str, Any]:
+        _no_store(response)
+        current(request)
+        manifest = app.state.service.criteria_pack_manifest(pack_id, version)
+        return {"manifest": manifest, "manifest_sha256": manifest_hash(manifest)}
+
+    @app.post("/api/v1/criteria-packs/{pack_id}/validate")
+    async def validate_criteria_pack(
+        request: Request, pack_id: str, version: str, response: Response
+    ) -> dict[str, Any]:
+        _no_store(response)
+        current(request)
+        return app.state.service.validate_criteria_pack(pack_id, version)
+
+    @app.post("/api/v1/criteria-packs/{pack_id}/submit-review")
+    async def submit_criteria_pack_review(
+        request: Request, pack_id: str, version: str
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        return app.state.service.submit_criteria_pack_review(
+            pack_id, version, user_id, role=role
+        )
+
+    @app.post("/api/v1/criteria-packs/{pack_id}/approve")
+    async def approve_criteria_pack(
+        request: Request, pack_id: str, version: str
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        return app.state.service.approve_criteria_pack(pack_id, version, user_id, role=role)
+
+    @app.post("/api/v1/criteria-packs/{pack_id}/activate")
+    async def activate_criteria_pack(
+        request: Request, pack_id: str, version: str
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        return app.state.service.activate_criteria_pack(pack_id, version, user_id, role=role)
+
+    @app.post("/api/v1/criteria-packs/{pack_id}/retire")
+    async def retire_criteria_pack(
+        request: Request, pack_id: str, version: str
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        return app.state.service.retire_criteria_pack(pack_id, version, user_id, role=role)
+
+    @app.get("/api/v1/criteria-packs/{pack_id}/diff")
+    async def criteria_pack_diff(
+        request: Request,
+        pack_id: str,
+        from_version: str,
+        to_version: str,
+        response: Response,
+    ) -> dict[str, Any]:
+        _no_store(response)
+        current(request)
+        return app.state.service.criteria_pack_diff(pack_id, from_version, to_version)
 
     @app.get("/api/v1/projects")
     async def list_projects(
@@ -615,7 +774,8 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         )
 
     @app.get("/api/v1/evidence-versions/{version_id}/viewer")
-    async def viewer(request: Request, version_id: UUID) -> dict[str, Any]:
+    async def viewer(request: Request, version_id: UUID, response: Response) -> dict[str, Any]:
+        _no_store(response)
         user_id, role = current(request)
         version = app.state.service.store.evidence.get(version_id)
         if not version:
@@ -757,7 +917,8 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         return response
 
     @app.get("/api/v1/reports/{report_id}")
-    async def get_report(request: Request, report_id: UUID) -> dict[str, Any]:
+    async def get_report(request: Request, report_id: UUID, response: Response) -> dict[str, Any]:
+        _no_store(response)
         report = app.state.service.store.reports.get(report_id)
         if not report:
             raise ServiceError("NOT_FOUND", "보고서를 찾을 수 없습니다.", 404)
@@ -766,14 +927,29 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         return report.model_dump(mode="json", exclude={"pdf_content", "html_content"})
 
     @app.get("/api/v1/reports/{report_id}/download")
-    async def download_report(request: Request, report_id: UUID, format: str = "pdf") -> Response:
+    async def download_report(
+        request: Request,
+        report_id: UUID,
+        format: str = "pdf",
+        sensitive_export: str | None = Header(
+            default=None, alias="X-KSecProof-Sensitive-Export"
+        ),
+    ) -> Response:
         report = app.state.service.store.reports.get(report_id)
         if not report:
             raise ServiceError("NOT_FOUND", "보고서를 찾을 수 없습니다.", 404)
         user_id, role = current(request)
-        app.state.service.assert_access(report.project_id, user_id, role=role)
+        project = app.state.service.assert_access(report.project_id, user_id, role=role)
         if format not in {"json", "html", "pdf"}:
             raise ServiceError("INVALID_FORMAT", "json, html, pdf만 지원합니다.", 400)
+        if project.data_classification in {"SENSITIVE", "ORG_DEFINED"}:
+            if role not in {"reviewer", "admin"} or sensitive_export != "acknowledge":
+                raise ServiceError(
+                    "REPORT_SENSITIVE_DATA_REVIEW_REQUIRED",
+                    "민감 보고서는 검토자 승인과 반출 확인이 필요합니다.",
+                    409,
+                    details={"required_header": "X-KSecProof-Sensitive-Export: acknowledge"},
+                )
         app.state.service.store.audit.append(
             "REPORT_DOWNLOADED",
             user_id,
@@ -782,16 +958,22 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         )
         persist()
         if format == "json":
-            return JSONResponse(report.json_content)
+            response = JSONResponse(report.json_content)
+            _no_store(response)
+            return response
         if format == "html":
-            return HTMLResponse(report.html_content)
-        return Response(
+            response = HTMLResponse(report.html_content)
+            _no_store(response)
+            return response
+        response = Response(
             report.pdf_content,
             media_type="application/pdf",
             headers={
                 "Content-Disposition": f'attachment; filename="report-{report.report_id}.pdf"'
             },
         )
+        _no_store(response)
+        return response
 
     return app
 

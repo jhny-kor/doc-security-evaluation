@@ -81,6 +81,12 @@ class MemoryStore:
         self.links: dict[UUID, EvidenceLink] = {}
         self.reviews: dict[UUID, ReviewDecision] = {}
         self.reports: dict[UUID, ReportSnapshot] = {}
+        # Criteria manifests are immutable by pack_id@version.  Governance
+        # actions only move the active pointer; they never rewrite a signed
+        # manifest.
+        self.criteria_packs: dict[str, dict[str, Any]] = {}
+        self.criteria_pack_active: str | None = None
+        self.criteria_pack_lifecycle: dict[str, str] = {}
         self.idempotency: dict[str, Any] = {}
         self.audit = AuditLog(
             require_configured=(

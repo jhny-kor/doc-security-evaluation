@@ -391,11 +391,21 @@ def test_sensitive_report_contains_export_warning(tmp_path) -> None:
     assert report.status_code == 201, report.text
     warning = report.json()["json_content"]["sensitive_export_warning"]
     assert warning
-    html_report = client.get(
+    denied_export = client.get(
         f"/api/v1/reports/{report.json()['report_id']}/download?format=html",
         headers={"X-KSecProof-User": "owner"},
     )
-    assert html_report.status_code == 200
+    assert denied_export.status_code == 409, denied_export.text
+
+    html_report = client.get(
+        f"/api/v1/reports/{report.json()['report_id']}/download?format=html",
+        headers={
+            "X-KSecProof-User": "owner",
+            "X-KSecProof-Role": "reviewer",
+            "X-KSecProof-Sensitive-Export": "acknowledge",
+        },
+    )
+    assert html_report.status_code == 200, html_report.text
     assert "민감정보" in html_report.text
     assert "Findings" in html_report.text
     assert "Execution manifest" in html_report.text

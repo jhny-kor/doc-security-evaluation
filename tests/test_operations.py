@@ -5,6 +5,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 from scripts.backup_restore import measure_recovery, snapshot_metadata, verify_restore
 from scripts.build_offline_bundle import main as build_offline_bundle
 from scripts.generate_supply_chain import write_outputs
@@ -139,3 +141,27 @@ def test_offline_bundle_rejects_duplicate_artifact_basenames(
         assert exc.code == 2
     else:
         raise AssertionError("duplicate artifact basenames must be rejected")
+
+
+def test_release_offline_bundle_requires_external_artifact_families(
+    tmp_path: Path, monkeypatch
+) -> None:
+    artifact = tmp_path / "application.whl"
+    artifact.write_bytes(b"placeholder")
+    output = tmp_path / "release-bundle"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "build_offline_bundle",
+            "--output",
+            str(output),
+            "--artifact",
+            str(artifact),
+            "--release",
+        ],
+    )
+
+    with pytest.raises(SystemExit) as error:
+        build_offline_bundle()
+    assert error.value.code == 2

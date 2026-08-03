@@ -401,35 +401,89 @@ class CriteriaPackRegistry:
 
     packs: dict[str, dict[str, Any]] = field(default_factory=dict)
     active: str | None = None
+    retired: set[str] = field(default_factory=set)
 
-    def register(self, manifest: Mapping[str, Any]) -> GovernanceStatus:
-        result = assess_pack(manifest)
+    def register(
+        self,
+        manifest: Mapping[str, Any],
+        *,
+        development: bool | None = None,
+        trusted_public_keys: Mapping[str, Ed25519PublicKey] | None = None,
+        require_trusted_signature: bool = False,
+    ) -> GovernanceStatus:
+        if development is None:
+            development = os.getenv("KSECPROOF_ENV", "development") != "production"
+        result = assess_pack(
+            manifest,
+            development=development,
+            trusted_public_keys=trusted_public_keys,
+            require_trusted_signature=require_trusted_signature,
+        )
         if not result.valid:
             raise CriteriaRegistryError("; ".join(result.errors))
         key = f"{result.pack_id}@{result.version}"
         existing = self.packs.get(key)
-        if existing is not None and manifest_hash(existing) != manifest_hash(manifest):
+        if existing is not None and canonical_bytes(existing) != canonical_bytes(manifest):
             raise CriteriaRegistryError(
                 f"immutable criteria pack version already registered: {key}"
             )
         self.packs[key] = copy.deepcopy(dict(manifest))
         return result
 
-    def status(self, pack_id: str, version: str) -> GovernanceStatus:
+    def get(self, pack_id: str, version: str) -> dict[str, Any]:
         key = f"{pack_id}@{version}"
         if key not in self.packs:
             raise CriteriaRegistryError(f"pack is not registered: {key}")
-        return assess_pack(self.packs[key])
+        return copy.deepcopy(self.packs[key])
+
+    def list(self) -> list[dict[str, Any]]:
+        return [copy.deepcopy(self.packs[key]) for key in sorted(self.packs)]
+
+    def status(
+        self,
+        pack_id: str,
+        version: str,
+        *,
+        development: bool | None = None,
+        trusted_public_keys: Mapping[str, Ed25519PublicKey] | None = None,
+        require_trusted_signature: bool = False,
+    ) -> GovernanceStatus:
+        key = f"{pack_id}@{version}"
+        if key not in self.packs:
+            raise CriteriaRegistryError(f"pack is not registered: {key}")
+        if development is None:
+            development = os.getenv("KSECPROOF_ENV", "development") != "production"
+        return assess_pack(
+            self.packs[key],
+            development=development,
+            trusted_public_keys=trusted_public_keys,
+            require_trusted_signature=require_trusted_signature,
+        )
 
     def activate(
         self, pack_id: str, version: str, *, development: bool = False
     ) -> GovernanceStatus:
         key = f"{pack_id}@{version}"
-        result = assess_pack(self.packs.get(key, {}), development=development)
+        if key not in self.packs:
+            raise CriteriaRegistryError(f"pack is not registered: {key}")
+        if key in self.retired:
+            raise CriteriaRegistryError(f"retired criteria pack cannot be activated: {key}")
+        result = assess_pack(self.packs[key], development=development)
         if not result.activation_allowed:
             raise CriteriaRegistryError("pack cannot be activated: " + "; ".join(result.errors))
         self.active = key
         return result
+
+    def retire(self, pack_id: str, version: str) -> None:
+        key = f"{pack_id}@{version}"
+        if key not in self.packs:
+            raise CriteriaRegistryError(f"pack is not registered: {key}")
+        if self.active == key:
+            self.active = None
+        self.retired.add(key)
+
+    def is_retired(self, pack_id: str, version: str) -> bool:
+        return f"{pack_id}@{version}" in self.retired
 
     def is_active(self, pack_id: str, version: str) -> bool:
         return self.active == f"{pack_id}@{version}"

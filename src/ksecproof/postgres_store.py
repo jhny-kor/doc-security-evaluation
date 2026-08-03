@@ -96,7 +96,7 @@ def _encoded(value: Any) -> str:
 class PostgresStore(MemoryStore):
     """Durable store with an atomic PostgreSQL polling queue."""
 
-    schema_version = "004"
+    schema_version = "005"
 
     def __init__(
         self,
@@ -339,6 +339,28 @@ class PostgresStore(MemoryStore):
         ):
             for object_id, value in values.items():
                 self._upsert_object(cursor, kind, object_id, value)
+        cursor.execute("UPDATE runtime_criteria_packs SET active = false WHERE active")
+        for pack_key, manifest in self.criteria_packs.items():
+            cursor.execute(
+                """
+                INSERT INTO runtime_criteria_packs
+                    (pack_key, payload, active, retired, lifecycle_state)
+                VALUES (%s, %s::jsonb, %s, %s, %s)
+                ON CONFLICT (pack_key)
+                DO UPDATE SET payload = EXCLUDED.payload,
+                              active = EXCLUDED.active,
+                              retired = EXCLUDED.retired,
+                              lifecycle_state = EXCLUDED.lifecycle_state,
+                              updated_at = now()
+                """,
+                (
+                    pack_key,
+                    _encoded(manifest),
+                    pack_key == self.criteria_pack_active,
+                    self.criteria_pack_lifecycle.get(pack_key) == "RETIRED",
+                    self.criteria_pack_lifecycle.get(pack_key, "REGISTERED"),
+                ),
+            )
         for project_id, members in self.project_acl.items():
             for user_id, role in members.items():
                 cursor.execute(
@@ -415,6 +437,9 @@ class PostgresStore(MemoryStore):
         self.links.clear()
         self.reviews.clear()
         self.reports.clear()
+        self.criteria_packs.clear()
+        self.criteria_pack_active = None
+        self.criteria_pack_lifecycle.clear()
         self.project_acl.clear()
         self.idempotency.clear()
         with self._transaction() as connection:
@@ -425,6 +450,11 @@ class PostgresStore(MemoryStore):
                 acl_rows = cursor.fetchall()
                 cursor.execute("SELECT idempotency_key, payload FROM runtime_idempotency")
                 idempotency_rows = cursor.fetchall()
+                cursor.execute(
+                    "SELECT pack_key, payload, active, retired, lifecycle_state "
+                    "FROM runtime_criteria_packs"
+                )
+                criteria_rows = cursor.fetchall()
                 cursor.execute("SELECT payload FROM runtime_audit_events ORDER BY sequence")
                 audit_rows = cursor.fetchall()
                 cursor.execute(
@@ -494,6 +524,24 @@ class PostgresStore(MemoryStore):
             type_name = payload.get("type") if isinstance(payload, dict) else None
             model_type = model_types.get(type_name)
             self.idempotency[key] = model_type.model_validate(value) if model_type else value
+        self.criteria_packs = {
+            str(pack_key): _json_restore(
+                raw_payload if not isinstance(raw_payload, str) else json.loads(raw_payload)
+            )
+            for pack_key, raw_payload, _active, _retired, _state in criteria_rows
+        }
+        self.criteria_pack_active = next(
+            (
+                str(pack_key)
+                for pack_key, _payload, active, _retired, _state in criteria_rows
+                if active
+            ),
+            None,
+        )
+        self.criteria_pack_lifecycle = {
+            str(pack_key): str(state or "REGISTERED")
+            for pack_key, _payload, _active, _retired, state in criteria_rows
+        }
         self.audit.events = []
         for (raw_payload,) in audit_rows:
             payload = raw_payload if not isinstance(raw_payload, str) else json.loads(raw_payload)

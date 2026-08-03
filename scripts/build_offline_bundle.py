@@ -32,11 +32,44 @@ def _has_symlink_ancestor(path: Path, *, stop: Path) -> bool:
         current = current.parent
 
 
+def _release_missing(names: set[str]) -> list[str]:
+    lowered = {name.casefold() for name in names}
+    checks = {
+        "parser_python_wheel": lambda: any(name.endswith(".whl") for name in lowered),
+        "parser_npm_tarball": lambda: any(name.endswith((".tgz", ".tar.gz")) for name in lowered),
+        "migration_sql": lambda: any(name.endswith(".sql") for name in lowered),
+        "criteria_pack": lambda: any(
+            "criteria" in name and name.endswith(".json") for name in lowered
+        ),
+        "chromium_font": lambda: any(
+            name.endswith((".ttf", ".otf")) and ("noto" in name or "font" in name)
+            for name in lowered
+        ),
+        "av_data": lambda: any(
+            any(token in name for token in ("av", "clamav", ".cvd")) for name in lowered
+        ),
+        "oci_digest": lambda: any(
+            any(token in name for token in ("oci", "image-digest", "container"))
+            for name in lowered
+        ),
+        "sbom": lambda: any("sbom" in name for name in lowered),
+        "license_notice": lambda: any(
+            any(token in name for token in ("license", "notice")) for name in lowered
+        ),
+    }
+    return [name for name, check in checks.items() if not check()]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--artifact", action="append", type=Path, default=[])
     parser.add_argument("--target-platform", default="x86_64-linux")
+    parser.add_argument(
+        "--release",
+        action="store_true",
+        help="require the complete offline release artifact family before writing the manifest",
+    )
     args = parser.parse_args()
     if args.output.is_symlink():
         parser.error(f"output directory must not be a symlink: {args.output}")
@@ -64,8 +97,13 @@ def main() -> int:
         entries.append(
             {"name": target.name, "sha256": digest(target), "size": str(target.stat().st_size)}
         )
+    if args.release:
+        missing = _release_missing(seen_names)
+        if missing:
+            parser.error("release bundle is missing: " + ", ".join(missing))
     manifest = {
         "format": "ksecproof-offline-bundle-v1",
+        "profile": "RELEASE" if args.release else "TECHNICAL_ALPHA",
         "platform": args.target_platform,
         "builder_machine": platform.machine(),
         "platform_verified": (
