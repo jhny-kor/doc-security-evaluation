@@ -44,7 +44,7 @@ Python 3.12·3.13·3.14 중 하나를 특정 경로에 설치했지만 `py`가 �
 
 - `K-SecProof-Setup-0.1.0.exe`: 설치파일
 - `bundle-manifest.json`, `SHA256SUMS`: EXE 폴더 무결성 manifest
-- `supply-chain\SBOM.cdx.json`, `supply-chain\licenses.json`: 빌드 환경 기록
+- `supply-chain\SBOM.cdx.json`, `supply-chain\SBOM.spdx.json`, `supply-chain\licenses.json`, `supply-chain\THIRD_PARTY_NOTICES.md`: 빌드 환경 기록
 
 빌드 후 실행 파일을 실행하지 않고 번들 무결성을 먼저 확인한다.
 

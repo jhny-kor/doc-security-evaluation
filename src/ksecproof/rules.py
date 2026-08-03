@@ -39,6 +39,7 @@ class RuleContext:
 
 
 RuleFunction = Callable[[RuleContext], RuleResult]
+OperatorFunction = Callable[[RuleContext, str, Mapping[str, object]], RuleResult]
 
 
 def _facts(context: RuleContext) -> list[ExtractedFact]:
@@ -777,6 +778,45 @@ RULES: dict[str, RuleFunction] = {
 }
 
 
+def _rename_operator_result(
+    result: RuleResult, rule_id: str, definition: Mapping[str, object]
+) -> RuleResult:
+    finding = (
+        result.finding.model_copy(update={"rule_id": rule_id}) if result.finding else None
+    )
+    return result.model_copy(
+        update={
+            "rule_id": rule_id,
+            "rule_version": str(definition.get("version", result.rule_version)),
+            "finding": finding,
+        }
+    )
+
+
+def _builtin_operator(function: RuleFunction) -> OperatorFunction:
+    def apply(
+        context: RuleContext, rule_id: str, definition: Mapping[str, object]
+    ) -> RuleResult:
+        return _rename_operator_result(function(context), rule_id, definition)
+
+    return apply
+
+
+OPERATOR_RULES: dict[str, OperatorFunction] = {
+    "document_identity": _builtin_operator(rule_document_identity),
+    "effective_date_period": _builtin_operator(rule_effective_date),
+    "approval_state": _builtin_operator(rule_approval),
+    "document_version": _builtin_operator(rule_document_version),
+    "cover_revision_version": _builtin_operator(rule_cover_revision),
+    "required_evidence_type": _builtin_operator(rule_required_evidence),
+    "execution_result": _builtin_operator(rule_execution_result),
+    "evidence_period_overlap": _builtin_operator(rule_evidence_period),
+    "frequency_execution_interval": _builtin_operator(rule_frequency),
+    "quality_gate": _builtin_operator(rule_quality),
+    "document_evidence": rule_document_evidence,
+}
+
+
 def assess_rules(
     context: RuleContext,
     *,
@@ -793,18 +833,18 @@ def assess_rules(
     definitions = {
         str(item.get("rule_id")): item for item in (rule_definitions or []) if item.get("rule_id")
     }
-    operator_rules = {"document_evidence": rule_document_evidence}
     unknown = [
         rule_id
         for rule_id in selected_rule_ids
         if rule_id not in RULES
         and (
             rule_id not in definitions
-            or definitions[rule_id].get("operator") not in operator_rules
+            or definitions[rule_id].get("operator") not in OPERATOR_RULES
         )
     ]
     if unknown:
         raise ValueError(f"unsupported rule ids: {', '.join(unknown)}")
+    quality_rule_ids = {"R-QLT-001"}
     for rule_id in selected_rule_ids:
         if rule_id in RULES:
             result = RULES[rule_id](context)
@@ -812,7 +852,9 @@ def assess_rules(
         else:
             definition = definitions[rule_id]
             operator = str(definition["operator"])
-            result = operator_rules[operator](context, rule_id, definition)
+            result = OPERATOR_RULES[operator](context, rule_id, definition)
+            if operator == "quality_gate":
+                quality_rule_ids.add(rule_id)
         result = _attach_trace(context, result, operator=operator)
         results.append(result)
         if result.finding:
@@ -881,7 +923,7 @@ def assess_rules(
             assessment.reason_code = "POSITIVE_EVIDENCE_MISSING"
             assessment.proposal_reason = "준수 제안에 필요한 긍정 근거 locator가 없습니다."
         assessments.append(assessment)
-    quality_result = next((item for item in results if item.rule_id == "R-QLT-001"), None)
+    quality_result = next((item for item in results if item.rule_id in quality_rule_ids), None)
     if quality_result and quality_result.status != "PASS":
         quality_finding_id = quality_result.finding.finding_id if quality_result.finding else None
         for assessment in assessments:

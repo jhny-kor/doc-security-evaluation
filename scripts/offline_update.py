@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -29,6 +30,7 @@ def verify_update(
     trusted_public_keys: dict[str, Ed25519PublicKey],
     *,
     current_version: str | None = None,
+    artifact_root: Path | None = None,
 ) -> dict[str, Any]:
     failures: list[str] = []
     if manifest.get("format") != FORMAT:
@@ -55,6 +57,12 @@ def verify_update(
         failures.append("artifacts must be a non-empty array")
         artifacts = []
     paths: set[str] = set()
+    root = None
+    if artifact_root is not None:
+        if artifact_root.is_symlink() or not artifact_root.is_dir():
+            failures.append("artifact root must be a regular directory")
+        else:
+            root = artifact_root.resolve()
     for index, artifact in enumerate(artifacts):
         if not isinstance(artifact, dict):
             failures.append(f"artifacts[{index}] must be an object")
@@ -74,6 +82,23 @@ def verify_update(
         digest = artifact.get("sha256")
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             failures.append(f"artifacts[{index}] has an invalid sha256")
+        if root is not None and normalized:
+            candidate = (root / normalized).resolve()
+            try:
+                candidate.relative_to(root)
+            except ValueError:
+                failures.append(f"artifacts[{index}] escapes artifact root")
+            else:
+                raw_candidate = root / normalized
+                if raw_candidate.is_symlink() or not candidate.is_file():
+                    failures.append(f"artifact is missing or symlinked: {normalized}")
+                elif isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest):
+                    hasher = hashlib.sha256()
+                    with candidate.open("rb") as stream:
+                        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                            hasher.update(chunk)
+                    if hasher.hexdigest() != digest:
+                        failures.append(f"artifact sha256 mismatch: {normalized}")
     signature = manifest.get("signature")
     key_id = signature.get("key_id") if isinstance(signature, dict) else None
     public_key = trusted_public_keys.get(str(key_id))
@@ -87,6 +112,7 @@ def verify_update(
         "version": manifest.get("version"),
         "previous_version": previous,
         "artifact_count": len(artifacts),
+        "artifact_root_checked": str(root) if root else None,
         "failures": failures,
     }
 
@@ -137,6 +163,11 @@ def main(argv: list[str] | None = None) -> int:
     verify_parser.add_argument("--key-id", required=True)
     verify_parser.add_argument("--public-key", type=Path, required=True)
     verify_parser.add_argument("--current-version")
+    verify_parser.add_argument(
+        "--artifact-root",
+        type=Path,
+        help="directory containing the files listed in the signed update manifest",
+    )
     args = parser.parse_args(argv)
     if args.command == "sign":
         payload = _load_json(args.manifest)
@@ -154,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
         _load_json(args.manifest),
         {args.key_id: _public_key(args.public_key)},
         current_version=args.current_version,
+        artifact_root=args.artifact_root,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
     return 0 if result["status"] == "PASS" else 1

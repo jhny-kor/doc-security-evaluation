@@ -82,13 +82,15 @@ uv run python scripts/offline_update.py sign update.json \
   --output signed-update.json
 uv run python scripts/offline_update.py verify signed-update.json \
   --key-id release-key-01 --public-key release-ed25519.pub \
-  --current-version 0.1.0
+  --current-version 0.1.0 --artifact-root /media/ksecproof-update
 ```
 
 The verifier rejects an unsigned or untrusted manifest, path traversal,
-duplicate artifacts, invalid SHA-256 values, and updates that are not strictly
-newer than the installed version. Rollback is a separate signed manifest whose
-`previous_version` matches the currently installed version.
+duplicate artifacts, invalid or mismatched SHA-256 values, and updates that are
+not strictly newer than the installed version. `--artifact-root` is required
+for a real update rehearsal so the listed files are hashed before installation.
+Rollback is a separate signed manifest whose `previous_version` matches the
+currently installed version.
 
 An x86_64 Linux bundle also contains `offline_bundle.py`. On the isolated host:
 
@@ -131,9 +133,9 @@ uv run python scripts/release_gates.py --root dist/ksecproof-offline
 ```
 
 The report requires an x86_64-verified bundle manifest and at least one
-detectable artifact in each family: SBOM,
-licenses/NOTICE, secrets scan, SAST, container evidence, AV/ClamAV evidence,
-Chromium/Playwright, and fonts. Use explicit paths when names are non-standard:
+detectable artifact in each family: SBOM, licenses/NOTICE, secrets scan, SAST,
+container evidence, image signature, AV/ClamAV evidence, Chromium/Playwright,
+and fonts. Use explicit paths when names are non-standard:
 
 ```bash
 uv run python scripts/release_gates.py --root bundle \
@@ -150,8 +152,8 @@ PostgreSQL/restore rehearsal still require their own evidence.
 The lower-level bundle builder can enforce the complete release artifact
 family before writing a manifest. `--release` requires parser wheels and npm
 tarballs, migration SQL, criteria-pack JSON, Noto/font files, AV data, an OCI
-digest record, SBOM, and a license/NOTICE file; omit it only for a Technical
-Alpha rehearsal:
+digest record, image signature, backup/restore evidence, SBOM, and a
+license/NOTICE file; omit it only for a Technical Alpha rehearsal:
 
 ```bash
 uv run python scripts/build_offline_bundle.py --release \
@@ -163,6 +165,8 @@ uv run python scripts/build_offline_bundle.py --release \
   --artifact /release/NotoSansKR.ttf \
   --artifact /release/clamav.cvd \
   --artifact /release/oci-image-digest.txt \
+  --artifact /release/image-signature.sig \
+  --artifact /release/backup-restore.json \
   --artifact /release/SBOM.cdx.json \
   --artifact /release/NOTICE
 ```

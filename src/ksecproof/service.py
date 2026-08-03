@@ -2288,12 +2288,30 @@ class KSecProofService:
             raise ServiceError(
                 "CRITERIA_RULE_UNSUPPORTED", "기준팩의 규칙을 실행할 수 없습니다.", 503
             ) from exc
+        common_pack = next(
+            (
+                pack
+                for framework_id, pack in loaded_packs
+                if framework_id == COMMON_QUALITY_FRAMEWORK_ID
+            ),
+            None,
+        )
+        quality_rule_ids = {
+            str(rule.get("rule_id"))
+            for rule in (common_pack.rules if common_pack else [])
+            if rule.get("operator") == "quality_gate" and rule.get("rule_id")
+        }
+        quality_control_ids = {
+            str(control.get("control_id"))
+            for control in (common_pack.controls if common_pack else [])
+            if any(str(rule_id) in quality_rule_ids for rule_id in control.get("rule_ids", []))
+        }
         common_quality = next(
             (
                 item
                 for item in assessments
                 if item.framework_id == COMMON_QUALITY_FRAMEWORK_ID
-                and item.control_id == "R-QLT-001"
+                and item.control_id in quality_control_ids
             ),
             None,
         )

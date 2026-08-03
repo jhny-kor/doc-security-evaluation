@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date
 from uuid import uuid4
 
-from ksecproof.domain import AssessmentPeriod, EvidenceVersion, Project, Verdict
+from ksecproof.domain import AssessmentPeriod, EvidenceVersion, ParseState, Project, Verdict
 from ksecproof.facts import extract_facts
 from ksecproof.parsers import ParserRegistry
 from ksecproof.rules import RuleContext, _link, assess_rules
@@ -88,6 +88,48 @@ def test_facts_and_ten_rule_assessments() -> None:
     quality = next(item for item in assessments if item.control_id == "R-QLT-001")
     assert quality.verdict == Verdict.UNDETERMINED
     assert any(item.finding_type.value == "PARSER_WARNING" for item in findings)
+
+
+def test_pack_specific_quality_operator_keeps_quality_gate_fail_closed() -> None:
+    evidence_id = uuid4()
+    artifact = ParserRegistry().parse(
+        hwpx_bytes("품질 게이트"), evidence_version_id=evidence_id, file_name="quality.hwpx"
+    )
+    artifact.state = ParseState.FAILED
+    context = RuleContext(
+        run_id=uuid4(),
+        assessment_period=AssessmentPeriod(start=date(2025, 1, 1), end=date(2025, 12, 31)),
+        evidence_versions=[
+            EvidenceVersion(
+                project_id=uuid4(),
+                evidence_version_id=evidence_id,
+                object_id=uuid4(),
+                file_name="quality.hwpx",
+                evidence_type="policy",
+                sha256="a" * 64,
+                size_bytes=1,
+            )
+        ],
+        artifacts={evidence_id: artifact},
+        facts={evidence_id: extract_facts(artifact.ir)} if artifact.ir else {},
+    )
+
+    assessments, findings, _, results = assess_rules(
+        context,
+        rule_ids=["ORG-QUALITY-001"],
+        rule_definitions=[
+            {
+                "rule_id": "ORG-QUALITY-001",
+                "version": "2.0.0",
+                "operator": "quality_gate",
+            }
+        ],
+    )
+
+    assert results[0].rule_id == "ORG-QUALITY-001"
+    assert results[0].rule_version == "2.0.0"
+    assert assessments[0].verdict == Verdict.UNDETERMINED
+    assert findings[0].rule_id == "ORG-QUALITY-001"
 
 
 def test_period_range_facts_do_not_duplicate_end_as_start() -> None:
@@ -220,6 +262,40 @@ def test_document_evidence_operator_returns_status_and_locator() -> None:
     assert assessments[0].verdict == Verdict.COMPLIANT
     assert links and links[0].locator.points_to_source()
     assert not findings
+
+
+def test_registered_builtin_operator_can_use_a_pack_specific_rule_id() -> None:
+    evidence_id = uuid4()
+    artifact = ParserRegistry().parse(
+        hwpx_bytes("접근권한 정책", "문서 유형: policy"),
+        evidence_version_id=evidence_id,
+        file_name="policy.hwpx",
+    )
+    assert artifact.ir
+    context = RuleContext(
+        run_id=uuid4(),
+        assessment_period=AssessmentPeriod(start=date(2025, 1, 1), end=date(2025, 12, 31)),
+        evidence_versions=[],
+        artifacts={evidence_id: artifact},
+        facts={evidence_id: extract_facts(artifact.ir)},
+    )
+
+    _assessments, _findings, links, results = assess_rules(
+        context,
+        rule_ids=["ORG-DOCUMENT-IDENTITY"],
+        rule_definitions=[
+            {
+                "rule_id": "ORG-DOCUMENT-IDENTITY",
+                "version": "2.0.0",
+                "operator": "document_identity",
+            }
+        ],
+    )
+
+    assert results[0].rule_id == "ORG-DOCUMENT-IDENTITY"
+    assert results[0].rule_version == "2.0.0"
+    assert results[0].status == "PASS"
+    assert links and links[0].control_id == "ORG-DOCUMENT-IDENTITY"
 
 
 def test_conflicting_document_versions_are_not_silently_selected() -> None:

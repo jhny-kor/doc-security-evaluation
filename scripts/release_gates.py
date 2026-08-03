@@ -16,6 +16,7 @@ GATES = (
     "SECRETS",
     "SAST",
     "CONTAINER",
+    "SIGNATURE",
     "AV",
     "CHROMIUM",
     "FONTS",
@@ -27,6 +28,7 @@ DEFAULT_PATTERNS = {
     "SECRETS": ("*secret*report*", "gitleaks*.json", "secrets*.json"),
     "SAST": ("*sast*", "*semgrep*", "*codeql*"),
     "CONTAINER": ("*container*report*", "*image*digest*", "*.oci.tar", "*.oci.tar.gz"),
+    "SIGNATURE": ("*.sig", "*.asc", "*signature*", "*cosign*"),
     "AV": ("*av*manifest*", "*clamav*", "*antivirus*"),
     "CHROMIUM": ("*chromium*", "*playwright*"),
     "FONTS": ("*.ttf", "*.otf", "*font*manifest*"),
@@ -109,6 +111,68 @@ def _license_report_failures(root: Path, paths: list[str]) -> list[str]:
     return failures
 
 
+def _json_gate_failures(path: Path) -> list[str]:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return [f"invalid JSON report: {path.name}: {exc}"]
+    if not isinstance(payload, dict):
+        return [f"JSON report must be an object: {path.name}"]
+    passed = payload.get("passed") is True or payload.get("status") in {
+        "PASS",
+        "CLEAN",
+        "OK",
+    }
+    passed = passed or payload.get("overall") in {"PASS", "CLEAN", "OK"}
+    return [] if passed else [f"JSON report is not a PASS result: {path.name}"]
+
+
+def _gate_content_failures(root: Path, gate: str, paths: list[str]) -> list[str]:
+    failures: list[str] = []
+    for relative in paths:
+        if relative.startswith("! "):
+            continue
+        path = root / relative
+        if not path.is_file() or path.stat().st_size == 0:
+            failures.append(f"artifact is empty: {relative}")
+            continue
+        name = path.name.casefold()
+        suffix = path.suffix.casefold()
+        if gate == "SBOM":
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                failures.append(f"invalid SBOM JSON: {relative}: {exc}")
+                continue
+            if name.endswith(".cdx.json"):
+                valid = payload.get("bomFormat") == "CycloneDX" and bool(
+                    payload.get("components")
+                )
+            elif name.endswith(".spdx.json"):
+                valid = payload.get("spdxVersion") == "SPDX-2.3" and bool(
+                    payload.get("packages")
+                )
+            else:
+                valid = False
+            if not valid:
+                failures.append(f"unsupported or incomplete SBOM: {relative}")
+        elif gate == "LICENSES":
+            if suffix == ".json":
+                try:
+                    payload = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    failures.append(f"invalid license JSON: {relative}: {exc}")
+                    continue
+                if payload.get("format") != "ksecproof-license-report-v1":
+                    failures.append(f"unsupported license report: {relative}")
+            elif path.read_text(encoding="utf-8", errors="replace").strip() in {"{}", "[]"}:
+                failures.append(f"license/NOTICE artifact is only a placeholder: {relative}")
+        elif gate in {"SECRETS", "SAST", "CONTAINER", "AV", "CHROMIUM", "FONTS"}:
+            if suffix == ".json":
+                failures.extend(_json_gate_failures(path))
+    return failures
+
+
 def check_bundle(root: Path, explicit: dict[str, list[str]] | None = None) -> dict[str, object]:
     if root.is_symlink() or not root.is_dir():
         raise ValueError(f"bundle root must be a directory: {root}")
@@ -147,6 +211,11 @@ def check_bundle(root: Path, explicit: dict[str, list[str]] | None = None) -> di
             if license_failures:
                 status = "FAIL"
                 paths.extend(f"! {failure}" for failure in license_failures)
+        if paths:
+            content_failures = _gate_content_failures(root, gate, paths)
+            if content_failures:
+                status = "FAIL"
+                paths.extend(f"! {failure}" for failure in content_failures)
         gates[gate] = {"status": status, "artifacts": paths}
     return {
         "format": "ksecproof-release-gates-v1",

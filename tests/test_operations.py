@@ -88,20 +88,29 @@ def test_live_postgres_helpers_use_explicit_confirmation_and_preserve_hash(
     assert calls[1][0] == "pg_restore"
 
 
-def test_bundle_gates_require_all_eight_artifact_families(tmp_path: Path) -> None:
+def test_bundle_gates_require_all_release_artifact_families(tmp_path: Path) -> None:
     names = {
         "SBOM": "sbom.cdx.json",
         "LICENSES": "NOTICE",
         "SECRETS": "secrets-report.json",
         "SAST": "sast-report.json",
         "CONTAINER": "container-report.json",
+        "SIGNATURE": "image-signature.sig",
         "AV": "av-manifest.json",
         "CHROMIUM": "chromium-manifest.json",
         "FONTS": "NotoSansKR.ttf",
     }
     for name in names.values():
         path = tmp_path / name
-        path.write_text("{}", encoding="utf-8")
+        if name.endswith((".ttf", ".sig")):
+            path.write_bytes(b"artifact")
+        elif name == "sbom.cdx.json":
+            path.write_text(
+                '{"bomFormat":"CycloneDX","components":[{"name":"app"}]}',
+                encoding="utf-8",
+            )
+        else:
+            path.write_text('{"status":"PASS"}', encoding="utf-8")
     artifacts = []
     for path in sorted(tmp_path.iterdir()):
         artifacts.append(
@@ -130,6 +139,15 @@ def test_bundle_gates_do_not_count_symlinked_artifacts(tmp_path: Path) -> None:
     result = check_bundle(tmp_path)
 
     assert result["gates"]["SBOM"]["status"] == "FAIL"
+
+
+def test_bundle_gates_reject_placeholder_security_reports(tmp_path: Path) -> None:
+    report = tmp_path / "secrets-report.json"
+    report.write_text("{}", encoding="utf-8")
+
+    result = check_bundle(tmp_path)
+
+    assert result["gates"]["SECRETS"]["status"] == "FAIL"
 
 
 def test_supply_chain_outputs_have_cyclonedx_and_license_inventory(tmp_path: Path) -> None:

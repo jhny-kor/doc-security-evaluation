@@ -51,9 +51,17 @@ def _release_missing(names: set[str]) -> list[str]:
         "oci_digest": lambda: any(
             any(token in name for token in ("oci", "image-digest", "container")) for name in lowered
         ),
+        "image_signature": lambda: any(
+            any(token in name for token in ("signature", "cosign"))
+            or name.endswith((".sig", ".asc"))
+            for name in lowered
+        ),
         "sbom": lambda: any("sbom" in name for name in lowered),
         "license_notice": lambda: any(
             any(token in name for token in ("license", "notice")) for name in lowered
+        ),
+        "backup_restore": lambda: any(
+            any(token in name for token in ("backup", "restore", "recovery")) for name in lowered
         ),
     }
     return [name for name, check in checks.items() if not check()]
@@ -132,6 +140,7 @@ def main() -> int:
             "AV_DATA",
             "CHROMIUM_FONT",
             "BACKUP_RESTORE",
+            "IMAGE_SIGNATURE",
         ],
     }
     (args.output / "bundle-manifest.json").write_text(
