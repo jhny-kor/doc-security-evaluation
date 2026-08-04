@@ -2303,7 +2303,19 @@ class KSecProofService:
                 }
             )
             if artifact.ir:
-                facts[evidence.evidence_version_id] = extract_facts(artifact.ir)
+                extracted = extract_facts(artifact.ir)
+                try:
+                    validate_schema(
+                        "extracted-facts-v1.schema.json",
+                        extracted.model_dump(mode="json"),
+                    )
+                except SchemaValidationError as exc:
+                    raise ServiceError(
+                        "FACT_SCHEMA_INVALID",
+                        "추출 Fact가 버전별 JSON Schema를 통과하지 못했습니다.",
+                        503,
+                    ) from exc
+                facts[evidence.evidence_version_id] = extracted
                 self.store.facts[evidence.evidence_version_id] = facts[evidence.evidence_version_id]
             self.store.artifacts[evidence.evidence_version_id] = artifact
         context = RuleContext(

@@ -7,7 +7,8 @@
 - HWP 5.x magic-byte 분류와 내장 OLE/record/text/table 파서
 - HWPX ZIP/XML 안전검사와 표준 XML 텍스트·표 구조 추출
 - 텍스트 PDF 페이지·텍스트·locator 추출, 스캔 PDF의 `OCR_REQUIRED` 종료
-- DocumentIR 1.1, Fact, CriteriaPack v1, ExecutionManifest, API error JSON 계약
+- DocumentIR 1.1 (`schemas/document-ir-1.1.schema.json`), ExtractedFact/DocumentFacts
+  (`schemas/extracted-facts-v1.schema.json`), CriteriaPack v1, ExecutionManifest, API error JSON 계약
 - 개발용 기준팩 `org.ksecproof.dev-document-control`
 - 국정원 2026 사이버보안 실태평가 100개·ISMS-P 세부점검항목 101개를 source-register와 함께 DRAFT Technical Alpha 기준팩으로 등록
 - 두 트랙의 각 기준을 deterministic document-evidence 규칙으로 실행하고, 근거 locator·상태·수동검토 필요 여부를 화면·보고서에 표시

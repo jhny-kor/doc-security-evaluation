@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from ksecproof.domain import ParseState
+from ksecproof.facts import extract_facts
 from ksecproof.parsers import ParserRegistry
 from ksecproof.schema_validation import validate_schema
 from scripts.generate_benchmark_corpus import _hwpx_bytes
@@ -58,6 +59,19 @@ def test_bundled_criteria_packs_pass_runtime_json_schema() -> None:
         validate_schema(
             "criteria-pack-v1.schema.json", json.loads(path.read_text(encoding="utf-8"))
         )
+
+
+def test_extracted_facts_pass_runtime_json_schema() -> None:
+    artifact = ParserRegistry().parse(
+        hwpx_bytes("접근권한 정책", "시행일: 2025.01.01"),
+        evidence_version_id=uuid4(),
+        file_name="policy.hwpx",
+    )
+    assert artifact.ir is not None
+
+    extracted = extract_facts(artifact.ir)
+
+    validate_schema("extracted-facts-v1.schema.json", extracted.model_dump(mode="json"))
 
 
 def test_document_ir_is_deterministic_and_has_locators() -> None:
