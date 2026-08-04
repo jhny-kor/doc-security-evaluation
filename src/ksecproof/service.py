@@ -99,13 +99,20 @@ class KSecProofService:
         self.store = store or MemoryStore()
         self.criteria_registry = CriteriaPackRegistry(
             self.store.criteria_packs,
+            active_keys=set(getattr(self.store, "criteria_pack_active_keys", set())),
             retired={
                 key
                 for key, state in self.store.criteria_pack_lifecycle.items()
                 if state == "RETIRED"
             },
         )
-        self.criteria_registry.active = self.store.criteria_pack_active
+        if self.store.criteria_pack_active:
+            self.criteria_registry.active_keys.add(self.store.criteria_pack_active)
+        self.criteria_registry.active = self.store.criteria_pack_active or (
+            sorted(self.criteria_registry.active_keys)[-1]
+            if self.criteria_registry.active_keys
+            else None
+        )
         self.parsers = ParserRegistry()
         production_store = os.getenv("KSECPROOF_ENV", "development") == "production" and getattr(
             self.store, "queue_runs", False
@@ -346,11 +353,9 @@ class KSecProofService:
             )
         except CriteriaRegistryError as exc:
             raise self._criteria_error(exc) from exc
+        self.store.criteria_pack_active_keys = set(self.criteria_registry.active_keys)
         self.store.criteria_pack_active = self.criteria_registry.active
         self.store.criteria_pack_lifecycle[f"{result.pack_id}@{result.version}"] = "ACTIVE"
-        for key, state in list(self.store.criteria_pack_lifecycle.items()):
-            if key != self.store.criteria_pack_active and state == "ACTIVE":
-                self.store.criteria_pack_lifecycle[key] = "APPROVED"
         self.store.audit.append(
             "CRITERIA_PACK_ACTIVATED",
             actor_id,
@@ -376,6 +381,7 @@ class KSecProofService:
             self.criteria_registry.retire(pack_id, version)
         except CriteriaRegistryError as exc:
             raise ServiceError("OBJECT_NOT_FOUND", "기준팩을 찾을 수 없습니다.", 404) from exc
+        self.store.criteria_pack_active_keys = set(self.criteria_registry.active_keys)
         self.store.criteria_pack_active = self.criteria_registry.active
         self.store.criteria_pack_lifecycle[f"{pack_id}@{version}"] = "RETIRED"
         self.store.audit.append(
@@ -410,12 +416,24 @@ class KSecProofService:
                 "CRITERIA_ARCHIVED", "보관된 기준팩은 다시 활성화할 수 없습니다.", 409
             )
         if state == "REVOKED" and current == "ACTIVE":
-            self.criteria_registry.active = None
-            self.store.criteria_pack_active = None
+            self.criteria_registry.active_keys.discard(key)
+            if self.criteria_registry.active == key:
+                self.criteria_registry.active = (
+                    sorted(self.criteria_registry.active_keys)[-1]
+                    if self.criteria_registry.active_keys
+                    else None
+                )
         if state == "ARCHIVED" and current == "ACTIVE":
-            self.criteria_registry.active = None
-            self.store.criteria_pack_active = None
+            self.criteria_registry.active_keys.discard(key)
+            if self.criteria_registry.active == key:
+                self.criteria_registry.active = (
+                    sorted(self.criteria_registry.active_keys)[-1]
+                    if self.criteria_registry.active_keys
+                    else None
+                )
         self.store.criteria_pack_lifecycle[key] = state
+        self.store.criteria_pack_active_keys = set(self.criteria_registry.active_keys)
+        self.store.criteria_pack_active = self.criteria_registry.active
         if state in {"REVOKED", "ARCHIVED"}:
             self.criteria_registry.retired.add(key)
         self.store.audit.append(
@@ -1723,6 +1741,26 @@ class KSecProofService:
                     "PROJECT_RETENTION_POLICY_REQUIRED",
                     "Rules MVP/Pilot 실행에는 보존정책이 필요합니다.",
                     409,
+                )
+            if os.getenv("KSECPROOF_PARSER_MODE", "inprocess") != "isolated":
+                raise ServiceError(
+                    "PARSER_ISOLATION_REQUIRED",
+                    "Rules MVP/Pilot 실행에는 격리 parser worker가 필요합니다.",
+                    503,
+                )
+            if not os.getenv("KSECPROOF_PARSER_QUEUE_ROOT") and not os.getenv(
+                "KSECPROOF_PARSER_COMMAND"
+            ):
+                raise ServiceError(
+                    "PARSER_WORKER_NOT_CONFIGURED",
+                    "격리 parser worker 경로가 설정되지 않았습니다.",
+                    503,
+                )
+            if not self.store.objects.require_encryption:
+                raise ServiceError(
+                    "OBJECT_ENCRYPTION_REQUIRED",
+                    "Rules MVP/Pilot 실행에는 암호화 객체 저장소가 필요합니다.",
+                    503,
                 )
             if project.retention_policy_id not in self.store.retention_policies:
                 raise ServiceError(

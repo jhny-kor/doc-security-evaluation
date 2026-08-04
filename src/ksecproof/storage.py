@@ -96,10 +96,11 @@ class MemoryStore:
         self.retention_policies: dict[str, RetentionPolicy] = {}
         self.destruction_requests: dict[UUID, DestructionRequest] = {}
         # Criteria manifests are immutable by pack_id@version.  Governance
-        # actions only move the active pointer; they never rewrite a signed
-        # manifest.
+        # actions only change per-pack activation state; they never rewrite a
+        # signed manifest.  The singular field remains for old snapshots.
         self.criteria_packs: dict[str, dict[str, Any]] = {}
         self.criteria_pack_active: str | None = None
+        self.criteria_pack_active_keys: set[str] = set()
         self.criteria_pack_lifecycle: dict[str, str] = {}
         self.idempotency: dict[str, Any] = {}
         self.audit = AuditLog(

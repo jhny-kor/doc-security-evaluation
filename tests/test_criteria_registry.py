@@ -157,6 +157,23 @@ def test_registry_status_and_activation_are_explicit() -> None:
     assert registry.is_active(pack["pack_id"], pack["version"])
 
 
+def test_registry_allows_independent_framework_pack_activation() -> None:
+    registry = CriteriaPackRegistry()
+    first = _approved_pack()
+    second = _approved_pack()
+    second["pack_id"] = "org.ksecproof.second-track"
+    for pack in (first, second):
+        registry.register(sign_manifest(pack, Ed25519PrivateKey.generate(), key_id=pack["pack_id"]))
+        registry.activate(pack["pack_id"], pack["version"])
+
+    assert registry.is_active(first["pack_id"], first["version"])
+    assert registry.is_active(second["pack_id"], second["version"])
+    assert registry.active_keys == {
+        f"{first['pack_id']}@{first['version']}",
+        f"{second['pack_id']}@{second['version']}",
+    }
+
+
 def test_signed_pack_loads_with_structured_signature(tmp_path: Path, monkeypatch) -> None:
     key = Ed25519PrivateKey.generate()
     signed = sign_manifest(_approved_pack(), key, key_id="test-key")

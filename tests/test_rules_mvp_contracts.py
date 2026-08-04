@@ -9,6 +9,7 @@ from ksecproof.api import create_app
 from ksecproof.criteria import default_pack_path
 from ksecproof.service import KSecProofService
 from ksecproof.sqlite_store import SQLiteStore
+from ksecproof.storage import MemoryStore
 
 from .helpers import hwpx_bytes
 
@@ -211,6 +212,54 @@ def test_rules_mvp_execution_requires_reviewer_and_retention(tmp_path: Path, mon
     assert run.json()["error"]["code"] == "PROJECT_REVIEWER_REQUIRED"
 
 
+def test_rules_mvp_execution_requires_isolated_parser_and_encryption(
+    tmp_path: Path, monkeypatch
+) -> None:
+    app = create_app()
+    service = app.state.service
+    service.store.objects.root = tmp_path / "objects"
+    service.store.objects.root.mkdir()
+    service.create_retention_policy(
+        "admin",
+        role="admin",
+        policy_id="pilot-policy",
+        name="Pilot retention",
+        retention_days=365,
+    )
+    monkeypatch.setattr(service, "report_stage", lambda: "RULES_MVP")
+    monkeypatch.delenv("KSECPROOF_PARSER_MODE", raising=False)
+    monkeypatch.delenv("KSECPROOF_PARSER_QUEUE_ROOT", raising=False)
+    monkeypatch.delenv("KSECPROOF_PARSER_COMMAND", raising=False)
+    client = TestClient(app)
+    project = client.post(
+        "/api/v1/projects",
+        headers={"X-KSecProof-User": "owner"},
+        json={
+            "name": "strict-runtime-gates",
+            "reviewer_user_ids": ["reviewer"],
+            "retention_policy_id": "pilot-policy",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+    assert project.status_code == 201, project.text
+    run = client.post(
+        f"/api/v1/projects/{project.json()['project_id']}/runs",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    assert run.status_code == 503
+    assert run.json()["error"]["code"] == "PARSER_ISOLATION_REQUIRED"
+
+    monkeypatch.setenv("KSECPROOF_PARSER_MODE", "isolated")
+    monkeypatch.setenv("KSECPROOF_PARSER_QUEUE_ROOT", str(tmp_path / "parser-queue"))
+    run = client.post(
+        f"/api/v1/projects/{project.json()['project_id']}/runs",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    assert run.status_code == 503
+    assert run.json()["error"]["code"] == "OBJECT_ENCRYPTION_REQUIRED"
+
+
 def test_compliant_review_requires_supporting_evidence_relation(tmp_path: Path) -> None:
     client = _client(tmp_path)
     owner = {"X-KSecProof-User": "owner"}
@@ -398,3 +447,48 @@ def test_sqlite_persists_criteria_manifests(tmp_path: Path) -> None:
         == "RETIRED"
     )
     assert second.criteria_pack_active is None
+
+
+def test_sqlite_persists_independent_active_criteria_tracks(tmp_path: Path) -> None:
+    database = tmp_path / "ksecproof.sqlite3"
+    first = SQLiteStore(database, object_root=tmp_path / "objects", require_encryption=False)
+    service = KSecProofService(first)
+    service.activate_criteria_pack(
+        "org.ksecproof.nis-cybersecurity-2026", "0.1.0", "admin", role="admin"
+    )
+    service.activate_criteria_pack(
+        "org.ksecproof.isms-p-latest", "0.2.0", "admin", role="admin"
+    )
+
+    second = SQLiteStore(database, object_root=tmp_path / "objects", require_encryption=False)
+    assert second.criteria_pack_active_keys == {
+        "org.ksecproof.nis-cybersecurity-2026@0.1.0",
+        "org.ksecproof.isms-p-latest@0.2.0",
+    }
+
+
+def test_api_reload_preserves_independent_active_criteria_tracks(tmp_path: Path) -> None:
+    store = MemoryStore(object_root=tmp_path / "objects", require_encryption=False)
+    store.queue_runs = True
+    service = KSecProofService(store)
+    active_keys = {
+        "org.ksecproof.nis-cybersecurity-2026@0.1.0",
+        "org.ksecproof.isms-p-latest@0.2.0",
+    }
+    store.criteria_pack_active_keys = active_keys
+    store.criteria_pack_active = sorted(active_keys)[-1]
+    service.criteria_registry.active_keys = {"stale@0.0.0"}
+    store.load_state = lambda: None  # type: ignore[method-assign]
+
+    client = TestClient(create_app(service))
+    response = client.get(
+        "/api/v1/criteria-packs",
+        headers={"X-KSecProof-User": "admin", "X-KSecProof-Role": "admin"},
+    )
+
+    assert response.status_code == 200, response.text
+    active = {item["pack_id"] for item in response.json()["items"] if item["active"]}
+    assert active == {
+        "org.ksecproof.nis-cybersecurity-2026",
+        "org.ksecproof.isms-p-latest",
+    }

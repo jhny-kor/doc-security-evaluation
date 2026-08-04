@@ -1,4 +1,4 @@
--- Immutable criteria manifests and their active pointer.
+-- Immutable criteria manifests and their per-pack active flags.
 -- The application only inserts/replaces the same immutable payload; a changed
 -- pack_id@version is rejected before this table is reached.
 CREATE TABLE IF NOT EXISTS runtime_criteria_packs (
@@ -16,10 +16,6 @@ ALTER TABLE runtime_criteria_packs
   ADD COLUMN IF NOT EXISTS retired boolean NOT NULL DEFAULT false;
 ALTER TABLE runtime_criteria_packs
   ADD COLUMN IF NOT EXISTS lifecycle_state text NOT NULL DEFAULT 'REGISTERED';
-
-CREATE UNIQUE INDEX IF NOT EXISTS runtime_criteria_packs_one_active
-  ON runtime_criteria_packs (active)
-  WHERE active;
 
 CREATE OR REPLACE FUNCTION ksecproof_criteria_pack_immutable()
 RETURNS trigger

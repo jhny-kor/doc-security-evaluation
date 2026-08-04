@@ -26,7 +26,7 @@ unsigned, and intentionally usable only with status `DEVELOPMENT_ONLY`. The
 registry may activate it only when the caller explicitly supplies
 `development=True`; it cannot be promoted implicitly.
 
-The checked-in NIS 2026 and ISMS-P packs are signed source-derived DRAFTs. They
+The checked-in NIS 2026 and ISMS-P packs are unsigned source-derived DRAFTs. They
 register 100 and 101 criteria so parser, rule, UI, and report flows are
 testable, but their `TECHNICAL_ALPHA_ONLY` approval scope prevents a production
 compliance claim.
@@ -40,8 +40,9 @@ The application registry persists each immutable `pack_id@version` and its
 workflow state in SQLite or PostgreSQL. The normal transitions are
 `REGISTERED → IN_REVIEW → APPROVED → ACTIVE → RETIRED`; governance may also
 move a pack to `REVOKED` or `ARCHIVED`, and both states block execution and
-reactivation. Activation changes only the active pointer, while retirement and
-later terminal states preserve historical reproducibility. The API exposes
+reactivation. Each pack has its own active flag, so the common quality, NIS, and
+ISMS-P tracks can be active at the same time. Retirement and later terminal
+states preserve historical reproducibility. The API exposes
 registration, validation, review, approval, activation, retirement, revocation,
 archival, and version-diff endpoints under `/api/v1/criteria-packs`.
 

@@ -113,7 +113,7 @@ def _projection_uuid(kind: str, external_id: str) -> UUID:
 class PostgresStore(MemoryStore):
     """Durable store with an atomic PostgreSQL polling queue."""
 
-    schema_version = "009"
+    schema_version = "010"
 
     def __init__(
         self,
@@ -827,7 +827,6 @@ class PostgresStore(MemoryStore):
         ):
             for object_id, value in values.items():
                 self._upsert_object(cursor, kind, object_id, value)
-        cursor.execute("UPDATE runtime_criteria_packs SET active = false WHERE active")
         for pack_key, manifest in self.criteria_packs.items():
             cursor.execute(
                 """
@@ -844,7 +843,10 @@ class PostgresStore(MemoryStore):
                 (
                     pack_key,
                     _encoded(manifest),
-                    pack_key == self.criteria_pack_active,
+                    (
+                        pack_key in self.criteria_pack_active_keys
+                        or pack_key == self.criteria_pack_active
+                    ),
                     self.criteria_pack_lifecycle.get(pack_key) == "RETIRED",
                     self.criteria_pack_lifecycle.get(pack_key, "REGISTERED"),
                 ),
@@ -952,6 +954,7 @@ class PostgresStore(MemoryStore):
         self.retention_policies.clear()
         self.criteria_packs.clear()
         self.criteria_pack_active = None
+        self.criteria_pack_active_keys.clear()
         self.criteria_pack_lifecycle.clear()
         self.project_acl.clear()
         self.idempotency.clear()
@@ -1061,13 +1064,15 @@ class PostgresStore(MemoryStore):
             )
             for pack_key, raw_payload, _active, _retired, _state in criteria_rows
         }
-        self.criteria_pack_active = next(
-            (
-                str(pack_key)
-                for pack_key, _payload, active, _retired, _state in criteria_rows
-                if active
-            ),
-            None,
+        self.criteria_pack_active_keys = {
+            str(pack_key)
+            for pack_key, _payload, active, _retired, _state in criteria_rows
+            if active
+        }
+        self.criteria_pack_active = (
+            sorted(self.criteria_pack_active_keys)[-1]
+            if self.criteria_pack_active_keys
+            else None
         )
         self.criteria_pack_lifecycle = {
             str(pack_key): str(state or "REGISTERED")

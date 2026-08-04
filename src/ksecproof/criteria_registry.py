@@ -524,7 +524,14 @@ class CriteriaPackRegistry:
 
     packs: dict[str, dict[str, Any]] = field(default_factory=dict)
     active: str | None = None
+    active_keys: set[str] = field(default_factory=set)
     retired: set[str] = field(default_factory=set)
+
+    def __post_init__(self) -> None:
+        # ``active`` is retained as a compatibility pointer for old snapshots;
+        # execution tracks need an independent active version per pack.
+        if self.active:
+            self.active_keys.add(self.active)
 
     def register(
         self,
@@ -594,6 +601,7 @@ class CriteriaPackRegistry:
         result = assess_pack(self.packs[key], development=development)
         if not result.activation_allowed:
             raise CriteriaRegistryError("pack cannot be activated: " + "; ".join(result.errors))
+        self.active_keys.add(key)
         self.active = key
         return result
 
@@ -601,12 +609,13 @@ class CriteriaPackRegistry:
         key = f"{pack_id}@{version}"
         if key not in self.packs:
             raise CriteriaRegistryError(f"pack is not registered: {key}")
+        self.active_keys.discard(key)
         if self.active == key:
-            self.active = None
+            self.active = sorted(self.active_keys)[-1] if self.active_keys else None
         self.retired.add(key)
 
     def is_retired(self, pack_id: str, version: str) -> bool:
         return f"{pack_id}@{version}" in self.retired
 
     def is_active(self, pack_id: str, version: str) -> bool:
-        return self.active == f"{pack_id}@{version}"
+        return f"{pack_id}@{version}" in self.active_keys

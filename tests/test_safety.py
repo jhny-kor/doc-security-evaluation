@@ -6,7 +6,7 @@ import zipfile
 import pytest
 
 from ksecproof.crypto import OBJECT_MAGIC, decrypt_object, encrypt_object
-from ksecproof.safety import IngestError, detect_bytes
+from ksecproof.safety import IngestError, antivirus_scan, detect_bytes
 
 from .helpers import hwpx_bytes
 
@@ -44,3 +44,14 @@ def test_object_encryption_round_trip() -> None:
     assert decrypt_object(encrypted, key, required=True) == b"private"
     with pytest.raises(ValueError):
         decrypt_object(encrypted, b"x" * 32, required=True)
+
+
+def test_rules_mvp_missing_antivirus_fails_closed(monkeypatch) -> None:
+    monkeypatch.delenv("KSECPROOF_ENV", raising=False)
+    monkeypatch.delenv("KSECPROOF_AV_COMMAND", raising=False)
+    monkeypatch.setenv("KSECPROOF_REPORT_STAGE", "RULES_MVP")
+
+    with pytest.raises(IngestError) as error:
+        antivirus_scan(b"test")
+
+    assert error.value.code == "AV_UNAVAILABLE"

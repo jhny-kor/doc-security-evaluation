@@ -400,6 +400,11 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
             try:
                 store.load_state()
                 app.state.service.criteria_registry.packs = store.criteria_packs
+                app.state.service.criteria_registry.active_keys = set(
+                    getattr(store, "criteria_pack_active_keys", set())
+                )
+                if store.criteria_pack_active:
+                    app.state.service.criteria_registry.active_keys.add(store.criteria_pack_active)
                 app.state.service.criteria_registry.active = store.criteria_pack_active
                 app.state.service.criteria_registry.retired = {
                     key

@@ -85,6 +85,11 @@ Copy-Item "$env:PROGRAMDATA\K-SecProof\config.example.env" "$env:LOCALAPPDATA\K-
 - `KSECPROOF_REPORT_STAGE`: 기본값은 `TECHNICAL_ALPHA`. `RULES_MVP`·`PILOT`은 아래 세 경로의 strict readiness PASS가 있어야만 사용할 수 있다.
 - `KSECPROOF_RELEASE_EVIDENCE_PATH`, `KSECPROOF_RELEASE_METRICS_PATH`, `KSECPROOF_RELEASE_EVIDENCE_ROOT`: `scripts/pilot_readiness.py`에 사용한 서명 증적·metrics·artifact 루트.
 
+Rules MVP/Pilot로 승격한 실행은 Technical Alpha와 보안 경계가 다르다. 기관
+AV 명령, 암호화 객체 저장소, 격리 parser worker와 그 queue 또는 승인된
+parser command가 모두 설정되어야 하며, 하나라도 없으면 실행을 시작하지
+않는다. 설치파일의 기본 설정은 Technical Alpha 전용이다.
+
 경로에 공백이 있으면 큰따옴표로 감싸되, Windows 명령 문자열은 셸을 거치지 않는다. 예시는 `C:/Program Files/...`처럼 `/`를 사용한다.
 shadow command의 실행 파일·스크립트 경로는 절대 경로로 지정한다. 앱이
 임시 격리 작업 디렉터리에서 child parser를 실행하므로

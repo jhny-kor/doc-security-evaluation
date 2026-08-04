@@ -153,7 +153,15 @@ def read_quarantined(path: str | os.PathLike[str]) -> bytes:
     return decrypt_object(
         source.read_bytes(),
         object_key(),
-        required=os.getenv("KSECPROOF_ENV", "development") == "production",
+        required=_strict_security_mode(),
+    )
+
+
+def _strict_security_mode() -> bool:
+    return (
+        os.getenv("KSECPROOF_ENV", "development").casefold() != "development"
+        or os.getenv("KSECPROOF_REPORT_STAGE", "TECHNICAL_ALPHA").strip().upper()
+        in {"RULES_MVP", "PILOT"}
     )
 
 
@@ -182,9 +190,9 @@ def antivirus_scan(data: bytes) -> str:
     """
     command = os.getenv("KSECPROOF_AV_COMMAND")
     if not command:
-        if os.getenv("KSECPROOF_ENV", "development") == "production":
+        if _strict_security_mode():
             raise IngestError(
-                "AV_UNAVAILABLE", "production 반입에는 ClamAV 또는 기관 AV가 필요합니다."
+                "AV_UNAVAILABLE", "Rules MVP/Pilot 반입에는 ClamAV 또는 기관 AV가 필요합니다."
             )
         return "NOT_CONFIGURED_DEV"
     try:

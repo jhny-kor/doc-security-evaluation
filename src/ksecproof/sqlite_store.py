@@ -253,7 +253,10 @@ class SQLiteStore(MemoryStore):
                     (
                         key,
                         _encoded(value),
-                        int(key == self.criteria_pack_active),
+                        int(
+                            key in self.criteria_pack_active_keys
+                            or key == self.criteria_pack_active
+                        ),
                         int(self.criteria_pack_lifecycle.get(key) == "RETIRED"),
                         self.criteria_pack_lifecycle.get(key, "REGISTERED"),
                     )
@@ -299,6 +302,7 @@ class SQLiteStore(MemoryStore):
         self.retention_policies.clear()
         self.criteria_packs.clear()
         self.criteria_pack_active = None
+        self.criteria_pack_active_keys.clear()
         self.criteria_pack_lifecycle.clear()
         self.project_acl.clear()
         self.idempotency.clear()
@@ -417,8 +421,13 @@ class SQLiteStore(MemoryStore):
         self.criteria_packs = {
             row["pack_key"]: _json_restore(json.loads(row["payload"])) for row in criteria_rows
         }
-        self.criteria_pack_active = next(
-            (row["pack_key"] for row in criteria_rows if row["active"]), None
+        self.criteria_pack_active_keys = {
+            str(row["pack_key"]) for row in criteria_rows if row["active"]
+        }
+        self.criteria_pack_active = (
+            sorted(self.criteria_pack_active_keys)[-1]
+            if self.criteria_pack_active_keys
+            else None
         )
         self.criteria_pack_lifecycle = {
             row["pack_key"]: str(row["lifecycle_state"] or "REGISTERED") for row in criteria_rows
