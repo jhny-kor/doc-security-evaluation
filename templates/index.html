@@ -100,7 +100,7 @@
       .control-title { display: flex; justify-content: space-between; gap: .6rem; align-items: start; }
       .control-title code { color: var(--muted); font-size: .78rem; }
       .control-row p { margin: .3rem 0 0; color: var(--muted); font-size: .88rem; }
-      .review-form { display: grid; grid-template-columns: minmax(130px, .3fr) minmax(130px, .3fr) 1fr auto; gap: .45rem; align-items: start; margin-top: .6rem; }
+      .review-form { display: grid; grid-template-columns: repeat(3, minmax(120px, .25fr)) 1fr auto; gap: .45rem; align-items: start; margin-top: .6rem; }
       .review-form textarea { min-height: 2.6rem; }
       .review-form button { padding: .5rem .7rem; font-size: .86rem; }
       .subpanel { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
@@ -423,6 +423,9 @@
       function appendReviewForm(card, item, refresh) {
         if (!item.assessment_id || !['reviewer', 'admin'].includes($('role').value)) return;
         const form = element('form', 'review-form');
+        const action = document.createElement('select');
+        for (const [value, label] of [['APPROVE', '제안 승인'], ['OVERRIDE', '판정 변경']]) { const option = document.createElement('option'); option.value = value; option.textContent = label; action.append(option); }
+        action.value = 'OVERRIDE';
         const select = document.createElement('select');
         for (const value of ['COMPLIANT', 'PARTIAL', 'NON_COMPLIANT', 'UNDETERMINED']) { const option = document.createElement('option'); option.value = value; option.textContent = verdictLabel(value); select.append(option); }
         select.value = ['COMPLIANT', 'PARTIAL', 'NON_COMPLIANT', 'UNDETERMINED'].includes(item.verdict) ? item.verdict : 'UNDETERMINED';
@@ -431,8 +434,8 @@
         applicability.value = item.applicability || 'APPLICABLE';
         const reason = document.createElement('textarea'); reason.required = true; reason.placeholder = '검토 사유'; reason.maxLength = 2000;
         const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = '검토 결정 추가';
-        form.append(select, applicability, reason, submit);
-        form.addEventListener('submit', async (event) => { event.preventDefault(); submit.disabled = true; try { await api(`/api/v1/control-assessments/${item.assessment_id}/review-decisions`, jsonOptions('POST', { action: 'OVERRIDE', final_verdict: select.value, applicability: applicability.value, reason: reason.value })); await refresh(); } catch (error) { setStatus('run-status', error.message, 'error'); } finally { submit.disabled = false; } });
+        form.append(action, select, applicability, reason, submit);
+        form.addEventListener('submit', async (event) => { event.preventDefault(); submit.disabled = true; try { await api(`/api/v1/control-assessments/${item.assessment_id}/review-decisions`, jsonOptions('POST', { action: action.value, final_verdict: select.value, applicability: applicability.value, reason: reason.value })); await refresh(); } catch (error) { setStatus('run-status', error.message, 'error'); } finally { submit.disabled = false; } });
         card.append(form);
       }
 

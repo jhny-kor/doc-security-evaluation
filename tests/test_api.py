@@ -94,6 +94,11 @@ def test_upload_run_review_and_report_vertical_slice(tmp_path) -> None:
     )
     assert controls.status_code == 200 and len(controls.json()["items"]) == 10 + 100 + 101
     assessment_id = controls.json()["items"][0]["assessment_id"]
+    proposal = client.get(
+        f"/api/v1/control-assessments/{assessment_id}", headers={"X-KSecProof-User": "owner"}
+    )
+    assert proposal.status_code == 200
+    proposal_reason_code = proposal.json()["reason_code"]
     denied = client.post(
         f"/api/v1/control-assessments/{assessment_id}/review-decisions",
         headers={"X-KSecProof-User": "owner", "X-KSecProof-Role": "operator"},
@@ -107,9 +112,22 @@ def test_upload_run_review_and_report_vertical_slice(tmp_path) -> None:
     approved = client.post(
         f"/api/v1/control-assessments/{assessment_id}/review-decisions",
         headers={"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"},
-        json={"action": "APPROVE", "final_verdict": "COMPLIANT", "reason": "manual check"},
+        json={"action": "OVERRIDE", "final_verdict": "COMPLIANT", "reason": "manual check"},
     )
     assert approved.status_code == 201, approved.text
+    stored_assessment = next(
+        item
+        for item in service_app.state.service.store.assessments.values()
+        if str(item.assessment_id) == assessment_id
+    )
+    assert stored_assessment.reason_code == proposal_reason_code
+    review_audit = client.get(
+        f"/api/v1/audit-events?project_id={project_id}&event_type=REVIEW_DECISION_ADDED",
+        headers={"X-KSecProof-User": "owner", "X-KSecProof-Role": "admin"},
+    )
+    assert review_audit.status_code == 200, review_audit.text
+    assert len(review_audit.json()["items"]) == 1
+    assert review_audit.json()["items"][0]["payload"]["final_verdict"] == "COMPLIANT"
     applicability = client.patch(
         f"/api/v1/control-assessments/{assessment_id}/applicability",
         headers={"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"},
@@ -126,6 +144,7 @@ def test_upload_run_review_and_report_vertical_slice(tmp_path) -> None:
     )
     assert current_assessment.status_code == 200
     assert current_assessment.json()["applicability"] == "NOT_APPLICABLE"
+    assert current_assessment.json()["reason_code"] == "APPLICABILITY_CHANGE"
     final = client.post(
         f"/api/v1/projects/{project_id}/reports?run_id={run_id}&report_state=FINAL_INTERNAL",
         headers={"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"},
@@ -160,6 +179,8 @@ def test_index_uses_server_rendered_template() -> None:
     assert response.status_code == 200
     assert "K-SecProof Technical Alpha" in response.text
     assert "API 문서 열기" in response.text
+    assert "제안 승인" in response.text
+    assert "판정 변경" in response.text
 
 
 def test_production_rejects_unsigned_header_identity(monkeypatch) -> None:

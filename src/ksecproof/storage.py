@@ -154,6 +154,7 @@ class MemoryStore:
             update={
                 "verdict": review.final_verdict,
                 "applicability": review.final_applicability or assessment.applicability,
+                "reason_code": review.reason_code,
                 "review_state": ReviewState.REVIEW_APPROVED
                 if review.action == "APPROVE"
                 else ReviewState.REVIEW_OVERRIDDEN,

@@ -1467,14 +1467,12 @@ class KSecProofService:
             raise ServiceError("INVALID_QUOTE", "근거 인용은 1~5000자여야 합니다.", 400)
         if not locator.points_to_source():
             raise ServiceError("INVALID_LOCATOR", "근거 링크에는 원본 위치가 필요합니다.", 400)
-        artifact = self.store.artifacts.get(evidence_version_id)
-        if (
-            not artifact
-            or not artifact.ir
-            or not any(block.locator == locator for block in artifact.ir.blocks)
-        ):
+        block = self._source_block_for_link(evidence_version_id, locator)
+        if not self._quote_matches_source(block.raw_text, quote):
             raise ServiceError(
-                "INVALID_LOCATOR", "근거 위치를 원본 IR에서 재생할 수 없습니다.", 409
+                "INVALID_QUOTE",
+                "근거 인용이 선택한 원본 위치의 내용과 일치하지 않습니다.",
+                409,
             )
         link = EvidenceLink(
             control_id=self.store.assessments[assessment_id].control_id,
@@ -1529,6 +1527,13 @@ class KSecProofService:
         if quote is not None:
             if not quote.strip() or len(quote) > 5000:
                 raise ServiceError("INVALID_QUOTE", "근거 인용은 1~5000자여야 합니다.", 400)
+            block = self._source_block_for_link(link.evidence_version_id, link.locator)
+            if not self._quote_matches_source(block.raw_text, quote):
+                raise ServiceError(
+                    "INVALID_QUOTE",
+                    "근거 인용이 선택한 원본 위치의 내용과 일치하지 않습니다.",
+                    409,
+                )
             link.quote = quote
         if relation is not None:
             if relation not in {"SUPPORTS", "CONTRADICTS", "CONTEXT"}:
@@ -2447,6 +2452,7 @@ class KSecProofService:
         if assessment_id not in self.store.assessments:
             raise ServiceError("NOT_FOUND", "평가를 찾을 수 없습니다.", 404)
         assessment = self.store.assessments[assessment_id]
+        current_assessment = self.store.effective_assessment(assessment_id)
         run = self.store.runs.get(assessment.run_id)
         if not run:
             raise ServiceError("NOT_FOUND", "실행을 찾을 수 없습니다.", 404)
@@ -2454,13 +2460,24 @@ class KSecProofService:
         self.assert_access(run.project_id, reviewer_id, role=role)
         if action not in {"APPROVE", "OVERRIDE"}:
             raise ServiceError("INVALID_REVIEW_ACTION", "APPROVE 또는 OVERRIDE만 지원합니다.", 400)
+        if action == "APPROVE" and final_verdict != assessment.verdict.value:
+            raise ServiceError(
+                "APPROVE_VERDICT_MISMATCH",
+                (
+                    "APPROVE는 시스템 제안 판정과 같은 값만 승인할 수 있습니다. "
+                    "다른 판정은 OVERRIDE를 사용하세요."
+                ),
+                409,
+            )
         related_links = [
             self.store.links[link_id]
             for link_id in assessment.evidence_link_ids
             if link_id in self.store.links and not self.store.links[link_id].excluded
         ]
+        supporting_links = [link for link in related_links if link.relation == "SUPPORTS"]
         if final_verdict == "COMPLIANT" and (
-            not related_links or any(not self._locator_replays(link) for link in related_links)
+            not supporting_links
+            or any(not self._locator_replays(link) for link in supporting_links)
         ):
             raise ServiceError(
                 "COMPLIANT_EVIDENCE_REQUIRED",
@@ -2510,7 +2527,6 @@ class KSecProofService:
             reason_code=reason_code,
             final_applicability=final_applicability,  # type: ignore[arg-type]
         )  # type: ignore[arg-type]
-        assessment.reason_code = reason_code
         self.store.reviews[decision.decision_id] = decision
         self.store.audit.append(
             "REVIEW_DECISION_ADDED",
@@ -2519,8 +2535,14 @@ class KSecProofService:
                 "assessment_id": str(assessment_id),
                 "decision_id": str(decision.decision_id),
                 "action": action,
+                "before_verdict": current_assessment.verdict.value,
+                "before_applicability": current_assessment.applicability.value,
+                "final_verdict": final_verdict,
+                "final_applicability": final_applicability,
+                "reason_code": reason_code,
+                "reason_sha256": sha256_bytes(reason.encode("utf-8")),
             },
-            None,
+            project.project_id,
         )
         self._flush()
         return decision
@@ -2530,6 +2552,25 @@ class KSecProofService:
         if not artifact or not artifact.ir:
             return False
         return any(block.locator == link.locator for block in artifact.ir.blocks)
+
+    def _source_block_for_link(self, evidence_version_id: UUID, locator: Any) -> Any:
+        artifact = self.store.artifacts.get(evidence_version_id)
+        if not artifact or not artifact.ir:
+            raise ServiceError(
+                "INVALID_LOCATOR", "근거 위치를 원본 IR에서 재생할 수 없습니다.", 409
+            )
+        block = next((item for item in artifact.ir.blocks if item.locator == locator), None)
+        if block is None:
+            raise ServiceError(
+                "INVALID_LOCATOR", "근거 위치를 원본 IR에서 재생할 수 없습니다.", 409
+            )
+        return block
+
+    @staticmethod
+    def _quote_matches_source(source_text: str, quote: str) -> bool:
+        if quote in source_text:
+            return True
+        return " ".join(quote.split()) in " ".join(source_text.split())
 
     def report_stage(self) -> str:
         """Return the configured report stage only after its release gate passes."""
@@ -2628,9 +2669,12 @@ class KSecProofService:
                     for link_id in assessment.evidence_link_ids
                     if link_id in self.store.links and not self.store.links[link_id].excluded
                 ]
+                supporting_links = [
+                    link for link in related_links if link.relation == "SUPPORTS"
+                ]
                 if assessment.verdict == Verdict.COMPLIANT and (
-                    not related_links
-                    or any(not self._locator_replays(link) for link in related_links)
+                    not supporting_links
+                    or any(not self._locator_replays(link) for link in supporting_links)
                 ):
                     raise ServiceError(
                         "COMPLIANT_EVIDENCE_REQUIRED",

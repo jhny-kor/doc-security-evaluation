@@ -127,6 +127,24 @@ def test_mvp_workflow_links_remediation_selected_rerun_and_archive(tmp_path: Pat
     )
     assert link.status_code == 201, link.text
     link_id = link.json()["link_id"]
+    forged = client.post(
+        f"/api/v1/control-assessments/{assessment_id}/evidence-links",
+        headers=reviewer,
+        json={
+            "evidence_version_id": version_id,
+            "locator": block["locator"],
+            "quote": "원문에 없는 위조 인용",
+        },
+    )
+    assert forged.status_code == 409
+    assert forged.json()["error"]["code"] == "INVALID_QUOTE"
+    forged_update = client.patch(
+        f"/api/v1/evidence-links/{link_id}",
+        headers=reviewer,
+        json={"quote": "원문에 없는 위조 인용"},
+    )
+    assert forged_update.status_code == 409
+    assert forged_update.json()["error"]["code"] == "INVALID_QUOTE"
     locked = client.patch(
         f"/api/v1/evidence-links/{link_id}", headers=reviewer, json={"locked": True}
     )
@@ -191,6 +209,50 @@ def test_rules_mvp_execution_requires_reviewer_and_retention(tmp_path: Path, mon
     )
     assert run.status_code == 409
     assert run.json()["error"]["code"] == "PROJECT_REVIEWER_REQUIRED"
+
+
+def test_compliant_review_requires_supporting_evidence_relation(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    owner = {"X-KSecProof-User": "owner"}
+    reviewer = {"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"}
+    project = client.post(
+        "/api/v1/projects",
+        headers=owner,
+        json={
+            "name": "relation-gate",
+            "reviewer_user_ids": ["reviewer"],
+            "retention_policy_id": "institution-policy-2026",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+    assert project.status_code == 201, project.text
+    project_id = project.json()["project_id"]
+    upload = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        headers=owner,
+        files={"file": ("policy.hwpx", hwpx_bytes("문서 유형: policy", "버전 1.0"))},
+    )
+    assert upload.status_code == 201, upload.text
+    run = client.post(f"/api/v1/projects/{project_id}/runs", headers=owner)
+    assert run.status_code == 201, run.text
+    controls = client.get(f"/api/v1/projects/{project_id}/controls", headers=owner)
+    item = next(item for item in controls.json()["items"] if item["evidence_link_ids"])
+    for link_id in item["evidence_link_ids"]:
+        changed = client.patch(
+            f"/api/v1/evidence-links/{link_id}",
+            headers=reviewer,
+            json={"relation": "CONTRADICTS"},
+        )
+        assert changed.status_code == 200, changed.text
+
+    response = client.post(
+        f"/api/v1/control-assessments/{item['assessment_id']}/review-decisions",
+        headers=reviewer,
+        json={"action": "OVERRIDE", "final_verdict": "COMPLIANT", "reason": "manual"},
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "COMPLIANT_EVIDENCE_REQUIRED"
 
 
 def test_criteria_pack_lifecycle_is_registered_and_immutable(tmp_path: Path) -> None:

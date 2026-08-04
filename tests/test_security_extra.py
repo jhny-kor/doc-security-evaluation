@@ -162,6 +162,25 @@ def test_invalid_review_role_is_blocked_without_creating_decision(tmp_path) -> N
     assert not client.app.state.service.store.reviews
 
 
+def test_approve_cannot_change_system_verdict(tmp_path) -> None:
+    client = _client(tmp_path)
+    project_id = _project(client)
+    _run(client, project_id)
+    controls = client.get(
+        f"/api/v1/projects/{project_id}/controls", headers={"X-KSecProof-User": "owner"}
+    )
+    item = next(item for item in controls.json()["items"] if item["verdict"] != "COMPLIANT")
+
+    response = client.post(
+        f"/api/v1/control-assessments/{item['assessment_id']}/review-decisions",
+        headers={"X-KSecProof-User": "owner", "X-KSecProof-Role": "reviewer"},
+        json={"action": "APPROVE", "final_verdict": "COMPLIANT", "reason": "manual"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "APPROVE_VERDICT_MISMATCH"
+
+
 def test_project_idempotency_key_returns_same_project(tmp_path) -> None:
     client = _client(tmp_path)
     first = _project(client, key="project-once")
