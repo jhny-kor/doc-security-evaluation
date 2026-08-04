@@ -90,6 +90,18 @@
       },
       "additionalProperties": false
     },
+    "rule_quality": {
+      "type": "object",
+      "required": ["status", "semantic_coverage", "reviewed_rule_count", "total_rule_count"],
+      "properties": {
+        "status": {"enum": ["TECHNICAL_ALPHA_HEURISTIC", "EXPERT_APPROVED"]},
+        "semantic_coverage": {"enum": ["IDENTIFIER_NAME_STATUS_ONLY", "FULL_REQUIREMENTS"]},
+        "reviewed_rule_count": {"type": "integer", "minimum": 0},
+        "total_rule_count": {"type": "integer", "minimum": 1},
+        "review_id": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
     "fixtures": {
       "type": "object",
       "required": ["positive", "negative", "boundary", "ambiguous", "parser-warning", "regression"],

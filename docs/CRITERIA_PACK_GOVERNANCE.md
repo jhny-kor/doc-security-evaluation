@@ -36,6 +36,10 @@ Rules MVP/Pilot promotion is checked by `src/ksecproof/readiness.py`. It accepts
 only a signed `APPROVED` replacement pack whose approval scope covers the
 requested stage, and separately requires the institution's rights ledger,
 independent labels, parser/security/offline evidence, and measured metrics.
+For official NIS/KISA packs it also requires a signed expert rule-quality
+profile: every rule must be reviewed, use `FULL_REQUIREMENTS` semantic
+coverage, and carry a review ID. A source-derived name/keyword mapping cannot
+be promoted by changing only `status` or `approval.scope`.
 
 The application registry persists each immutable `pack_id@version` and its
 workflow state in SQLite or PostgreSQL. The normal transitions are

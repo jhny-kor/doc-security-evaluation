@@ -67,6 +67,13 @@ def _approved_packs(tmp_path: Path) -> list[Path]:
             "approved_at": "2026-08-03",
             "scope": "RULES_MVP_AND_PILOT",
         }
+        manifest["rule_quality"] = {
+            "status": "EXPERT_APPROVED",
+            "semantic_coverage": "FULL_REQUIREMENTS",
+            "reviewed_rule_count": len(manifest["rules"]),
+            "total_rule_count": len(manifest["rules"]),
+            "review_id": "review-2026-08-03",
+        }
         signed = sign_manifest(manifest, signing_key, key_id="pilot-key")
         path = tmp_path / f"{pack_id}.json"
         path.write_text(json.dumps(signed), encoding="utf-8")

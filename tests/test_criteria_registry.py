@@ -219,6 +219,17 @@ def test_strict_pack_verification_rejects_self_declared_key() -> None:
     assert any("trusted" in error for error in status.errors)
 
 
+def test_official_approved_pack_requires_expert_rule_quality_profile() -> None:
+    pack = _approved_pack()
+    pack["rights"]["official_criteria_content"] = True
+    pack["rights"]["source_register"][0]["sha256"] = "0" * 64
+
+    status = assess_pack(pack)
+
+    assert not status.valid
+    assert any(error.startswith("rule_quality:") for error in status.errors)
+
+
 def test_cli_requires_explicit_key_and_round_trips(tmp_path: Path) -> None:
     key = Ed25519PrivateKey.generate()
     private_path = tmp_path / "private.key"

@@ -571,6 +571,7 @@ class CriteriaPack(StrictModel):
     controls: list[dict[str, Any]]
     rules: list[dict[str, Any]]
     aggregation: dict[str, str]
+    rule_quality: dict[str, Any] | None = None
     fixtures: dict[str, list[str]] = Field(default_factory=dict)
     signature: str | None = None
     compatibility: dict[str, Any] = Field(default_factory=dict)

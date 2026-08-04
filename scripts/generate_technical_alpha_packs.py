@@ -289,6 +289,12 @@ def _common_pack(
             "partial": "PARTIAL",
             "quality_error": "UNDETERMINED",
         },
+        "rule_quality": {
+            "status": "TECHNICAL_ALPHA_HEURISTIC",
+            "semantic_coverage": "IDENTIFIER_NAME_STATUS_ONLY",
+            "reviewed_rule_count": 0,
+            "total_rule_count": len(rules),
+        },
         "fixtures": fixtures,
         "compatibility": {
             "application": ">=0.1.0,<0.2.0",

@@ -477,6 +477,22 @@ def assess_pack(
     ):
         errors.append("rights: official-content packs require hashed source register entries")
 
+    rule_quality = manifest.get("rule_quality")
+    if official_content and status == "APPROVED":
+        if not isinstance(rule_quality, Mapping):
+            errors.append("rule_quality: expert approval profile is required")
+        else:
+            if rule_quality.get("status") != "EXPERT_APPROVED":
+                errors.append("rule_quality: expert-approved status is required")
+            if rule_quality.get("semantic_coverage") != "FULL_REQUIREMENTS":
+                errors.append("rule_quality: full semantic coverage is required")
+            if rule_quality.get("reviewed_rule_count") != len(rules):
+                errors.append("rule_quality: every rule must have an expert review")
+            if rule_quality.get("total_rule_count") != len(rules):
+                errors.append("rule_quality: total_rule_count does not match rules")
+            if not str(rule_quality.get("review_id", "")).strip():
+                errors.append("rule_quality: review_id is required")
+
     approval_valid = _approval_valid(manifest, rights)
     if status in {"APPROVED", "DRAFT"} and not approval_valid:
         errors.extend(_approval_errors(manifest, rights))
