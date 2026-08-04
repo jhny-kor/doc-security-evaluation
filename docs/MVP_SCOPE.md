@@ -30,6 +30,7 @@
 - 등록된 모든 규칙의 positive/negative/boundary/ambiguous/parser-warning/regression fixture 실행
 - 오프라인 bundle, SBOM/license inventory, parser-lock, backup/restore·RPO/RTO·release gate 도구
 - Rules MVP/Pilot readiness 도구: 독립 이중 라벨링 metric 계산과 승인·보안·오프라인·복구·UAT 증거의 fail-closed 판정
+- 기관 제공 메타데이터와 실제 증적 파일을 안전하게 SHA-256 manifest로 묶고 서명 단계로 넘기는 `scripts/prepare_pilot_evidence.py`
 
 ## 현장 증적이 필요한 출시 선행조건
 

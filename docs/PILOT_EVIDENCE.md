@@ -54,6 +54,28 @@ record when supplied, otherwise the corresponding Pilot gate is `UNMEASURED`.
 
 ## 2. Release evidence manifest
 
+먼저 기관이 작성한 측정값·승인 상태 JSON과 실제 파일을 unsigned manifest로
+묶을 수 있다. 이 명령은 파일 내용이나 승인 사실을 만들지 않고, 증적 루트 밖의
+경로·symlink를 거부하며 각 파일의 SHA-256만 계산한다. `metadata.json`은 아래
+manifest 예시의 `materials`부터 `uat`까지를 기관 값으로 작성한다.
+
+```bash
+uv run python scripts/prepare_pilot_evidence.py \
+  --stage rules-mvp \
+  --evidence-root /rehearsal/evidence \
+  --metadata /rehearsal/metadata.json \
+  --artifact rights_ledger=rights-ledger.json \
+  --artifact document_consent=consent-register.json \
+  --artifact expert_labels=expert-labels.json \
+  --artifact parser_benchmark=parser-benchmark.json \
+  --artifact metrics=metrics.json \
+  --output /rehearsal/evidence.json
+```
+
+Pilot은 위 명령에 `--stage pilot`을 지정하고 `security_test`·`offline_test`·
+`recovery_test`·`uat_test` 파일도 추가한다. 생성된 manifest는 아직 서명되지
+않았으므로 다음 명령으로 별도 키를 사용해 서명한다.
+
 Use the following keys. Values must point to evidence held by the institution;
 `true` is not a substitute for a signed report, hash, or test artifact.
 
