@@ -171,6 +171,7 @@ def test_registered_track_pack_produces_only_that_track_controls(
         report_state="DRAFT",
     )
     assert "기준별 기준표" in report.html_content
+    assert "<h1>K-SecProof Technical Alpha</h1>" in report.html_content
     assert "NIS-2026-10101" in report.html_content
     assert "R-DOC-001" in report.html_content
     assert report.json_content["criteria_pack_status"] == "TECHNICAL_ALPHA_DRAFT"

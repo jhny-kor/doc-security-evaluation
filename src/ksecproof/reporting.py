@@ -213,7 +213,11 @@ def build_report(
     stage = stage.strip().upper()
     if stage not in {"TECHNICAL_ALPHA", "RULES_MVP", "PILOT"}:
         raise ValueError("unsupported report stage")
-    stage_label = stage.replace("_", " ")
+    stage_label = {
+        "TECHNICAL_ALPHA": "Technical Alpha",
+        "RULES_MVP": "Rules MVP",
+        "PILOT": "Pilot",
+    }[stage]
     report_disclaimer = DISCLAIMER.replace("Technical Alpha", stage_label)
     sensitive_export_warning = (
         SENSITIVE_EXPORT_WARNING
