@@ -115,6 +115,37 @@ export KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON='{"criteria-key-01":"<base64 raw pub
 export KSECPROOF_TRUSTED_EVIDENCE_KEYS_JSON='{"evidence-key-01":"<base64 raw public key>"}'
 ```
 
+Strict mode also validates artifact contents; a matching SHA-256 alone is not
+enough. Generate `expert_labels` with the record contract above and generate
+`metrics` with `scripts/pilot_metrics.py`. The metrics artifact must exactly
+match the file supplied through `--metrics`. `parser_benchmark` must be the
+JSON output of `scripts/benchmark_parsers.py` for an operator-supplied,
+45-file corpus with composition HWP 12 / HWPX 12 / PDF 12 / malicious 9;
+all required parser gates and `overall` must be `PASS`. Synthetic benchmark
+fixtures are rejected. Each per-file record must contain `path`,
+`expected_type`, `state`, and `duration_ms`.
+
+Pilot operational artifacts (`security_test`, `offline_test`,
+`recovery_test`, `uat_test`) use this minimum content contract:
+
+```json
+{
+  "format": "ksecproof-evidence-gate-v1",
+  "kind": "recovery_test",
+  "status": "PASS",
+  "checks": {"restore": true, "audit_chain": true, "rpo": true, "rto": true},
+  "details": {"rpo_hours": 24, "rto_hours": 8}
+}
+```
+
+Security requires AV fail-closed, parser egress blocking, ACL/security,
+and supply-chain checks. Offline requires Windows installer smoke, air-gapped
+install/update/rollback, and Linux bundle checks. Recovery must prove RPO ≤ 24
+hours and RTO ≤ 8 hours. UAT must contain `e2e_scenarios` and `user_training`
+checks and cover at least three organizations. Human rights and consent
+artifacts remain institution-owned source evidence; the verifier checks their
+path, digest, and signature but does not invent or reinterpret those records.
+
 Then sign the evidence manifest with:
 
 ```bash

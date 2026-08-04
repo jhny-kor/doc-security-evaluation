@@ -220,6 +220,8 @@ def test_strict_rules_mvp_readiness_requires_trusted_keys_and_artifact_hashes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     packs = _approved_packs(tmp_path)
+    records = _records()
+    metrics = compute_metrics(records)
     criteria_keys = {}
     for path in packs:
         manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -235,7 +237,56 @@ def test_strict_rules_mvp_readiness_requires_trusted_keys_and_artifact_hashes(
         ("rights_ledger", "document_consent", "expert_labels", "parser_benchmark", "metrics")
     ):
         path = evidence_root / f"{kind}.json"
-        path.write_text(json.dumps({"kind": kind, "fixture": index}), encoding="utf-8")
+        if kind == "expert_labels":
+            payload: object = {"records": records}
+        elif kind == "metrics":
+            payload = metrics
+        elif kind == "parser_benchmark":
+            parser_gates = {
+                name: {"status": "PASS"}
+                for name in (
+                    "corpus_45_files",
+                    "corpus_size_2gb",
+                    "corpus_composition",
+                    "run_time_120s",
+                    "parse_failures",
+                    "canonical_hash_3x",
+                    "locator_reverse_resolution",
+                    "critical_text_recall",
+                    "critical_silent_omission_zero",
+                    "table_cell_f1",
+                    "malicious_warning_coverage",
+                    "p95_duration",
+                )
+            }
+            payload = {
+                "benchmark": "ksecproof-parser-technical-alpha",
+                "overall": "PASS",
+                "corpus": {
+                    "file_count": 45,
+                    "composition": {"hwp": 12, "hwpx": 12, "pdf": 12, "malicious": 9},
+                    "fixture_mode": "operator-supplied",
+                },
+                "records": [
+                    {
+                        "path": f"fixture-{item}",
+                        "expected_type": expected_type,
+                        "state": "PARSED" if expected_type != "malicious" else "FAILED",
+                        "duration_ms": [1.0],
+                    }
+                    for expected_type, count in (
+                        ("hwp", 12),
+                        ("hwpx", 12),
+                        ("pdf", 12),
+                        ("malicious", 9),
+                    )
+                    for item in range(count)
+                ],
+                "gates": parser_gates,
+            }
+        else:
+            payload = {"kind": kind, "fixture": index}
+        path.write_text(json.dumps(payload), encoding="utf-8")
         artifacts.append(
             {
                 "artifact_id": f"artifact-{index}",
@@ -253,7 +304,7 @@ def test_strict_rules_mvp_readiness_requires_trusted_keys_and_artifact_hashes(
     result = check_readiness(
         evidence=signed_evidence,
         pack_paths=packs,
-        metrics=compute_metrics(_records()),
+        metrics=metrics,
         stage="rules-mvp",
         evidence_root=evidence_root,
         require_artifacts=True,
@@ -261,3 +312,78 @@ def test_strict_rules_mvp_readiness_requires_trusted_keys_and_artifact_hashes(
 
     assert result["status"] == "PASS"
     assert result["rules_mvp"]["gates"]["evidence_artifacts"]["status"] == "PASS"
+
+
+def test_strict_readiness_rejects_synthetic_parser_benchmark(tmp_path: Path) -> None:
+    packs = _approved_packs(tmp_path)
+    evidence_root = tmp_path / "evidence"
+    evidence_root.mkdir()
+    parser = evidence_root / "parser_benchmark.json"
+    parser.write_text(
+        json.dumps(
+            {
+                "benchmark": "ksecproof-parser-technical-alpha",
+                "overall": "PASS",
+                "corpus": {
+                    "file_count": 45,
+                    "composition": {"hwp": 12, "hwpx": 12, "pdf": 12, "malicious": 9},
+                    "fixture_mode": "synthetic",
+                },
+                "records": [{} for _ in range(45)],
+                "gates": {"corpus_45_files": {"status": "PASS"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    evidence = _evidence()
+    evidence["evidence_artifacts"] = [
+        {
+            "artifact_id": "parser",
+            "kind": "parser_benchmark",
+            "path": parser.name,
+            "sha256": hashlib.sha256(parser.read_bytes()).hexdigest(),
+        }
+    ]
+    result = check_readiness(
+        evidence=evidence,
+        pack_paths=packs,
+        metrics=compute_metrics(_records()),
+        stage="rules-mvp",
+        evidence_root=evidence_root,
+        require_artifacts=True,
+    )
+    gate = result["rules_mvp"]["gates"]["evidence_artifacts"]
+    assert gate["status"] == "FAIL"
+    assert any("operator-supplied" in item for item in gate["failures"])
+
+
+def test_strict_readiness_rejects_metrics_not_matching_input(tmp_path: Path) -> None:
+    packs = _approved_packs(tmp_path)
+    evidence_root = tmp_path / "evidence"
+    evidence_root.mkdir()
+    records = _records()
+    metrics = compute_metrics(records)
+    artifact_metrics = dict(metrics)
+    artifact_metrics["records"] = metrics["records"] + 1
+    metrics_path = evidence_root / "metrics.json"
+    metrics_path.write_text(json.dumps(artifact_metrics), encoding="utf-8")
+    evidence = _evidence()
+    evidence["evidence_artifacts"] = [
+        {
+            "artifact_id": "metrics",
+            "kind": "metrics",
+            "path": metrics_path.name,
+            "sha256": hashlib.sha256(metrics_path.read_bytes()).hexdigest(),
+        }
+    ]
+    result = check_readiness(
+        evidence=evidence,
+        pack_paths=packs,
+        metrics=metrics,
+        stage="rules-mvp",
+        evidence_root=evidence_root,
+        require_artifacts=True,
+    )
+    gate = result["rules_mvp"]["gates"]["evidence_artifacts"]
+    assert gate["status"] == "FAIL"
+    assert any("does not match" in item for item in gate["failures"])

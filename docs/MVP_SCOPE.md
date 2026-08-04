@@ -41,8 +41,8 @@
 - 기관 PostgreSQL 운영 계정 분리, backup/restore·RPO/RTO 리허설, WORM 연동
 - M-01~M-12 정확도·false-compliant·시간절감·검토 override·외부송신 지표
 
-`scripts/pilot_readiness.py`는 위 증거 파일의 서명·경로·SHA-256과 수치를
-자동으로 판정하지만 증거를 생성하거나 사실을 대신할 수 없다. 현재
+`scripts/pilot_readiness.py`는 위 증거 파일의 서명·경로·SHA-256·생성물
+형식과 수치를 자동으로 판정하지만 증거를 생성하거나 사실을 대신할 수 없다. 현재
 체크인된 기준팩은 계속 `TECHNICAL_ALPHA_ONLY`로 제한된다. 따라서 코드는
 Rules MVP/Pilot을 판정할 준비가 되었지만, 외부 기관 자료·권리·전문가·현장
 설치 결과가 공급되기 전에는 제품 단계 자체를 완료로 표시하지 않는다.

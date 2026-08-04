@@ -228,6 +228,8 @@ def check_readiness(
                 else None
             ),
             require_trusted_signature=require_artifacts,
+            strict_content=require_artifacts,
+            expected_metrics=metrics,
         )
         if require_artifacts
         else _gate("evidence_artifacts", "UNMEASURED", "strict 증적 검증이 활성화되지 않았습니다.")
