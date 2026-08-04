@@ -109,6 +109,11 @@ def test_service_criteria_workflow_blocks_submitter_self_approval(tmp_path: Path
         )["workflow_state"]
         == "APPROVED"
     )
+    with pytest.raises(ServiceError) as reopen:
+        service.submit_criteria_pack_review(
+            signed["pack_id"], signed["version"], "reviewer", role="reviewer"
+        )
+    assert reopen.value.code == "CRITERIA_REVIEW_STATE_INVALID"
 
 
 def test_invalid_optional_development_signature_still_blocks_activation() -> None:

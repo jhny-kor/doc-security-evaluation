@@ -479,14 +479,26 @@ class KSecProofService:
     ) -> dict[str, Any]:
         if role not in {"admin", "reviewer"}:
             raise ServiceError("FORBIDDEN", "기준팩 검토 제출은 검토자만 수행할 수 있습니다.", 403)
-        if self.store.criteria_pack_lifecycle.get(f"{pack_id}@{version}") in {
+        key = f"{pack_id}@{version}"
+        lifecycle_state = self.store.criteria_pack_lifecycle.get(key, "REGISTERED")
+        if lifecycle_state in {
             "RETIRED",
             "REVOKED",
             "ARCHIVED",
         }:
             raise ServiceError("CRITERIA_RETIRED", "폐기된 기준팩은 다시 검토할 수 없습니다.", 409)
+        if lifecycle_state != "REGISTERED":
+            raise ServiceError(
+                "CRITERIA_REVIEW_STATE_INVALID",
+                (
+                    "이미 검토 중이거나 승인·활성화된 버전은 다시 검토할 수 없습니다. "
+                    "새 버전을 등록하세요."
+                ),
+                409,
+                details={"lifecycle_state": lifecycle_state},
+            )
         result = self.validate_criteria_pack(pack_id, version)
-        self.store.criteria_pack_lifecycle[f"{pack_id}@{version}"] = "IN_REVIEW"
+        self.store.criteria_pack_lifecycle[key] = "IN_REVIEW"
         self.store.audit.append(
             "CRITERIA_PACK_SUBMITTED_FOR_REVIEW",
             actor_id,
