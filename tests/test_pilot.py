@@ -217,6 +217,28 @@ def test_readiness_cli_fails_closed_when_evidence_is_missing(tmp_path: Path) -> 
     assert '"status": "UNMEASURED"' in result.stdout
 
 
+def test_readiness_cli_reports_missing_evidence_path_as_unmeasured(tmp_path: Path) -> None:
+    packs = _approved_packs(tmp_path)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "scripts/pilot_readiness.py",
+            "--stage",
+            "rules-mvp",
+            "--evidence",
+            str(tmp_path / "not-collected.json"),
+            *sum((["--pack", str(path)] for path in packs), []),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert '"status": "UNMEASURED"' in result.stdout
+    assert "error:" not in result.stderr
+
+
 def test_strict_rules_mvp_readiness_requires_trusted_keys_and_artifact_hashes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

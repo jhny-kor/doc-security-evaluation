@@ -10,6 +10,12 @@ from pathlib import Path
 from ksecproof.readiness import PASS, check_readiness, load_json
 
 
+def _load_if_present(path: Path | None) -> dict:
+    if path is None or not path.exists():
+        return {}
+    return load_json(path)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=("rules-mvp", "pilot"), default="pilot")
@@ -24,8 +30,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     try:
-        evidence = load_json(args.evidence)
-        metrics = load_json(args.metrics) if args.metrics else {}
+        evidence = _load_if_present(args.evidence)
+        metrics = _load_if_present(args.metrics)
         result = check_readiness(
             evidence=evidence,
             pack_paths=args.pack,
