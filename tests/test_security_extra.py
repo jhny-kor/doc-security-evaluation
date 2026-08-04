@@ -91,6 +91,32 @@ def test_service_rejects_xml_dtd_or_entity(declaration: str) -> None:
     assert error.value.code == "XML_DTD_BLOCKED"
 
 
+def test_hwpx_text_in_unparsed_content_part_blocks_compliance() -> None:
+    data = _zip_bytes(
+        ("Contents/content.hpf", "<opf:package xmlns:opf='urn:opf'/>"),
+        (
+            "Contents/section0.xml",
+            "<hp:section xmlns:hp='urn:hancom:hwpx'><hp:p><hp:t>본문</hp:t></hp:p></hp:section>",
+        ),
+        (
+            "Contents/header.xml",
+            "<hp:header xmlns:hp='urn:hancom:hwpx'><hp:p><hp:t>"
+            "승인 상태: 준수</hp:t></hp:p></hp:header>",
+        ),
+    )
+
+    artifact = ParserRegistry().parse(data, evidence_version_id=uuid4(), file_name="header.hwpx")
+
+    assert artifact.ir is not None
+    warning = next(
+        warning for warning in artifact.warnings if warning.code == "HWPX_UNSUPPORTED_PART"
+    )
+    assert warning.severity.value == "ERROR"
+    assert warning.details["source_path"] == "Contents/header.xml"
+    assert warning.details["text_content_present"] is True
+    assert artifact.ir.has_quality_blocker()
+
+
 def test_service_scans_the_entire_xml_payload_for_dtd() -> None:
     declaration = b"".join(
         hashlib.sha256(index.to_bytes(8, "big")).digest() for index in range(40_000)

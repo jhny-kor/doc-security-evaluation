@@ -261,6 +261,21 @@ def _common_pack(
                 },
             }
         )
+    fixtures = {
+        "positive": [f"{fixtures_prefix}-positive", f"{fixtures_prefix}-explicit-pass"],
+        "negative": [f"{fixtures_prefix}-explicit-fail", f"{fixtures_prefix}-missing"],
+        "boundary": [f"{fixtures_prefix}-boundary"],
+        "ambiguous": [f"{fixtures_prefix}-ambiguous"],
+        "parser-warning": [f"{fixtures_prefix}-parser-warning"],
+        "regression": [f"{fixtures_prefix}-regression"],
+    }
+    for rule in rules:
+        for fixture_kind, fixture_ids in rule["tests"].items():
+            fixtures[fixture_kind].extend(fixture_ids)
+    fixtures = {
+        fixture_kind: list(dict.fromkeys(fixture_ids))
+        for fixture_kind, fixture_ids in fixtures.items()
+    }
     return {
         "pack_id": pack_id,
         "version": version,
@@ -274,14 +289,7 @@ def _common_pack(
             "partial": "PARTIAL",
             "quality_error": "UNDETERMINED",
         },
-        "fixtures": {
-            "positive": [f"{fixtures_prefix}-positive", f"{fixtures_prefix}-explicit-pass"],
-            "negative": [f"{fixtures_prefix}-explicit-fail", f"{fixtures_prefix}-missing"],
-            "boundary": [f"{fixtures_prefix}-boundary"],
-            "ambiguous": [f"{fixtures_prefix}-ambiguous"],
-            "parser-warning": [f"{fixtures_prefix}-parser-warning"],
-            "regression": [f"{fixtures_prefix}-regression"],
-        },
+        "fixtures": fixtures,
         "compatibility": {
             "application": ">=0.1.0,<0.2.0",
             "document_ir": "1.1.0",

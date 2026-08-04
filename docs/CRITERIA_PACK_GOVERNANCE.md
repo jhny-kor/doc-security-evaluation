@@ -26,10 +26,11 @@ unsigned, and intentionally usable only with status `DEVELOPMENT_ONLY`. The
 registry may activate it only when the caller explicitly supplies
 `development=True`; it cannot be promoted implicitly.
 
-The checked-in NIS 2026 and ISMS-P packs are unsigned source-derived DRAFTs. They
-register 100 and 101 criteria so parser, rule, UI, and report flows are
-testable, but their `TECHNICAL_ALPHA_ONLY` approval scope prevents a production
-compliance claim.
+The checked-in NIS 2026 and ISMS-P packs are source-derived DRAFTs with an
+embedded Technical Alpha integrity signature. That signature is not a trusted
+production approval: the packs register 100 and 101 criteria so parser, rule,
+UI, and report flows are testable, but their `TECHNICAL_ALPHA_ONLY` approval
+scope prevents a production compliance claim.
 
 Rules MVP/Pilot promotion is checked by `src/ksecproof/readiness.py`. It accepts
 only a signed `APPROVED` replacement pack whose approval scope covers the
@@ -48,6 +49,8 @@ archival, and version-diff endpoints under `/api/v1/criteria-packs`.
 
 Every registered rule must provide non-empty `positive`, `negative`,
 `boundary`, `ambiguous`, `parser-warning`, and `regression` fixture IDs. The
+IDs must also resolve to the matching top-level `fixtures` list so a rule
+cannot reference an unregistered test case. The
 offline fixture runner executes all six categories for both the ten built-in
 document-quality rules and document-evidence rules:
 

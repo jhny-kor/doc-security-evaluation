@@ -40,6 +40,14 @@ _SUPPORTED_OPERATORS = {
     "quality_gate",
     "document_evidence",
 }
+_FIXTURE_KINDS = (
+    "positive",
+    "negative",
+    "boundary",
+    "ambiguous",
+    "parser-warning",
+    "regression",
+)
 
 
 class CriteriaRegistryError(ValueError):
@@ -279,14 +287,7 @@ def _schema_errors(manifest: Mapping[str, Any]) -> list[str]:
             if not isinstance(tests, Mapping):
                 errors.append(f"schema: rules[{index}].tests must be an object")
             else:
-                for fixture_kind in (
-                    "positive",
-                    "negative",
-                    "boundary",
-                    "ambiguous",
-                    "parser-warning",
-                    "regression",
-                ):
+                for fixture_kind in _FIXTURE_KINDS:
                     if not isinstance(tests.get(fixture_kind), list):
                         errors.append(
                             f"schema: rules[{index}].tests.{fixture_kind} must be an array"
@@ -331,16 +332,36 @@ def _schema_errors(manifest: Mapping[str, Any]) -> list[str]:
     if not isinstance(fixtures, Mapping):
         errors.append("schema: fixtures must be an object")
     else:
-        for fixture_kind in (
-            "positive",
-            "negative",
-            "boundary",
-            "ambiguous",
-            "parser-warning",
-            "regression",
-        ):
+        fixture_ids: dict[str, set[str]] = {}
+        for fixture_kind in _FIXTURE_KINDS:
             if not isinstance(fixtures.get(fixture_kind), list) or not fixtures[fixture_kind]:
                 errors.append(f"schema: fixtures.{fixture_kind} must be a non-empty array")
+                fixture_ids[fixture_kind] = set()
+                continue
+            values = fixtures[fixture_kind]
+            if any(not isinstance(item, str) or not item.strip() for item in values):
+                errors.append(f"schema: fixtures.{fixture_kind} must contain non-empty strings")
+            string_values = [item for item in values if isinstance(item, str)]
+            if len(set(string_values)) != len(string_values):
+                errors.append(f"schema: fixtures.{fixture_kind} must not contain duplicates")
+            fixture_ids[fixture_kind] = set(string_values)
+        if isinstance(rules, list):
+            for index, rule in enumerate(rules):
+                if not isinstance(rule, Mapping) or not isinstance(rule.get("tests"), Mapping):
+                    continue
+                for fixture_kind in _FIXTURE_KINDS:
+                    references = rule["tests"].get(fixture_kind, [])
+                    if not isinstance(references, list):
+                        continue
+                    for fixture_id in references:
+                        if (
+                            not isinstance(fixture_id, str)
+                            or fixture_id not in fixture_ids.get(fixture_kind, set())
+                        ):
+                            errors.append(
+                                f"schema: rules[{index}].tests.{fixture_kind} references "
+                                f"unknown fixture {fixture_id!r}"
+                            )
     compatibility = manifest.get("compatibility")
     if not isinstance(compatibility, Mapping):
         errors.append("schema: compatibility must be an object")

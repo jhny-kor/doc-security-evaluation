@@ -237,6 +237,43 @@ class HwpxAdapter:
                     ),
                     key=_section_sort_key,
                 )
+                section_name_set = set(section_names)
+                for source_name in sorted(names):
+                    if (
+                        not source_name.startswith("Contents/")
+                        or not source_name.endswith(".xml")
+                        or source_name in section_name_set
+                        or source_name == "Contents/content.hpf"
+                    ):
+                        continue
+                    try:
+                        part_root = SafeET.fromstring(archive.read(source_name))
+                        has_text = bool(normalize_text("".join(part_root.itertext())))
+                        parse_error = None
+                    except SafeET.ParseError as exc:
+                        has_text = True
+                        parse_error = str(exc)
+                    warnings.append(
+                        IRWarning(
+                            code="HWPX_UNSUPPORTED_PART",
+                            severity=(
+                                WarningSeverity.ERROR if has_text else WarningSeverity.WARN
+                            ),
+                            message=(
+                                "HWPX에서 파싱하지 않은 XML 파트에 텍스트가 있어 "
+                                "자동 준수 판정을 보류합니다."
+                                if has_text
+                                else "HWPX에서 파싱하지 않은 XML 파트가 있습니다."
+                            ),
+                            details={
+                                "source_path": source_name,
+                                "text_content_present": has_text,
+                                "xml_parse_error": parse_error,
+                            },
+                            recoverable=not has_text,
+                            review_policy="CONTROL_REVIEW",
+                        )
+                    )
                 for section_index, source_name in enumerate(section_names):
                     root = SafeET.fromstring(archive.read(source_name))
                     self._parse_section(root, source_name, section_index, blocks, warnings)

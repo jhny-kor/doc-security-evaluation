@@ -147,6 +147,26 @@ def test_registry_requires_all_six_rule_fixture_categories() -> None:
     assert any("tests.regression" in error for error in status.errors)
 
 
+def test_registry_rejects_rule_fixture_ids_not_registered_at_pack_level() -> None:
+    pack = json.loads(json.dumps(PACK))
+    pack["rules"][0]["tests"]["positive"] = ["fixture-not-registered"]
+
+    status = assess_pack(pack, development=True)
+
+    assert not status.valid
+    assert any("unknown fixture 'fixture-not-registered'" in error for error in status.errors)
+
+
+def test_registry_reports_non_string_fixture_ids_without_raising() -> None:
+    pack = json.loads(json.dumps(PACK))
+    pack["fixtures"]["positive"] = [{"id": "not-a-string"}]
+
+    status = assess_pack(pack, development=True)
+
+    assert not status.valid
+    assert any("must contain non-empty strings" in error for error in status.errors)
+
+
 def test_registry_status_and_activation_are_explicit() -> None:
     registry = CriteriaPackRegistry()
     pack = sign_manifest(_approved_pack(), Ed25519PrivateKey.generate(), key_id="test-key")

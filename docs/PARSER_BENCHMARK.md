@@ -29,10 +29,10 @@ for Rules MVP accuracy on institution documents.
 The current local Technical Alpha rehearsal passes all 45 records: the exact
 12/12/12/9 composition, supported-file parse gate, critical-text recall,
 table-cell F1, locator replay, three-run canonical hashes, malicious-input
-warnings, and the 120-second limit. The HWP result was also cross-checked with
-the pinned rhwp shadow adapter. The kordoc PDF shadow adapter was not present
-in this checkout, so PDF cross-parser parity remains `UNMEASURED`; native PDF
-gates passing does not promote the parser lock.
+warnings, and the 120-second limit. The pinned rhwp and kordoc shadow artifacts
+were not present in this checkout, so cross-parser parity for HWP, HWPX, and
+PDF remains `UNMEASURED`; native parser gates passing does not promote the
+parser lock.
 
 For the Rules MVP 0B gate, use a human-curated manifest and an approved source
 directory for each supported format. The manifest must contain exactly 12
