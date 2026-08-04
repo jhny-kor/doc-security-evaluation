@@ -33,6 +33,24 @@ def test_pilot_metrics_schema_declares_release_sections() -> None:
     }
 
 
+def test_api_error_schema_declares_safe_error_fields() -> None:
+    schema = json.loads(
+        Path(__file__)
+        .resolve()
+        .parents[1]
+        .joinpath("schemas/api-error-v1.schema.json")
+        .read_text(encoding="utf-8")
+    )
+    assert schema["$id"].endswith("api-error-v1.json")
+    assert set(schema["properties"]["error"]["required"]) == {
+        "code",
+        "message",
+        "retryable",
+        "correlation_id",
+        "details",
+    }
+
+
 def test_document_ir_is_deterministic_and_has_locators() -> None:
     data = hwpx_bytes("정보보호 정책", "시행일: 2025.01.01", include_table=True)
     evidence_version_id = uuid4()

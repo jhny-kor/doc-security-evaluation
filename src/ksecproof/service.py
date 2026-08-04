@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-from .auth import password_hash, verify_password
+from .auth import needs_rehash, password_hash, verify_password
 from .canonical import canonical_bytes, canonical_hash, sha256_bytes
 from .criteria import (
     bundled_framework_pack_path,
@@ -904,6 +904,8 @@ class KSecProofService:
             account.updated_at = now
             self._flush()
             raise ServiceError("AUTH_FAILED", "사용자 인증에 실패했습니다.", 401)
+        if needs_rehash(account.password_hash):
+            account.password_hash = password_hash(password)
         account.failed_login_count = 0
         account.locked_until = None
         account.updated_at = now

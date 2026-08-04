@@ -7,7 +7,7 @@
 - HWP 5.x magic-byte 분류와 내장 OLE/record/text/table 파서
 - HWPX ZIP/XML 안전검사와 표준 XML 텍스트·표 구조 추출
 - 텍스트 PDF 페이지·텍스트·locator 추출, 스캔 PDF의 `OCR_REQUIRED` 종료
-- DocumentIR 1.1, Fact, CriteriaPack v1, ExecutionManifest JSON 계약
+- DocumentIR 1.1, Fact, CriteriaPack v1, ExecutionManifest, API error JSON 계약
 - 개발용 기준팩 `org.ksecproof.dev-document-control`
 - 국정원 2026 사이버보안 실태평가 100개·ISMS-P 세부점검항목 101개를 source-register와 함께 DRAFT Technical Alpha 기준팩으로 등록
 - 두 트랙의 각 기준을 deterministic document-evidence 규칙으로 실행하고, 근거 locator·상태·수동검토 필요 여부를 화면·보고서에 표시
@@ -21,7 +21,7 @@
 - PostgreSQL 16 runtime snapshot·polling queue·assessment worker, Docker Compose
 - PostgreSQL normalized reporting projection for projects, evidence, parser artifacts, facts, runs, assessments, findings, reviews, reports, and audit events; runtime snapshots remain the lossless restore source
 - Windows x86_64 Technical Alpha용 SQLite runtime snapshot, 암호화 객체 폴더, PyInstaller/Inno Setup 배포 경로
-- AES-GCM 객체 암호화, HMAC 세션·PBKDF2 local auth·CSRF, ACL·metrics·감사 checkpoint API
+- AES-GCM 객체 암호화, HMAC 세션·Argon2id local auth·CSRF, ACL·metrics·감사 checkpoint API
 - rootless/no-network parser worker profile와 암호화 객체 read path
 - criteria-pack Ed25519 서명·권리·maker-checker·호환성 admission gate
 - 기준팩 lifecycle 실행 차단, 규칙별 input/output/result hash·trace, 파서 레지스트리 조회

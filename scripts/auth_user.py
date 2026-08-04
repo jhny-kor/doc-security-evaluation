@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create one PBKDF2 record for KSECPROOF_AUTH_USERS_JSON."""
+"""Create one Argon2id record for KSECPROOF_AUTH_USERS_JSON."""
 
 from __future__ import annotations
 

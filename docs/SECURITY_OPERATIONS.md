@@ -37,8 +37,10 @@ Development fixtures may show `NOT_CONFIGURED_DEV`. With `KSECPROOF_ENV=producti
 ## Session authentication
 
 The local session option uses an HMAC-signed, eight-hour HttpOnly cookie and a
-double-submit CSRF token. Production requires a non-default session secret and
-PBKDF2 user records in `KSECPROOF_AUTH_USERS_JSON`, unless
+double-submit CSRF token. New local user records use Argon2id; existing PBKDF2
+records remain verifiable and are rehashed after a successful local login.
+Production requires a non-default session secret and an Argon2id user record in
+`KSECPROOF_AUTH_USERS_JSON`, unless
 `KSECPROOF_AUTH_MODE=external` is selected for institution SSO. Header identity
 is accepted only in development.
 
