@@ -10,6 +10,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from ksecproof.criteria_registry import sign_manifest
+from ksecproof.evidence import verify_evidence_manifest
 from ksecproof.pilot import PilotDataError, compute_metrics
 from ksecproof.readiness import check_readiness
 
@@ -387,3 +388,47 @@ def test_strict_readiness_rejects_metrics_not_matching_input(tmp_path: Path) -> 
     gate = result["rules_mvp"]["gates"]["evidence_artifacts"]
     assert gate["status"] == "FAIL"
     assert any("does not match" in item for item in gate["failures"])
+
+
+def test_strict_evidence_rejects_metrics_not_derived_from_labels(tmp_path: Path) -> None:
+    records = _records()
+    altered = _records()
+    altered[0]["system"] = {
+        "verdict": "NON_COMPLIANT",
+        "evidence_spans": ["span-0"],
+        "manual_review_required": False,
+    }
+    root = tmp_path / "evidence"
+    root.mkdir()
+    labels_path = root / "expert_labels.json"
+    metrics_path = root / "metrics.json"
+    labels_path.write_text(json.dumps({"records": records}), encoding="utf-8")
+    metrics_path.write_text(json.dumps(compute_metrics(altered)), encoding="utf-8")
+    evidence = {
+        "evidence_artifacts": [
+            {
+                "artifact_id": "labels",
+                "kind": "expert_labels",
+                "path": labels_path.name,
+                "sha256": hashlib.sha256(labels_path.read_bytes()).hexdigest(),
+            },
+            {
+                "artifact_id": "metrics",
+                "kind": "metrics",
+                "path": metrics_path.name,
+                "sha256": hashlib.sha256(metrics_path.read_bytes()).hexdigest(),
+            },
+        ]
+    }
+    signing_key = Ed25519PrivateKey.generate()
+    signed = sign_manifest(evidence, signing_key, key_id="evidence-key")
+    result = verify_evidence_manifest(
+        signed,
+        root=root,
+        stage="rules-mvp",
+        trusted_public_keys={"evidence-key": signing_key.public_key()},
+        require_trusted_signature=True,
+        strict_content=True,
+    )
+    assert result["status"] == "FAIL"
+    assert any("computed from expert_labels" in item for item in result["failures"])

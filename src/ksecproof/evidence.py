@@ -341,6 +341,28 @@ def verify_evidence_manifest(
                 )
                 content_checks[str(path.relative_to(root_path))] = errors
                 failures.extend(f"{path.name}: {error}" for error in errors)
+        expert_paths = artifact_paths.get("expert_labels", [])
+        metrics_paths = artifact_paths.get("metrics", [])
+        for kind, paths in {
+            "expert_labels": expert_paths,
+            "metrics": metrics_paths,
+        }.items():
+            if len(paths) > 1:
+                failures.append(f"strict evidence requires one {kind} artifact")
+        if len(expert_paths) == 1 and len(metrics_paths) == 1:
+            try:
+                generated_metrics = compute_metrics(_records(_json(expert_paths[0])))
+                artifact_metrics = _json(metrics_paths[0])
+            except (PilotDataError, TypeError, ValueError):
+                # The individual content checks already report malformed JSON or labels.
+                pass
+            else:
+                if not isinstance(artifact_metrics, Mapping) or (
+                    dict(artifact_metrics) != generated_metrics
+                ):
+                    failures.append(
+                        "metrics artifact does not match metrics computed from expert_labels"
+                    )
     missing_kinds = sorted(REQUIRED_ARTIFACT_KINDS[stage] - seen_kinds)
     failures.extend(f"missing required artifact kind: {kind}" for kind in missing_kinds)
     return {
