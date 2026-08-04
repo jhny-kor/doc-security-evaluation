@@ -324,11 +324,11 @@ def rule_document_evidence(
     return _result(
         context,
         rule_id,
-        "UNDETERMINED",
-        "undetermined",
+        "FAIL",
+        "fail",
         "기준 관련 문서 근거를 찾지 못했습니다.",
         finding_type=FindingType.MISSING_EVIDENCE,
-        confidence_basis="AMBIGUOUS",
+        confidence_basis="DETERMINISTIC",
         rule_version=version,
     )
 

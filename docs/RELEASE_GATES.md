@@ -5,7 +5,7 @@
 | Stage 0A materials | `UNMEASURED` | 30+ approved non-DRM documents, rights ledger, 5–10 evidence bundles |
 | Independent experts | `UNMEASURED` | Two independent security/ISMS-P experts and double labels |
 | Criteria rights | Development-only pack, no official text | Rights basis, approval, signature, compatibility checks |
-| Parser artifacts | x86_64-Linux wheel/npm digests and shadow source commits are recorded; 0B shadow benchmark is pending | rhwp/kordoc benchmark, license/NOTICE review, and immutable artifact admission |
+| Parser artifacts | Synthetic 45-file gate passes locally; HWP shadow cross-check passes, but the operator corpus, PDF shadow, and artifact admission remain pending | rhwp/kordoc benchmark, license/NOTICE review, and immutable artifact admission |
 | Supported formats | Native HWP 5.x, HWPX XML alpha, text PDF alpha | 100% fixture parse, recall/F1/locator/silent-omission gates |
 | Criteria execution | 10 built-in rules plus 100 NIS/101 ISMS-P draft mappings; six fixture categories execute locally | Institution-approved rule semantics and independently labelled real documents |
 | Security boundary | Magic/ZIP/XML limits, encrypted UUID object keys, CSRF/auth, rootless parser profile | 기관 ClamAV/AV fail-closed, pinned OCI/egress proof |
@@ -31,3 +31,8 @@ breached. `--stage pilot` adds security, offline, recovery, and three-organizati
 UAT gates. See [PILOT_EVIDENCE.md](PILOT_EVIDENCE.md) for the evidence contract.
 
 No clean result is evidence of full compliance when parser, criteria, corpus, or expert coverage is partial.
+
+The local 45-file result is a Technical Alpha measurement only. It does not
+replace the approved institution corpus, exact x86_64 artifact files, or the
+reviewed admission manifest required to move `docs/parser-lock.json` out of
+`PENDING_0B_BENCHMARK`.

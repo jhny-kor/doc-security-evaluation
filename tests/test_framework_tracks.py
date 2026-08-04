@@ -68,7 +68,7 @@ def test_project_run_returns_track_results_and_common_quality_gate(tmp_path: Pat
     assert results.status_code == 200, results.text
     payload = results.json()
     assert len(payload["frameworks"]) == 2
-    assert {item["overall_verdict"] for item in payload["frameworks"]} == {"UNDETERMINED"}
+    assert {item["overall_verdict"] for item in payload["frameworks"]} == {"NON_COMPLIANT"}
     assert [len(item["controls"]) for item in payload["frameworks"]] == [100, 101]
     assert len(payload["common_quality_gate"]["controls"]) == 10
 
@@ -163,7 +163,7 @@ def test_registered_track_pack_produces_only_that_track_controls(
     assert tracks["isms-p-latest"]["execution_status"] == "READY"
     assert len(tracks["isms-p-latest"]["criteria"]) == 10
     assert len(tracks["isms-p-latest"]["controls"]) == 10
-    assert tracks["nis-cybersecurity-2026"]["overall_verdict"] == "UNDETERMINED"
+    assert tracks["nis-cybersecurity-2026"]["overall_verdict"] == "NON_COMPLIANT"
     report = service.create_report(
         project.project_id,
         run.run_id,

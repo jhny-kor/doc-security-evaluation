@@ -47,7 +47,7 @@ HWP_MAX_STREAM_BYTES = 256 * 1024 * 1024
 HWP_CONTROL_RECORD_BYTES = 16
 HWPTAG_PARA_HEADER = 0x42
 HWPTAG_PARA_TEXT = 0x43
-HWPTAG_CTRL_HEADER = 0x44
+HWPTAG_CTRL_HEADER = 0x47
 HWPTAG_LIST_HEADER = 0x48
 HWPTAG_TABLE = 0x4D
 
@@ -737,6 +737,10 @@ def _inflate_hwp_stream(data: bytes, *, compressed: bool) -> bytes:
 def _hwp_records(data: bytes):
     offset = 0
     while offset < len(data):
+        # Regular OLE streams are sector-padded. A zero-only tail is padding,
+        # not a valid HWP tag; stop without turning it into a false warning.
+        if not any(data[offset:]):
+            return
         if len(data) - offset < 4:
             raise ValueError("truncated HWP record header")
         header = struct.unpack_from("<I", data, offset)[0]
@@ -797,7 +801,15 @@ def _hwp_table_shape(payload: bytes) -> tuple[int, int] | None:
 
 
 def _hwp_table_cell(payload: bytes) -> tuple[int, int, int, int] | None:
-    # ListHeader (8 bytes) followed by TableCell's col/row/span fields.
+    # HWP 5.0 table cells store a width reference between the 6-byte list
+    # header and the 26-byte cell attributes. Keep the shorter fixture layout
+    # as a compatibility fallback for older synthetic/unit inputs.
+    if len(payload) >= 34:
+        col, row, col_span, row_span = struct.unpack_from("<HHHH", payload, 8)
+        return row, col, max(1, row_span), max(1, col_span)
+    if len(payload) >= 32:
+        col, row, col_span, row_span = struct.unpack_from("<HHHH", payload, 6)
+        return row, col, max(1, row_span), max(1, col_span)
     if len(payload) < 16:
         return None
     col, row, col_span, row_span = struct.unpack_from("<HHHH", payload, 8)

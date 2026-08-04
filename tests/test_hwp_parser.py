@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import ksecproof.parsers as parser_module
 from ksecproof.domain import ParseState
-from ksecproof.parsers import HwpAdapter, _decode_hwp_text, _parse_hwp_section
+from ksecproof.parsers import HwpAdapter, _decode_hwp_text, _hwp_records, _parse_hwp_section
 
 
 def _record(tag: int, level: int, payload: bytes = b"") -> bytes:
@@ -15,8 +15,12 @@ def _record(tag: int, level: int, payload: bytes = b"") -> bytes:
 
 
 def _cell_header(row: int, col: int) -> bytes:
-    return b"\x01\x00\x00\x00\x20\x00\x00\x00" + struct.pack(
-        "<HHHH", col, row, 1, 1
+    return (
+        struct.pack("<HIH", 1, 0, 0)
+        + struct.pack("<HHHH", col, row, 1, 1)
+        + struct.pack("<II", 10000, 5000)
+        + b"\0" * 8
+        + struct.pack("<H", 0)
     )
 
 
@@ -29,6 +33,11 @@ def test_hwp_controls_are_not_decoded_as_cjk_text() -> None:
     assert text == "정책"
     assert saw_table
     assert not malformed
+
+
+def test_hwp_record_reader_ignores_zero_stream_padding() -> None:
+    data = _record(0x42, 0) + b"\0" * 512
+    assert list(_hwp_records(data)) == [(0x42, 0, b"")]
 
 
 def test_hwp_section_extracts_table_cells_and_locators() -> None:

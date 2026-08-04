@@ -264,6 +264,50 @@ def test_document_evidence_operator_returns_status_and_locator() -> None:
     assert not findings
 
 
+def test_document_evidence_missing_terms_proposes_non_compliant() -> None:
+    evidence_id = uuid4()
+    artifact = ParserRegistry().parse(
+        hwpx_bytes("일반 운영 문서"),
+        evidence_version_id=evidence_id,
+        file_name="unrelated.hwpx",
+    )
+    assert artifact.ir
+    context = RuleContext(
+        run_id=uuid4(),
+        assessment_period=AssessmentPeriod(start=date(2025, 1, 1), end=date(2025, 12, 31)),
+        evidence_versions=[],
+        artifacts={evidence_id: artifact},
+        facts={},
+    )
+
+    assessments, findings, links, results = assess_rules(
+        context,
+        rule_ids=["TEST-MISSING-DOCUMENT-EVIDENCE"],
+        rule_definitions=[
+            {
+                "rule_id": "TEST-MISSING-DOCUMENT-EVIDENCE",
+                "version": "1.0.0",
+                "operator": "document_evidence",
+                "evidence_terms": ["접근권한", "정책"],
+                "minimum_matches": 2,
+            }
+        ],
+        aggregation={
+            "all_required_pass": "COMPLIANT",
+            "evidence_missing": "NON_COMPLIANT",
+            "partial": "PARTIAL",
+            "quality_error": "UNDETERMINED",
+        },
+    )
+
+    assert results[0].status == "FAIL"
+    assert results[0].requirement_status == "fail"
+    assert assessments[0].verdict == Verdict.NON_COMPLIANT
+    assert assessments[0].review_state.value == "SYSTEM_PROPOSED"
+    assert findings[0].finding_type.value == "MISSING_EVIDENCE"
+    assert not links
+
+
 def test_registered_builtin_operator_can_use_a_pack_specific_rule_id() -> None:
     evidence_id = uuid4()
     artifact = ParserRegistry().parse(

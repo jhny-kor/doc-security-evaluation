@@ -34,13 +34,35 @@ def _hwp_text(text: str) -> bytes:
     return _record(0x42, 0) + _record(0x43, 1, text.encode("utf-16le"))
 
 
+def _hwp_table_anchor() -> bytes:
+    # Extended ParaText control for the following CTRL_TABLE subtree.
+    return _record(0x42, 0) + _record(0x43, 1, struct.pack("<H", 0x0B) + b" lbt" + b"\0" * 10)
+
+
 def _hwp_table(index: int) -> bytes:
     cell_text = [f"TYPE-{index:02d}", f"PASS-{index:02d}"]
-    table_payload = struct.pack("<IHHH", 0, 1, 2, 0) + b"\0" * 8
-    output = [_record(0x4D, 2, table_payload)]
+    # HWP 5.0 TableBody: flags, rows, cols, spacing, margins, row sizes,
+    # border-fill id, and valid-zone-info size (zero zones in this fixture).
+    table_payload = (
+        struct.pack("<IHHH", 0, 1, 2, 0)
+        + b"\0" * 8
+        + struct.pack("<HHH", 0, 0, 0)
+    )
+    # A table is a CTRL_TABLE subtree; the little-endian bytes represent the
+    # big-endian HWP control id MAKE_4CHID('t', 'b', 'l', ' ').
+    # HWP 5.x CTRL_HEADER is tag 0x47 and carries ctrl_id plus the 42-byte
+    # common-object payload used by table controls.
+    ctrl_header = b" lbt" + struct.pack("<I", 0x002A030B) + b"\0" * 38
+    output = [_record(0x47, 1, ctrl_header), _record(0x4D, 2, table_payload)]
     for column, value in enumerate(cell_text):
-        cell_header = b"\x01\0\0\0\x20\0\0\0" + struct.pack(
-            "<HHHH", column, 0, 1, 1
+        # LIST_HEADER (6 bytes) + width reference (2 bytes) + HWP 5.0
+        # TableCell attributes (26 bytes).
+        cell_header = (
+            struct.pack("<HIH", 1, 0, 0)
+            + struct.pack("<HHHH", column, 0, 1, 1)
+            + struct.pack("<II", 10000, 5000)
+            + b"\0" * 8
+            + struct.pack("<H", 0)
         )
         output.extend(
             (
@@ -61,6 +83,7 @@ def _directory_entry(
     child: int = FREESECT,
     start_sector: int = ENDOFCHAIN,
     size: int = 0,
+    color: int = 1,
 ) -> bytes:
     encoded = (name + "\0").encode("utf-16le")
     if len(encoded) > 64:
@@ -69,7 +92,7 @@ def _directory_entry(
     entry[: len(encoded)] = encoded
     struct.pack_into("<H", entry, 64, len(encoded))
     entry[66] = object_type
-    entry[67] = 1
+    entry[67] = color
     struct.pack_into("<III", entry, 68, left, right, child)
     struct.pack_into("<I", entry, 96, 0)
     struct.pack_into("<Q", entry, 100, 0)
@@ -104,23 +127,28 @@ def _ole_file_header() -> bytes:
 
 def _ole_document(section: bytes) -> bytes:
     # Streams below the CFB mini-stream cutoff require a MiniFAT/root stream.
-    # Keeping both synthetic streams at the regular-stream threshold keeps the
-    # fixture writer small while remaining readable by olefile.
+    # Keeping all synthetic streams at the regular-stream threshold keeps the
+    # fixture writer small while remaining readable by strict CFB readers.
     file_header_size = 4096
     body_size = max(4096, len(section))
     body_size += (len(section) - body_size) % 4
+    doc_info_size = 4096
+    directory_sectors = 2
     file_header_sectors = file_header_size // SECTOR_SIZE
     body_sectors = (body_size + SECTOR_SIZE - 1) // SECTOR_SIZE
-    body_start_sector = 1 + file_header_sectors
-    fat_sector = body_start_sector + body_sectors
+    doc_info_sectors = doc_info_size // SECTOR_SIZE
+    body_start_sector = directory_sectors + file_header_sectors
+    doc_info_start_sector = body_start_sector + body_sectors
+    fat_sector = doc_info_start_sector + doc_info_sectors
 
     file_header = bytearray(file_header_size)
     file_header[: len(b"HWP Document File")] = b"HWP Document File"
     file_header[32:36] = bytes((5, 0, 1, 7))
     header = bytearray(_ole_file_header())
     struct.pack_into("<I", header, 76, fat_sector)
+    struct.pack_into("<I", header, 40, directory_sectors)
     sectors = [bytearray(SECTOR_SIZE) for _ in range(fat_sector + 1)]
-    sectors[1 : 1 + file_header_sectors] = [
+    sectors[directory_sectors : directory_sectors + file_header_sectors] = [
         bytearray(file_header[offset : offset + SECTOR_SIZE])
         for offset in range(0, file_header_size, SECTOR_SIZE)
     ]
@@ -129,27 +157,44 @@ def _ole_document(section: bytes) -> bytes:
         bytearray(body[offset : offset + SECTOR_SIZE].ljust(SECTOR_SIZE, b"\0"))
         for offset in range(0, body_size, SECTOR_SIZE)
     ]
+    sectors[doc_info_start_sector : doc_info_start_sector + doc_info_sectors] = [
+        bytearray(SECTOR_SIZE) for _ in range(doc_info_sectors)
+    ]
     directory = b"".join(
         (
+            # CFB directory children are a shortlex-ordered red/black tree.
             _directory_entry("Root Entry", 5, child=1),
             _directory_entry(
-                "FileHeader", 2, right=2, start_sector=1, size=file_header_size
+                "BodyText", 1, left=2, right=3, child=4
             ),
-            _directory_entry("BodyText", 1, child=3),
+            _directory_entry(
+                "DocInfo", 2, start_sector=doc_info_start_sector, size=doc_info_size, color=0
+            ),
+            _directory_entry(
+                "FileHeader", 2, start_sector=directory_sectors, size=file_header_size, color=0
+            ),
             _directory_entry(
                 "Section0", 2, start_sector=body_start_sector, size=body_size
             ),
         )
     )
-    sectors[0][: len(directory)] = directory
+    for index in range(directory_sectors):
+        start = index * SECTOR_SIZE
+        sectors[index][: max(0, min(SECTOR_SIZE, len(directory) - start))] = directory[
+            start : start + SECTOR_SIZE
+        ]
     fat = [FREESECT] * (SECTOR_SIZE // 4)
-    fat[0] = ENDOFCHAIN
+    for index in range(directory_sectors):
+        fat[index] = index + 1 if index + 1 < directory_sectors else ENDOFCHAIN
     for index in range(file_header_sectors):
-        sector = 1 + index
+        sector = directory_sectors + index
         fat[sector] = sector + 1 if index + 1 < file_header_sectors else ENDOFCHAIN
     for index in range(body_sectors):
         sector = body_start_sector + index
         fat[sector] = sector + 1 if index + 1 < body_sectors else ENDOFCHAIN
+    for index in range(doc_info_sectors):
+        sector = doc_info_start_sector + index
+        fat[sector] = sector + 1 if index + 1 < doc_info_sectors else ENDOFCHAIN
     fat[fat_sector] = FATSECT
     for index, value in enumerate(fat):
         struct.pack_into("<I", sectors[fat_sector], index * 4, value)
@@ -158,7 +203,7 @@ def _ole_document(section: bytes) -> bytes:
 
 def _hwp_bytes(index: int) -> bytes:
     text = f"DOC-{index:02d} SECURITY-{index:02d}"
-    return _ole_document(_hwp_text(text) + _hwp_table(index))
+    return _ole_document(_hwp_text(text) + _hwp_table_anchor() + _hwp_table(index))
 
 
 def _hwpx_bytes(index: int) -> bytes:
