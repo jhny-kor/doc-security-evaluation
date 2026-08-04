@@ -179,10 +179,16 @@ def _metrics_gates(metrics: dict[str, Any]) -> list[dict[str, Any]]:
 def _metrics_summary(metrics: dict[str, Any], *, pilot: bool) -> dict[str, Any]:
     gates = _metrics_gates(metrics)
     selected = gates if pilot else [gates[index] for index in (0, 1, 2, 10)]
+    status = _status([item["status"] for item in selected])
+    message = {
+        PASS: "측정 지표가 출시 기준을 충족했습니다.",
+        FAIL: "측정 지표가 출시 기준을 충족하지 못했습니다.",
+        UNMEASURED: "측정 지표가 없습니다.",
+    }[status]
     return {
         "gate": "metrics",
-        "status": _status([item["status"] for item in selected]),
-        "message": "측정 지표가 출시 기준을 충족했습니다." if selected else "측정값이 없습니다.",
+        "status": status,
+        "message": message,
         "metrics": gates,
     }
 
@@ -266,7 +272,11 @@ def check_readiness(
             else (
                 "필수 평가 트랙 기준팩이 없습니다."
                 if missing_pack_ids
-                else "실행 기준팩이 없습니다."
+                else (
+                    "실행 기준팩이 없습니다."
+                    if not criteria
+                    else "등록된 기준팩이 승인·서명·권리·호환성 게이트를 통과하지 못했습니다."
+                )
             )
         ),
         packs=criteria,

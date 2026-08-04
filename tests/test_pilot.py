@@ -175,12 +175,22 @@ def test_rules_mvp_and_pilot_readiness_pass_only_with_explicit_evidence(tmp_path
 def test_bundled_draft_pack_cannot_pass_mvp_readiness() -> None:
     result = check_readiness(
         evidence=_evidence(),
-        pack_paths=[ROOT / "criteria-packs/org.ksecproof.nis-cybersecurity-2026/manifest.json"],
+        pack_paths=[
+            ROOT / "criteria-packs/org.ksecproof.nis-cybersecurity-2026/manifest.json",
+            ROOT / "criteria-packs/org.ksecproof.isms-p-latest/manifest.json",
+        ],
         metrics=compute_metrics(_records()),
         stage="rules-mvp",
     )
     assert result["status"] == "FAIL"
     assert result["rules_mvp"]["gates"]["criteria_packs"]["status"] == "FAIL"
+    assert "승인·서명" in result["rules_mvp"]["gates"]["criteria_packs"]["message"]
+
+
+def test_readiness_distinguishes_missing_metrics() -> None:
+    result = check_readiness(evidence={}, pack_paths=[], stage="rules-mvp")
+    assert result["rules_mvp"]["gates"]["metrics"]["status"] == "UNMEASURED"
+    assert result["rules_mvp"]["gates"]["metrics"]["message"] == "측정 지표가 없습니다."
 
 
 def test_readiness_rejects_out_of_range_rate_metrics(tmp_path: Path) -> None:
