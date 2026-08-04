@@ -6,7 +6,7 @@ import re
 from collections.abc import Iterable
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from .domain import DocumentIR, ExtractedFact
 
@@ -28,6 +28,12 @@ class DocumentFacts(BaseModel):
     evidence_version_id: str
     document_ir_hash: str
     facts: list[ExtractedFact]
+
+    @model_validator(mode="after")
+    def hashes_match_document_ir(self) -> DocumentFacts:
+        if any(fact.document_ir_hash != self.document_ir_hash for fact in self.facts):
+            raise ValueError("every fact must reference the enclosing DocumentIR hash")
+        return self
 
     def values(self, fact_type: str) -> list[ExtractedFact]:
         return [fact for fact in self.facts if fact.fact_type == fact_type]

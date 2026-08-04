@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from ksecproof.domain import ParseState
-from ksecproof.facts import extract_facts
+from ksecproof.facts import DocumentFacts, extract_facts
 from ksecproof.parsers import ParserRegistry
 from ksecproof.schema_validation import validate_schema
 from scripts.generate_benchmark_corpus import _hwpx_bytes
@@ -72,6 +72,22 @@ def test_extracted_facts_pass_runtime_json_schema() -> None:
     extracted = extract_facts(artifact.ir)
 
     validate_schema("extracted-facts-v1.schema.json", extracted.model_dump(mode="json"))
+
+
+def test_extracted_facts_reject_mixed_document_ir_hashes() -> None:
+    artifact = ParserRegistry().parse(
+        hwpx_bytes("문서 제목"), evidence_version_id=uuid4(), file_name="policy.hwpx"
+    )
+    assert artifact.ir is not None
+    extracted = extract_facts(artifact.ir)
+    extracted.facts[0].document_ir_hash = "f" * 64
+
+    try:
+        DocumentFacts.model_validate(extracted.model_dump(mode="json"))
+    except ValueError as exc:
+        assert "DocumentIR hash" in str(exc)
+    else:
+        raise AssertionError("mixed DocumentIR hashes must be rejected")
 
 
 def test_document_ir_is_deterministic_and_has_locators() -> None:
