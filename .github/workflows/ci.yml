@@ -48,3 +48,61 @@ jobs:
           test -s dist/supply-chain/SBOM.spdx.json
           test -s dist/supply-chain/licenses.json
           test -s dist/supply-chain/THIRD_PARTY_NOTICES.md
+
+  shadow-parser-rehearsal:
+    name: Shadow parser rehearsal
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install locked application dependencies
+        run: uv sync --locked --python 3.14
+      - name: Install and verify pinned rhwp artifact
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/rhwp"
+          python -m pip download --only-binary=:all: --no-deps \
+            --dest "$RUNNER_TEMP/rhwp" rhwp-python==0.8.1
+          wheel=$(find "$RUNNER_TEMP/rhwp" -name 'rhwp_python-0.8.1-*.whl' -print -quit)
+          test -n "$wheel"
+          test "$(sha256sum "$wheel" | cut -d' ' -f1)" = \
+            "76d88a6e929c4a19bb3fe11ec80739841d15f9c4f55977f32493a2f6a42dba52"
+          uv pip install --python .venv/bin/python --no-deps "$wheel"
+      - name: Install and verify pinned kordoc artifact
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/kordoc-package"
+          npm pack --silent --pack-destination "$RUNNER_TEMP" kordoc@4.5.0
+          tarball="$RUNNER_TEMP/kordoc-4.5.0.tgz"
+          test "$(sha256sum "$tarball" | cut -d' ' -f1)" = \
+            "ec47be33de2be5f1eb0cf9e7aa8380345c1b8bc778214e0b832cd4f0d3ea08df"
+          npm install --prefix "$RUNNER_TEMP/kordoc-package" \
+            --ignore-scripts --no-save "$tarball"
+      - name: Run pinned shadow benchmark rehearsal
+        shell: bash
+        env:
+          KSECPROOF_RHWP_SHADOW_COMMAND: "${{ github.workspace }}/.venv/bin/python ${{ github.workspace }}/scripts/rhwp_shadow.py"
+          KSECPROOF_RHWP_UPSTREAM_COMMIT: d9b009c83edef34172a57a1306f6f6484aaffad3
+          KSECPROOF_RHWP_ARTIFACT_SHA256: 76d88a6e929c4a19bb3fe11ec80739841d15f9c4f55977f32493a2f6a42dba52
+          KSECPROOF_PDF_SHADOW_COMMAND: "node ${{ github.workspace }}/scripts/kordoc_shadow.mjs"
+          KSECPROOF_KORDOC_PACKAGE: "${{ runner.temp }}/kordoc-package/node_modules/kordoc"
+          KSECPROOF_KORDOC_UPSTREAM_COMMIT: a48d85e186951e9c9fa6d93cde4826a5a2631a21
+          KSECPROOF_KORDOC_ARTIFACT_SHA256: ec47be33de2be5f1eb0cf9e7aa8380345c1b8bc778214e0b832cd4f0d3ea08df
+        run: |
+          uv run python scripts/generate_benchmark_corpus.py --output dist/shadow-corpus
+          uv run python scripts/benchmark_parsers.py \
+            dist/shadow-corpus \
+            --manifest dist/shadow-corpus/manifest.json \
+            --output dist/shadow-corpus/result.json
+          test "$(python -c 'import json; print(json.load(open("dist/shadow-corpus/result.json"))["overall"])')" = PASS
+      - name: Upload shadow benchmark result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadow-parser-rehearsal
+          path: dist/shadow-corpus/result.json

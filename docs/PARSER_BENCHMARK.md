@@ -29,10 +29,17 @@ for Rules MVP accuracy on institution documents.
 The current local Technical Alpha rehearsal passes all 45 records: the exact
 12/12/12/9 composition, supported-file parse gate, critical-text recall,
 table-cell F1, locator replay, three-run canonical hashes, malicious-input
-warnings, and the 120-second limit. The pinned rhwp and kordoc shadow artifacts
-were not present in this checkout, so cross-parser parity for HWP, HWPX, and
-PDF remains `UNMEASURED`; native parser gates passing does not promote the
-parser lock.
+warnings, and the 120-second limit. A separate local rehearsal also executes
+the pinned `rhwp-python 0.8.1` and `kordoc 4.5.0` shadow adapters against the
+same synthetic corpus and passes the cross-parser command path. The result is
+still Technical Alpha evidence: the checked-in parser lock remains
+`PENDING_0B_BENCHMARK` until an approved real corpus, independent license/NOTICE
+review, SBOM, vulnerability scan, and admission manifest are supplied.
+
+Continuous integration repeats the pinned shadow rehearsal on x86_64 Ubuntu.
+It verifies the wheel/npm hashes before execution and uploads the JSON result;
+this catches adapter drift without treating synthetic fixtures as Rules MVP
+accuracy evidence.
 
 For the Rules MVP 0B gate, use a human-curated manifest and an approved source
 directory for each supported format. The manifest must contain exactly 12

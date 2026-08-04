@@ -5,7 +5,7 @@
 | Stage 0A materials | `UNMEASURED` | 30+ approved non-DRM documents, rights ledger, 5–10 evidence bundles |
 | Independent experts | `UNMEASURED` | Two independent security/ISMS-P experts and double labels |
 | Criteria rights | Development-only pack, no official text | Rights basis, approval, signature, compatibility checks |
-| Parser artifacts | Synthetic 45-file gate passes locally; rhwp/kordoc shadow artifacts and real operator corpus remain pending | rhwp/kordoc benchmark, license/NOTICE review, and immutable artifact admission |
+| Parser artifacts | Synthetic 45-file gate and pinned rhwp/kordoc shadow rehearsal pass locally/CI; real operator corpus and admission evidence remain pending | rhwp/kordoc benchmark, license/NOTICE review, and immutable artifact admission |
 | Supported formats | Native HWP 5.x, HWPX XML alpha, text PDF alpha | 100% fixture parse, recall/F1/locator/silent-omission gates |
 | Criteria execution | 10 built-in rules plus 100 NIS/101 ISMS-P draft mappings; six fixture categories execute locally | Institution-approved rule semantics and independently labelled real documents |
 | Security boundary | Magic/ZIP/XML limits, encrypted UUID object keys, CSRF/auth, rootless parser profile | 기관 ClamAV/AV fail-closed, pinned OCI/egress proof |
