@@ -33,6 +33,7 @@ from .domain import (
 )
 from .frameworks import DEFAULT_FRAMEWORK_IDS
 from .safety import MAX_FILE_BYTES
+from .schema_validation import validate_schema
 from .service import KSecProofService, ServiceError
 
 
@@ -342,54 +343,51 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
         correlation_id = exc.correlation_id or getattr(
             request.state, "correlation_id", str(uuid4())
         )
-        response = JSONResponse(
-            status_code=exc.status_code,
-            content={
-                "error": {
-                    "code": exc.code,
-                    "message": str(exc),
-                    "retryable": exc.retryable,
-                    "correlation_id": correlation_id,
-                    "details": exc.details,
-                }
-            },
-        )
+        content = {
+            "error": {
+                "code": exc.code,
+                "message": str(exc),
+                "retryable": exc.retryable,
+                "correlation_id": correlation_id,
+                "details": exc.details,
+            }
+        }
+        validate_schema("api-error-v1.schema.json", content)
+        response = JSONResponse(status_code=exc.status_code, content=content)
         response.headers["X-Correlation-ID"] = correlation_id
         return response
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, _exc: RequestValidationError) -> JSONResponse:
         correlation_id = getattr(request.state, "correlation_id", str(uuid4()))
-        response = JSONResponse(
-            status_code=422,
-            content={
-                "error": {
-                    "code": "VALIDATION_ERROR",
-                    "message": "입력 형식이 올바르지 않습니다.",
-                    "retryable": False,
-                    "correlation_id": correlation_id,
-                    "details": {},
-                }
-            },
-        )
+        content = {
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "입력 형식이 올바르지 않습니다.",
+                "retryable": False,
+                "correlation_id": correlation_id,
+                "details": {},
+            }
+        }
+        validate_schema("api-error-v1.schema.json", content)
+        response = JSONResponse(status_code=422, content=content)
         response.headers["X-Correlation-ID"] = correlation_id
         return response
 
     @app.exception_handler(Exception)
     async def safe_error(request: Request, _exc: Exception) -> JSONResponse:
         correlation_id = getattr(request.state, "correlation_id", str(uuid4()))
-        response = JSONResponse(
-            status_code=500,
-            content={
-                "error": {
-                    "code": "INTERNAL_ERROR",
-                    "message": "처리 중 오류가 발생했습니다.",
-                    "retryable": True,
-                    "correlation_id": correlation_id,
-                    "details": {},
-                }
-            },
-        )
+        content = {
+            "error": {
+                "code": "INTERNAL_ERROR",
+                "message": "처리 중 오류가 발생했습니다.",
+                "retryable": True,
+                "correlation_id": correlation_id,
+                "details": {},
+            }
+        }
+        validate_schema("api-error-v1.schema.json", content)
+        response = JSONResponse(status_code=500, content=content)
         response.headers["X-Correlation-ID"] = correlation_id
         return response
 

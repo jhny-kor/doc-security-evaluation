@@ -823,13 +823,13 @@ def assess_rules(
     rule_ids: Iterable[str] | None = None,
     aggregation: dict[str, str] | None = None,
     rule_definitions: Iterable[Mapping[str, object]] | None = None,
+    control_rule_ids: Mapping[str, Iterable[str]] | None = None,
 ) -> tuple[list[ControlAssessment], list[Finding], list[EvidenceLink], list[RuleResult]]:
-    assessments: list[ControlAssessment] = []
     findings: list[Finding] = []
     links: list[EvidenceLink] = []
     results: list[RuleResult] = []
     aggregation = aggregation or {}
-    selected_rule_ids = list(rule_ids) if rule_ids is not None else list(RULES)
+    selected_rule_ids = list(dict.fromkeys(rule_ids if rule_ids is not None else RULES))
     definitions = {
         str(item.get("rule_id")): item for item in (rule_definitions or []) if item.get("rule_id")
     }
@@ -845,6 +845,7 @@ def assess_rules(
     if unknown:
         raise ValueError(f"unsupported rule ids: {', '.join(unknown)}")
     quality_rule_ids = {"R-QLT-001"}
+    result_links: dict[str, EvidenceLink | None] = {}
     for rule_id in selected_rule_ids:
         if rule_id in RULES:
             result = RULES[rule_id](context)
@@ -873,43 +874,65 @@ def assess_rules(
             result_link = _span_link(context, result.source_span_ids, rule_id)
             if result_link:
                 links.append(result_link)
-        if result.status == "PASS":
-            verdict = Verdict(aggregation.get("all_required_pass", "COMPLIANT"))
-            review_state = ReviewState.SYSTEM_PROPOSED
-            confidence = 1.0
-        elif result.status == "UNDETERMINED":
+        result_links[rule_id] = result_link
+
+    if control_rule_ids is None:
+        groups = [(rule_id, [rule_id]) for rule_id in selected_rule_ids]
+    else:
+        groups = []
+        covered: set[str] = set()
+        for control_id, rule_group in control_rule_ids.items():
+            group_ids = list(dict.fromkeys(str(rule_id) for rule_id in rule_group))
+            if not group_ids:
+                raise ValueError(f"control has no rules: {control_id}")
+            if any(rule_id not in selected_rule_ids for rule_id in group_ids):
+                raise ValueError(f"control references an unselected rule: {control_id}")
+            groups.append((str(control_id), group_ids))
+            covered.update(group_ids)
+        missing = [rule_id for rule_id in selected_rule_ids if rule_id not in covered]
+        if missing:
+            raise ValueError("rules are not bound to a control: " + ", ".join(missing))
+
+    assessments: list[ControlAssessment] = []
+    for control_id, group_ids in groups:
+        group_results = [
+            next(item for item in results if item.rule_id == rule_id) for rule_id in group_ids
+        ]
+        group_findings = [item.finding for item in group_results if item.finding]
+        group_links = [result_links[rule_id] for rule_id in group_ids if result_links[rule_id]]
+        if any(item.status == "UNDETERMINED" for item in group_results):
             verdict = Verdict(aggregation.get("quality_error", "UNDETERMINED"))
             review_state = ReviewState.MANUAL_REVIEW_REQUIRED
             confidence = 0.0
-        elif result.requirement_status == "fail":
+        elif any(item.requirement_status == "fail" for item in group_results):
             verdict = Verdict(aggregation.get("evidence_missing", "NON_COMPLIANT"))
             review_state = ReviewState.SYSTEM_PROPOSED
-            confidence = 0.9
-        else:
+            confidence = min(0.9 if item.status == "FAIL" else 1.0 for item in group_results)
+        elif any(item.status == "FAIL" for item in group_results):
             verdict = Verdict(aggregation.get("partial", "PARTIAL"))
             review_state = ReviewState.SYSTEM_PROPOSED
-            confidence = 0.7
+            confidence = min(0.7 if item.status == "FAIL" else 1.0 for item in group_results)
+        else:
+            verdict = Verdict(aggregation.get("all_required_pass", "COMPLIANT"))
+            review_state = ReviewState.SYSTEM_PROPOSED
+            confidence = 1.0
         assessment = ControlAssessment(
             run_id=context.run_id,
-            control_id=rule_id,
+            control_id=control_id,
             applicability=Applicability.APPLICABLE,
             verdict=verdict,
             review_state=review_state,
-            evidence_link_ids=[result_link.link_id] if result_link else [],
-            finding_ids=[result.finding.finding_id] if result.finding else [],
+            evidence_link_ids=[item.link_id for item in group_links],
+            finding_ids=[item.finding_id for item in group_findings],
             decision_confidence=confidence,
-            proposal_reason=result.message,
+            proposal_reason=" ".join(item.message for item in group_results),
             reason_code=(
-                result.finding.finding_type.value
-                if result.status == "UNDETERMINED" and result.finding
+                group_findings[0].finding_type.value
+                if group_findings
                 else "RULE_PASS"
-                if result.status == "PASS"
-                else result.finding.finding_type.value
-                if result.finding
-                else None
             ),
         )
-        if verdict == Verdict.PARTIAL and not result_link:
+        if verdict == Verdict.PARTIAL and not group_links:
             assessment.verdict = Verdict.UNDETERMINED
             assessment.review_state = ReviewState.MANUAL_REVIEW_REQUIRED
             assessment.decision_confidence = 0.0
@@ -917,11 +940,13 @@ def assess_rules(
             assessment.proposal_reason = (
                 "부분 실패 근거는 있으나 긍정 근거 locator가 없어 자동 집계를 보류했습니다."
             )
-        if verdict == Verdict.COMPLIANT and not result_link:
+        if verdict == Verdict.COMPLIANT and not group_links:
             assessment.verdict = Verdict.UNDETERMINED
             assessment.review_state = ReviewState.MANUAL_REVIEW_REQUIRED
             assessment.reason_code = "POSITIVE_EVIDENCE_MISSING"
             assessment.proposal_reason = "준수 제안에 필요한 긍정 근거 locator가 없습니다."
+        for link in group_links:
+            link.control_id = control_id
         assessments.append(assessment)
     quality_result = next((item for item in results if item.rule_id in quality_rule_ids), None)
     if quality_result and quality_result.status != "PASS":

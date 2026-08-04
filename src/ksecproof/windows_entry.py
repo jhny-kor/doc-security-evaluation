@@ -130,6 +130,7 @@ def configure_environment(root: Path) -> None:
     os.environ.setdefault("KSECPROOF_OBJECT_ROOT", str(root / "objects"))
     os.environ.setdefault("KSECPROOF_CRITERIA_PACK", str(packaged_criteria))
     os.environ.setdefault("KSECPROOF_SCHEMA_ROOT", str(packaged_root / "migrations"))
+    os.environ.setdefault("KSECPROOF_JSON_SCHEMA_ROOT", str(packaged_root / "schemas"))
     os.environ.setdefault("KSECPROOF_TEMPLATE_ROOT", str(packaged_root / "templates"))
     os.environ.setdefault(
         "KSECPROOF_OBJECT_KEY_B64",

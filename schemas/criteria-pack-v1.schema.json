@@ -83,10 +83,10 @@
       "type": "object",
       "required": ["all_required_pass", "evidence_missing", "partial", "quality_error"],
       "properties": {
-        "all_required_pass": {"enum": ["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED"]},
-        "evidence_missing": {"enum": ["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED"]},
-        "partial": {"enum": ["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED"]},
-        "quality_error": {"enum": ["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED"]}
+        "all_required_pass": {"const": "COMPLIANT"},
+        "evidence_missing": {"const": "NON_COMPLIANT"},
+        "partial": {"const": "PARTIAL"},
+        "quality_error": {"const": "UNDETERMINED"}
       },
       "additionalProperties": false
     },

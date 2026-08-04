@@ -341,6 +341,57 @@ def test_document_evidence_missing_terms_proposes_non_compliant() -> None:
     assert not links
 
 
+def test_multiple_rules_are_aggregated_to_one_control_assessment() -> None:
+    evidence_id = uuid4()
+    artifact = ParserRegistry().parse(
+        hwpx_bytes("접근권한 정책 판정: 준수"),
+        evidence_version_id=evidence_id,
+        file_name="policy.hwpx",
+    )
+    assert artifact.ir
+    context = RuleContext(
+        run_id=uuid4(),
+        assessment_period=AssessmentPeriod(start=date(2025, 1, 1), end=date(2025, 12, 31)),
+        evidence_versions=[],
+        artifacts={evidence_id: artifact},
+        facts={},
+    )
+    assessments, findings, links, results = assess_rules(
+        context,
+        rule_ids=["CONTROL-PASS", "CONTROL-MISSING"],
+        rule_definitions=[
+            {
+                "rule_id": "CONTROL-PASS",
+                "version": "1.0.0",
+                "operator": "document_evidence",
+                "evidence_terms": ["접근권한", "정책"],
+                "minimum_matches": 2,
+            },
+            {
+                "rule_id": "CONTROL-MISSING",
+                "version": "1.0.0",
+                "operator": "document_evidence",
+                "evidence_terms": ["없는", "증적"],
+                "minimum_matches": 2,
+            },
+        ],
+        control_rule_ids={"CONTROL-001": ["CONTROL-PASS", "CONTROL-MISSING"]},
+        aggregation={
+            "all_required_pass": "COMPLIANT",
+            "evidence_missing": "NON_COMPLIANT",
+            "partial": "PARTIAL",
+            "quality_error": "UNDETERMINED",
+        },
+    )
+
+    assert [item.rule_id for item in results] == ["CONTROL-PASS", "CONTROL-MISSING"]
+    assert len(assessments) == 1
+    assert assessments[0].control_id == "CONTROL-001"
+    assert assessments[0].verdict == Verdict.NON_COMPLIANT
+    assert links and links[0].control_id == "CONTROL-001"
+    assert findings and findings[0].rule_id == "CONTROL-MISSING"
+
+
 def test_registered_builtin_operator_can_use_a_pack_specific_rule_id() -> None:
     evidence_id = uuid4()
     artifact = ParserRegistry().parse(

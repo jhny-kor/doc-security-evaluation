@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from ksecproof.domain import ParseState
 from ksecproof.parsers import ParserRegistry
+from ksecproof.schema_validation import validate_schema
 from scripts.generate_benchmark_corpus import _hwpx_bytes
 
 from .helpers import hwpx_bytes
@@ -49,6 +50,14 @@ def test_api_error_schema_declares_safe_error_fields() -> None:
         "correlation_id",
         "details",
     }
+
+
+def test_bundled_criteria_packs_pass_runtime_json_schema() -> None:
+    root = Path(__file__).resolve().parents[1]
+    for path in sorted((root / "criteria-packs").glob("*/manifest.json")):
+        validate_schema(
+            "criteria-pack-v1.schema.json", json.loads(path.read_text(encoding="utf-8"))
+        )
 
 
 def test_document_ir_is_deterministic_and_has_locators() -> None:

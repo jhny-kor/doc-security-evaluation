@@ -60,6 +60,7 @@ from .readiness import PASS, check_readiness, load_json
 from .reporting import Signer, build_report
 from .rules import RuleContext, assess_rules
 from .safety import detect_bytes
+from .schema_validation import SchemaValidationError, validate_schema
 from .storage import MemoryStore
 
 
@@ -2246,6 +2247,14 @@ class KSecProofService:
                 "PARSER_SOURCE_BINDING_FAILED",
                 "DocumentIR이 업로드 원본과 암호학적으로 일치하지 않습니다.",
             )
+        try:
+            validate_schema("document-ir-1.1.schema.json", ir.model_dump(mode="json"))
+        except SchemaValidationError:
+            return KSecProofService._parser_failure(
+                evidence_version_id,
+                "DOCUMENT_IR_SCHEMA_INVALID",
+                "DocumentIR이 버전별 JSON Schema를 통과하지 못했습니다.",
+            )
         if any(
             not block.provenance.parser_id or not block.provenance.extraction_path
             for block in ir.blocks
@@ -2312,13 +2321,21 @@ class KSecProofService:
         rule_results = []
         try:
             for framework_id, pack in loaded_packs:
+                selected_controls = [
+                    control
+                    for control in pack.controls
+                    if not selected_control_ids
+                    or str(control.get("control_id", "")) in selected_control_ids
+                ]
+                control_rule_ids = {
+                    str(control.get("control_id", "")): [
+                        str(rule_id) for rule_id in control.get("rule_ids", [])
+                    ]
+                    for control in selected_controls
+                }
                 pack_rule_ids = list(
                     dict.fromkeys(
-                        str(rule_id)
-                        for control in pack.controls
-                        if not selected_control_ids
-                        or str(control.get("control_id", "")) in selected_control_ids
-                        for rule_id in control.get("rule_ids", [])
+                        rule_id for rule_ids in control_rule_ids.values() for rule_id in rule_ids
                     )
                 )
                 if selected_control_ids and not pack_rule_ids:
@@ -2328,6 +2345,7 @@ class KSecProofService:
                     rule_ids=pack_rule_ids,
                     aggregation=pack.aggregation,
                     rule_definitions=pack.rules,
+                    control_rule_ids=control_rule_ids,
                 )
                 for assessment in pack_assessments:
                     assessment.framework_id = framework_id
@@ -2461,6 +2479,14 @@ class KSecProofService:
         manifest.manifest_hash = canonical_hash(
             manifest.model_dump(mode="json", exclude={"manifest_hash", "signature"})
         )
+        try:
+            validate_schema("execution-manifest.schema.json", manifest.model_dump(mode="json"))
+        except SchemaValidationError as exc:
+            raise ServiceError(
+                "EXECUTION_MANIFEST_INVALID",
+                "실행 매니페스트가 버전별 JSON Schema를 통과하지 못했습니다.",
+                503,
+            ) from exc
         run.manifest = manifest
         run.finished_at = finished
         run.state = "SUCCEEDED"

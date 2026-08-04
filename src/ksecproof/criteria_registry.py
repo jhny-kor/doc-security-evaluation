@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 
 from .canonical import canonical_bytes, canonical_hash
 from .domain import CriteriaPack
+from .schema_validation import schema_errors
 
 SIGNATURE_ALGORITHM = "ed25519"
 _VERSION = re.compile(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?")
@@ -234,8 +235,11 @@ def _approval_valid(pack: Mapping[str, Any], rights: Mapping[str, Any]) -> bool:
 
 
 def _schema_errors(manifest: Mapping[str, Any]) -> list[str]:
-    """Validate the checked-in schema's structural contract without a runtime dependency."""
-    errors: list[str] = []
+    """Validate the JSON contract plus cross-reference constraints."""
+    errors = [
+        f"json-schema: {error}"
+        for error in schema_errors("criteria-pack-v1.schema.json", manifest)
+    ]
     required = {
         "pack_id",
         "version",
@@ -328,6 +332,13 @@ def _schema_errors(manifest: Mapping[str, Any]) -> list[str]:
         "quality_error",
     }:
         errors.append("schema: aggregation must define all four verdict policies")
+    elif dict(aggregation) != {
+        "all_required_pass": "COMPLIANT",
+        "evidence_missing": "NON_COMPLIANT",
+        "partial": "PARTIAL",
+        "quality_error": "UNDETERMINED",
+    }:
+        errors.append("schema: aggregation policy is not fail-closed")
     fixtures = manifest.get("fixtures")
     if not isinstance(fixtures, Mapping):
         errors.append("schema: fixtures must be an object")

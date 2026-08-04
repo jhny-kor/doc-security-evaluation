@@ -3,7 +3,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     KSECPROOF_TEMPLATE_ROOT=/app/templates \
-    KSECPROOF_SCHEMA_ROOT=/app/migrations
+    KSECPROOF_SCHEMA_ROOT=/app/migrations \
+    KSECPROOF_JSON_SCHEMA_ROOT=/app/schemas
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
