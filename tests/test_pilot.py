@@ -292,10 +292,10 @@ def test_strict_rules_mvp_readiness_requires_trusted_keys_and_artifact_hashes(
                 },
                 "records": [
                     {
-                        "path": f"fixture-{item}",
+                        "path": f"{expected_type}-{item}",
                         "expected_type": expected_type,
                         "state": "PARSED" if expected_type != "malicious" else "FAILED",
-                        "duration_ms": [1.0],
+                        "duration_ms": 1.0,
                     }
                     for expected_type, count in (
                         ("hwp", 12),
@@ -454,3 +454,81 @@ def test_strict_evidence_rejects_metrics_not_derived_from_labels(tmp_path: Path)
     )
     assert result["status"] == "FAIL"
     assert any("computed from expert_labels" in item for item in result["failures"])
+
+
+def test_strict_parser_benchmark_rejects_duplicate_paths_and_invalid_duration(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "evidence"
+    root.mkdir()
+    parser_path = root / "parser.json"
+    records = [
+        {
+            "path": "same.hwpx",
+            "expected_type": "hwpx",
+            "state": "PARSED",
+            "duration_ms": 1.0,
+        }
+        for _ in range(45)
+    ]
+    records[-1] = {
+        "path": "same.hwpx",
+        "expected_type": "malicious",
+        "state": "FAILED",
+        "duration_ms": [1.0],
+    }
+    parser_path.write_text(
+        json.dumps(
+            {
+                "benchmark": "ksecproof-parser-technical-alpha",
+                "overall": "PASS",
+                "corpus": {
+                    "file_count": 45,
+                    "composition": {"hwp": 12, "hwpx": 12, "pdf": 12, "malicious": 9},
+                    "fixture_mode": "operator-supplied",
+                },
+                "records": records,
+                "gates": {
+                    name: {"status": "PASS"}
+                    for name in (
+                        "corpus_45_files",
+                        "corpus_size_2gb",
+                        "corpus_composition",
+                        "run_time_120s",
+                        "parse_failures",
+                        "canonical_hash_3x",
+                        "locator_reverse_resolution",
+                        "critical_text_recall",
+                        "critical_silent_omission_zero",
+                        "table_cell_f1",
+                        "malicious_warning_coverage",
+                        "p95_duration",
+                    )
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    evidence = {
+        "evidence_artifacts": [
+            {
+                "artifact_id": "parser",
+                "kind": "parser_benchmark",
+                "path": parser_path.name,
+                "sha256": hashlib.sha256(parser_path.read_bytes()).hexdigest(),
+            }
+        ]
+    }
+    signing_key = Ed25519PrivateKey.generate()
+    signed = sign_manifest(evidence, signing_key, key_id="evidence-key")
+    result = verify_evidence_manifest(
+        signed,
+        root=root,
+        stage="rules-mvp",
+        trusted_public_keys={"evidence-key": signing_key.public_key()},
+        require_trusted_signature=True,
+        strict_content=True,
+    )
+    assert result["status"] == "FAIL"
+    assert any("duplicated" in item for item in result["failures"])
+    assert any("duration_ms" in item for item in result["failures"])

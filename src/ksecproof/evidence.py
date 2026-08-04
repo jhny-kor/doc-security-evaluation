@@ -33,6 +33,7 @@ REQUIRED_ARTIFACT_KINDS = {
     ),
 }
 _PARSER_COMPOSITION = {"hwp": 12, "hwpx": 12, "pdf": 12, "malicious": 9}
+_PARSER_EXPECTED_TYPES = frozenset(_PARSER_COMPOSITION)
 _PARSER_GATES = {
     "corpus_45_files",
     "corpus_size_2gb",
@@ -177,10 +178,35 @@ def _content_failures(
             )
         else:
             counts = {kind: 0 for kind in _PARSER_COMPOSITION}
+            paths: set[str] = set()
             for record in records:
-                expected_type = str(record["expected_type"])
-                if expected_type in counts:
+                path_value = record["path"]
+                if not isinstance(path_value, str) or not path_value.strip():
+                    failures.append("parser_benchmark record path must be a non-empty string")
+                elif path_value in paths:
+                    failures.append(f"parser_benchmark record path is duplicated: {path_value}")
+                else:
+                    paths.add(path_value)
+                expected_type = record["expected_type"]
+                if expected_type not in _PARSER_EXPECTED_TYPES:
+                    failures.append(
+                        f"parser_benchmark record has unsupported expected_type: {expected_type}"
+                    )
+                else:
                     counts[expected_type] += 1
+                state = record["state"]
+                if not isinstance(state, str) or not state.strip():
+                    failures.append("parser_benchmark record state must be a non-empty string")
+                duration_ms = record["duration_ms"]
+                if (
+                    isinstance(duration_ms, bool)
+                    or not isinstance(duration_ms, (int, float))
+                    or not math.isfinite(duration_ms)
+                    or duration_ms < 0
+                ):
+                    failures.append(
+                        "parser_benchmark record duration_ms must be a finite non-negative number"
+                    )
             if counts != _PARSER_COMPOSITION:
                 failures.append("parser_benchmark records do not match the declared composition")
         if (
@@ -289,6 +315,7 @@ def verify_evidence_manifest(
             "signature_valid": signature_valid,
         }
     seen_ids: set[str] = set()
+    seen_paths: set[str] = set()
     seen_kinds: set[str] = set()
     artifact_paths: dict[str, list[Path]] = {}
     checked = 0
@@ -307,6 +334,10 @@ def verify_evidence_manifest(
         if not isinstance(relative, str) or not relative or not kind:
             failures.append(f"invalid artifact metadata: {artifact_id}")
             continue
+        if relative in seen_paths:
+            failures.append(f"duplicate artifact path: {relative}")
+            continue
+        seen_paths.add(relative)
         relative_path = Path(relative)
         if relative_path.is_absolute() or any(
             part in {"", ".", ".."} for part in relative_path.parts
