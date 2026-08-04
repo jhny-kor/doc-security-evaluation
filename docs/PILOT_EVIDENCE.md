@@ -128,6 +128,11 @@ fixtures are rejected. Each per-file record must contain `path`,
 `expected_type`, `state`, and `duration_ms`.
 The 45 `path` values must be non-empty and unique; `state` must be a non-empty
 string and `duration_ms` must be a finite non-negative number.
+For every supported HWP/HWPX/PDF record, `expected` must additionally retain a
+relative `source_path`, a 64-character `source_bytes_sha256`, and a
+`source_manifest_sha256` consistent across that format. This proves the result
+came from the reviewed source corpus rather than a hand-written PASS report;
+the source files and manifests remain institution-owned evidence.
 
 Pilot operational artifacts (`security_test`, `offline_test`,
 `recovery_test`, `uat_test`) use this minimum content contract:

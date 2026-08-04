@@ -179,6 +179,8 @@ def _content_failures(
         else:
             counts = {kind: 0 for kind in _PARSER_COMPOSITION}
             paths: set[str] = set()
+            source_manifest_hashes: dict[str, set[str]] = {}
+            source_paths: set[tuple[str, str]] = set()
             for record in records:
                 path_value = record["path"]
                 if not isinstance(path_value, str) or not path_value.strip():
@@ -194,6 +196,54 @@ def _content_failures(
                     )
                 else:
                     counts[expected_type] += 1
+                    if expected_type in {"hwp", "hwpx", "pdf"}:
+                        expected = record.get("expected")
+                        if not isinstance(expected, Mapping):
+                            failures.append(
+                                "parser_benchmark supported records require source provenance"
+                            )
+                        else:
+                            manifest_hash = expected.get("source_manifest_sha256")
+                            bytes_hash = expected.get("source_bytes_sha256")
+                            source_path = expected.get("source_path")
+                            for field_name, value in (
+                                ("source_manifest_sha256", manifest_hash),
+                                ("source_bytes_sha256", bytes_hash),
+                            ):
+                                if (
+                                    not isinstance(value, str)
+                                    or len(value) != 64
+                                    or any(char not in "0123456789abcdef" for char in value)
+                                ):
+                                    failures.append(
+                                        f"parser_benchmark expected.{field_name} must be a SHA-256"
+                                    )
+                            if not isinstance(source_path, str) or not source_path.strip():
+                                failures.append(
+                                    "parser_benchmark expected.source_path must be non-empty"
+                                )
+                            else:
+                                normalized_source_path = source_path.replace("\\", "/")
+                                relative_source_path = Path(normalized_source_path)
+                                if relative_source_path.is_absolute() or any(
+                                    part in {"", ".", ".."}
+                                    for part in relative_source_path.parts
+                                ):
+                                    failures.append(
+                                        "parser_benchmark expected.source_path must be relative"
+                                    )
+                                else:
+                                    source_key = (expected_type, normalized_source_path)
+                                    if source_key in source_paths:
+                                        failures.append(
+                                            "parser_benchmark source_path is duplicated: "
+                                            f"{normalized_source_path}"
+                                        )
+                                    source_paths.add(source_key)
+                            if isinstance(manifest_hash, str) and len(manifest_hash) == 64:
+                                source_manifest_hashes.setdefault(expected_type, set()).add(
+                                    manifest_hash
+                                )
                 state = record["state"]
                 if not isinstance(state, str) or not state.strip():
                     failures.append("parser_benchmark record state must be a non-empty string")
@@ -209,6 +259,12 @@ def _content_failures(
                     )
             if counts != _PARSER_COMPOSITION:
                 failures.append("parser_benchmark records do not match the declared composition")
+            for expected_type, hashes in source_manifest_hashes.items():
+                if len(hashes) != 1:
+                    failures.append(
+                        "parser_benchmark source_manifest_sha256 must be consistent for "
+                        f"{expected_type}"
+                    )
         if (
             not isinstance(gates, Mapping)
             or not _PARSER_GATES.issubset(gates)

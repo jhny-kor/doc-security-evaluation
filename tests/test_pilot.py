@@ -306,6 +306,15 @@ def test_strict_rules_mvp_readiness_requires_trusted_keys_and_artifact_hashes(
                         "expected_type": expected_type,
                         "state": "PARSED" if expected_type != "malicious" else "FAILED",
                         "duration_ms": 1.0,
+                        "expected": (
+                            {
+                                "source_manifest_sha256": "a" * 64,
+                                "source_path": f"approved/{expected_type}-{item}",
+                                "source_bytes_sha256": "b" * 64,
+                            }
+                            if expected_type != "malicious"
+                            else {}
+                        ),
                     }
                     for expected_type, count in (
                         ("hwp", 12),
