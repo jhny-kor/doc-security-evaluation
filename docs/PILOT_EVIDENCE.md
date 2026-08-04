@@ -117,8 +117,10 @@ export KSECPROOF_TRUSTED_EVIDENCE_KEYS_JSON='{"evidence-key-01":"<base64 raw pub
 
 Strict mode also validates artifact contents; a matching SHA-256 alone is not
 enough. Generate `expert_labels` with the record contract above and generate
-`metrics` with `scripts/pilot_metrics.py`. The metrics artifact must exactly
-match the file supplied through `--metrics`. `parser_benchmark` must be the
+`metrics` with `scripts/pilot_metrics.py`. The verifier recomputes metrics from
+the signed `expert_labels` artifact and requires the result to exactly match
+both the metrics artifact and the file supplied through `--metrics`.
+`parser_benchmark` must be the
 JSON output of `scripts/benchmark_parsers.py` for an operator-supplied,
 45-file corpus with composition HWP 12 / HWPX 12 / PDF 12 / malicious 9;
 all required parser gates and `overall` must be `PASS`. Synthetic benchmark
