@@ -191,6 +191,15 @@ def test_readiness_distinguishes_missing_metrics() -> None:
     result = check_readiness(evidence={}, pack_paths=[], stage="rules-mvp")
     assert result["rules_mvp"]["gates"]["metrics"]["status"] == "UNMEASURED"
     assert result["rules_mvp"]["gates"]["metrics"]["message"] == "측정 지표가 없습니다."
+    assert result["rules_mvp"]["gates"]["criteria_packs"]["status"] == "FAIL"
+
+
+def test_metrics_are_validated_against_the_versioned_schema() -> None:
+    metrics = compute_metrics(_records())
+    metrics["verdict"]["macro_f1"] = 1.1
+    result = check_readiness(evidence={}, pack_paths=[], metrics=metrics, stage="pilot")
+    assert result["pilot"]["gates"]["metrics"]["status"] == "FAIL"
+    assert result["pilot"]["gates"]["metrics"]["schema_errors"]
 
 
 def test_readiness_rejects_out_of_range_rate_metrics(tmp_path: Path) -> None:

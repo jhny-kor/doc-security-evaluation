@@ -12,6 +12,8 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .schema_validation import validate_schema
+
 VERDICTS = ("COMPLIANT", "PARTIAL", "NON_COMPLIANT", "UNDETERMINED")
 
 
@@ -203,7 +205,7 @@ def compute_metrics(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     if any(value < 0 for value in omissions):
         raise PilotDataError("critical_silent_omissions must be non-negative integers")
 
-    return {
+    result = {
         "schema": "ksecproof-pilot-metrics-v1",
         "records": len(normalized),
         "inter_rater": {
@@ -245,3 +247,5 @@ def compute_metrics(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         },
         "security": {"external_egress_attempts": external_egress_attempts},
     }
+    validate_schema("pilot-metrics-v1.schema.json", result)
+    return result

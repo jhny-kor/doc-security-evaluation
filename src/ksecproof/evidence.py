@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .criteria_registry import verify_manifest_signature
 from .pilot import PilotDataError, compute_metrics
+from .schema_validation import SchemaValidationError, validate_schema
 
 REQUIRED_ARTIFACT_KINDS = {
     "rules-mvp": frozenset(
@@ -144,6 +145,10 @@ def _content_failures(
             return ["metrics content is not a complete ksecproof-pilot-metrics-v1 report"]
         if payload.get("schema") != "ksecproof-pilot-metrics-v1":
             return ["metrics content has an unsupported schema"]
+        try:
+            validate_schema("pilot-metrics-v1.schema.json", payload)
+        except SchemaValidationError as exc:
+            return [f"metrics content does not satisfy its JSON Schema: {exc}"]
         if expected_metrics is not None and dict(payload) != expected_metrics:
             return ["metrics artifact does not match the metrics input used for readiness"]
         return []

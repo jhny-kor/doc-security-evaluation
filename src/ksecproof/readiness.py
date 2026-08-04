@@ -10,6 +10,7 @@ from typing import Any
 
 from .criteria_registry import assess_pack, trusted_public_keys_from_env
 from .evidence import verify_evidence_manifest
+from .schema_validation import SchemaValidationError, schema_errors
 
 PASS = "PASS"
 FAIL = "FAIL"
@@ -177,6 +178,19 @@ def _metrics_gates(metrics: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _metrics_summary(metrics: dict[str, Any], *, pilot: bool) -> dict[str, Any]:
+    if metrics:
+        try:
+            errors = schema_errors("pilot-metrics-v1.schema.json", metrics)
+        except SchemaValidationError as exc:
+            return _gate("metrics", FAIL, str(exc), schema_errors=[str(exc)], metrics=[])
+        if errors:
+            return _gate(
+                "metrics",
+                FAIL,
+                "측정 지표가 JSON Schema를 통과하지 못했습니다.",
+                schema_errors=errors,
+                metrics=[],
+            )
     gates = _metrics_gates(metrics)
     selected = gates if pilot else [gates[index] for index in (0, 1, 2, 10)]
     status = _status([item["status"] for item in selected])
@@ -260,9 +274,7 @@ def check_readiness(
         str(item.get("pack_id")) for item in criteria if item.get("pack_id")
     }
     missing_pack_ids = sorted(REQUIRED_CRITERIA_PACK_IDS - known_pack_ids)
-    criteria_status = _status([item["status"] for item in criteria]) if criteria else UNMEASURED
-    if missing_pack_ids and criteria:
-        criteria_status = FAIL
+    criteria_status = FAIL if missing_pack_ids else _status([item["status"] for item in criteria])
     criteria_gate = _gate(
         "criteria_packs",
         criteria_status,
