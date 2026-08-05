@@ -11,7 +11,11 @@ Set-Location $repo
 if ($env:OS -ne "Windows_NT") {
     throw "Run this script on an internet-connected Windows x86_64 computer."
 }
-if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne "X64") {
+$architecture = $env:PROCESSOR_ARCHITEW6432
+if (-not $architecture) {
+    $architecture = $env:PROCESSOR_ARCHITECTURE
+}
+if ($architecture -notin @("AMD64", "x86_64")) {
     throw "The Windows installer must be built on an x86_64 Windows machine."
 }
 
