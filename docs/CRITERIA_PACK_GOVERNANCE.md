@@ -82,7 +82,7 @@ python scripts/criteria_pack.py verify signed.json --key public-ed25519.key
 
 ```sh
 uv run python scripts/generate_technical_alpha_packs.py \
-  --nis-pdf /path/to/nis-2026.pdf \
+  --nis-source /path/to/nis-2026.pdf-or-hwp \
   --isms-hwp "/path/to/[별표 7] 인증기준.hwp" \
   --output /tmp/criteria-packs
 uv run python scripts/criteria_pack.py sign \
@@ -95,3 +95,7 @@ uv run python scripts/criteria_pack.py sign \
 Signing writes a new manifest only to the explicit `--output` path. Verification
 returns exit status 0 only when both the signature and all governance gates
 pass.
+
+`--nis-source` accepts PDF text or a native HWP containing all 100 questions. A
+press-release HWP that does not contain the complete question table is rejected;
+it must not be used as a substitute for the official full indicator source.

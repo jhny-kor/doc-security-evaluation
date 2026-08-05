@@ -123,11 +123,8 @@ def evidence_terms(text: str) -> list[str]:
     return terms[:4] or [text[:80]]
 
 
-def parse_nis(path: Path) -> list[dict[str, str]]:
-    result = subprocess.run(
-        ["pdftotext", "-raw", str(path), "-"], capture_output=True, text=True, check=True
-    )
-    lines = [line.strip() for line in result.stdout.splitlines()]
+def _parse_nis_lines(lines: list[str]) -> list[dict[str, str]]:
+    lines = [line.strip() for line in lines]
     headers = [index for index, line in enumerate(lines) if NIS_HEADER.fullmatch(line)]
     rows: list[dict[str, str]] = []
     for position, start in enumerate(headers):
@@ -162,6 +159,21 @@ def parse_nis(path: Path) -> list[dict[str, str]]:
     if len(rows) != 100 or len({row["question_id"] for row in rows}) != 100:
         raise ValueError(f"expected 100 NIS questions, got {len(rows)}")
     return rows
+
+
+def parse_nis(path: Path) -> list[dict[str, str]]:
+    """Parse the 100-question source from PDF text or a native HWP source."""
+    if path.suffix.lower() == ".hwp":
+        artifact = HwpAdapter().parse(
+            path.read_bytes(), evidence_version_id=uuid4(), file_name=path.name
+        )
+        if artifact.ir is None or artifact.state.value != "PARSED":
+            raise ValueError(f"could not parse NIS HWP source: {path}")
+        return _parse_nis_lines(artifact.ir.source_text().splitlines())
+    result = subprocess.run(
+        ["pdftotext", "-raw", str(path), "-"], capture_output=True, text=True, check=True
+    )
+    return _parse_nis_lines(result.stdout.splitlines())
 
 
 def _parse_isms_hwp(path: Path) -> list[dict[str, str]]:
@@ -378,13 +390,20 @@ def build_isms(path: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--nis-pdf", required=True, type=Path)
+    parser.add_argument(
+        "--nis-source",
+        "--nis-pdf",
+        dest="nis_source",
+        required=True,
+        type=Path,
+        help="100개 지표 원문 PDF 또는 HWP",
+    )
     isms_group = parser.add_mutually_exclusive_group(required=True)
     isms_group.add_argument("--isms-xlsx", type=Path)
     isms_group.add_argument("--isms-hwp", type=Path)
     parser.add_argument("--output", type=Path, default=Path("criteria-packs"))
     args = parser.parse_args()
-    packs = [build_nis(args.nis_pdf), build_isms(args.isms_hwp or args.isms_xlsx)]
+    packs = [build_nis(args.nis_source), build_isms(args.isms_hwp or args.isms_xlsx)]
     for pack in packs:
         destination = args.output / pack["pack_id"] / "manifest.json"
         destination.parent.mkdir(parents=True, exist_ok=True)
