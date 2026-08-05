@@ -639,14 +639,25 @@ class CriteriaPackRegistry:
         )
 
     def activate(
-        self, pack_id: str, version: str, *, development: bool = False
+        self,
+        pack_id: str,
+        version: str,
+        *,
+        development: bool = False,
+        trusted_public_keys: Mapping[str, Ed25519PublicKey] | None = None,
+        require_trusted_signature: bool = False,
     ) -> GovernanceStatus:
         key = f"{pack_id}@{version}"
         if key not in self.packs:
             raise CriteriaRegistryError(f"pack is not registered: {key}")
         if key in self.retired:
             raise CriteriaRegistryError(f"retired criteria pack cannot be activated: {key}")
-        result = assess_pack(self.packs[key], development=development)
+        result = assess_pack(
+            self.packs[key],
+            development=development,
+            trusted_public_keys=trusted_public_keys,
+            require_trusted_signature=require_trusted_signature,
+        )
         if not result.activation_allowed:
             raise CriteriaRegistryError("pack cannot be activated: " + "; ".join(result.errors))
         self.active_keys.add(key)

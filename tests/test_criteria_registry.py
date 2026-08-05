@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from ksecproof.criteria import load_criteria_pack
 from ksecproof.criteria_registry import (
     CriteriaPackRegistry,
+    CriteriaRegistryError,
     assess_pack,
     sign_manifest,
     verify_manifest_signature,
@@ -222,6 +223,19 @@ def test_strict_pack_verification_rejects_self_declared_key() -> None:
 
     assert not status.activation_allowed
     assert any("trusted" in error for error in status.errors)
+
+
+def test_strict_activation_rejects_self_declared_key() -> None:
+    signed = sign_manifest(_approved_pack(), Ed25519PrivateKey.generate(), key_id="untrusted")
+    registry = CriteriaPackRegistry()
+    registry.register(signed)
+
+    with pytest.raises(CriteriaRegistryError):
+        registry.activate(
+            signed["pack_id"],
+            signed["version"],
+            require_trusted_signature=True,
+        )
 
 
 def test_official_approved_pack_requires_expert_rule_quality_profile() -> None:

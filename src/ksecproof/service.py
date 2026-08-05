@@ -192,7 +192,14 @@ class KSecProofService:
                 key = f"{manifest.get('pack_id', '')}@{manifest.get('version', '')}"
                 if key not in self.store.criteria_packs:
                     self.criteria_registry.register(
-                        manifest, development=not production_environment
+                        manifest,
+                        development=not production_environment,
+                        trusted_public_keys=(
+                            trusted_public_keys_from_env("KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON")
+                            if production_environment
+                            else None
+                        ),
+                        require_trusted_signature=production_environment,
                     )
                 if key in self.store.criteria_packs:
                     self.store.criteria_pack_lifecycle.setdefault(key, "REGISTERED")
@@ -299,7 +306,7 @@ class KSecProofService:
                 ),
                 require_trusted_signature=production,
             )
-        except CriteriaRegistryError as exc:
+        except (CriteriaRegistryError, ValueError) as exc:
             raise self._criteria_error(exc) from exc
         self.store.audit.append(
             "CRITERIA_PACK_IMPORTED",
@@ -351,8 +358,14 @@ class KSecProofService:
                 pack_id,
                 version,
                 development=not production,
+                trusted_public_keys=(
+                    trusted_public_keys_from_env("KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON")
+                    if production
+                    else None
+                ),
+                require_trusted_signature=production,
             )
-        except CriteriaRegistryError as exc:
+        except (CriteriaRegistryError, ValueError) as exc:
             raise self._criteria_error(exc) from exc
         self.store.criteria_pack_active_keys = set(self.criteria_registry.active_keys)
         self.store.criteria_pack_active = self.criteria_registry.active
@@ -1713,15 +1726,59 @@ class KSecProofService:
         return packs
 
     def _assert_criteria_executable(self, project: Project) -> None:
-        blocked = {
-            key: self.store.criteria_pack_lifecycle.get(key, "REGISTERED")
-            for key in project.criteria_pack_versions
-            if self.store.criteria_pack_lifecycle.get(key) in {"REVOKED", "ARCHIVED"}
-        }
+        production = os.getenv("KSECPROOF_ENV", "development") == "production"
+        try:
+            trusted = (
+                trusted_public_keys_from_env("KSECPROOF_TRUSTED_CRITERIA_KEYS_JSON")
+                if production
+                else None
+            )
+        except (TypeError, ValueError) as exc:
+            raise ServiceError(
+                "CRITERIA_NOT_EXECUTABLE",
+                "기준팩 신뢰키 구성을 확인할 수 없어 실행할 수 없습니다.",
+                503,
+                details={"governance_errors": [str(exc)]},
+            ) from exc
+
+        blocked: dict[str, Any] = {}
+        for key in project.criteria_pack_versions:
+            lifecycle_state = self.store.criteria_pack_lifecycle.get(key, "REGISTERED")
+            pack_id, separator, version = key.rpartition("@")
+            if not separator or not pack_id or not version:
+                blocked[key] = {
+                    "lifecycle_state": lifecycle_state,
+                    "governance_errors": ["criteria pack key is invalid"],
+                }
+                continue
+            if self.criteria_registry.is_retired(pack_id, version):
+                lifecycle_state = "RETIRED"
+            if lifecycle_state in {"RETIRED", "REVOKED", "ARCHIVED"}:
+                blocked[key] = {"lifecycle_state": lifecycle_state}
+                continue
+            try:
+                status = self.criteria_registry.status(
+                    pack_id,
+                    version,
+                    development=not production,
+                    trusted_public_keys=trusted,
+                    require_trusted_signature=production,
+                )
+            except CriteriaRegistryError as exc:
+                blocked[key] = {
+                    "lifecycle_state": lifecycle_state,
+                    "governance_errors": [str(exc)],
+                }
+                continue
+            if not status.activation_allowed:
+                blocked[key] = {
+                    "lifecycle_state": lifecycle_state,
+                    "governance_errors": list(status.errors),
+                }
         if blocked:
             raise ServiceError(
                 "CRITERIA_NOT_EXECUTABLE",
-                "철회·보관된 기준팩이 포함된 프로젝트는 실행할 수 없습니다.",
+                "현재 실행할 수 없는 기준팩이 포함된 프로젝트는 실행할 수 없습니다.",
                 409,
                 details={"criteria_pack_lifecycle": blocked},
             )

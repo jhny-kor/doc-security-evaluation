@@ -345,6 +345,16 @@ def test_criteria_pack_lifecycle_is_registered_and_immutable(tmp_path: Path) -> 
     assert activated.status_code == 200
     assert activated.json()["active"] is True
     assert activated.json()["lifecycle_state"] == "ACTIVE"
+    project = client.post(
+        "/api/v1/projects",
+        headers={"X-KSecProof-User": "owner"},
+        json={
+            "name": "retired-pack-run",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+    assert project.status_code == 201, project.text
     retired = client.post(
         "/api/v1/criteria-packs/org.ksecproof.dev-document-control/retire?version=0.1.0",
         headers=headers,
@@ -352,6 +362,12 @@ def test_criteria_pack_lifecycle_is_registered_and_immutable(tmp_path: Path) -> 
     assert retired.status_code == 200
     assert retired.json()["active"] is False
     assert retired.json()["lifecycle_state"] == "RETIRED"
+    blocked_run = client.post(
+        f"/api/v1/projects/{project.json()['project_id']}/runs",
+        headers={"X-KSecProof-User": "owner"},
+    )
+    assert blocked_run.status_code == 409
+    assert blocked_run.json()["error"]["code"] == "CRITERIA_NOT_EXECUTABLE"
     blocked = client.post(
         "/api/v1/criteria-packs/org.ksecproof.dev-document-control/submit-review?version=0.1.0",
         headers={"X-KSecProof-User": "reviewer", "X-KSecProof-Role": "reviewer"},
@@ -368,6 +384,39 @@ def test_criteria_pack_lifecycle_is_registered_and_immutable(tmp_path: Path) -> 
     )
     assert conflict.status_code == 400
     assert conflict.json()["error"]["code"] == "CRITERIA_VERSION_IMMUTABLE"
+
+
+def test_expired_criteria_approval_blocks_new_project_run(tmp_path: Path) -> None:
+    app = create_app()
+    app.state.service.store.objects.root = tmp_path / "objects"
+    app.state.service.store.objects.root.mkdir()
+    client = TestClient(app)
+    project = client.post(
+        "/api/v1/projects",
+        headers={"X-KSecProof-User": "owner"},
+        json={
+            "name": "expired-pack-run",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+    assert project.status_code == 201, project.text
+
+    official_key = "org.ksecproof.nis-cybersecurity-2026@0.1.0"
+    app.state.service.criteria_registry.packs[official_key]["rights"]["approval"] = {
+        "status": "APPROVED",
+        "approver": "reviewer",
+        "approved_at": "2025-01-01",
+        "expires_at": "2025-12-31",
+    }
+    blocked_run = client.post(
+        f"/api/v1/projects/{project.json()['project_id']}/runs",
+        headers={"X-KSecProof-User": "owner"},
+    )
+
+    assert blocked_run.status_code == 409
+    assert blocked_run.json()["error"]["code"] == "CRITERIA_NOT_EXECUTABLE"
+    assert "approval has expired" in str(blocked_run.json()["error"]["details"])
 
 
 def test_sensitive_exports_require_review_acknowledgement_and_no_store(tmp_path: Path) -> None:
