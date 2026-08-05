@@ -6,6 +6,7 @@ import io
 import os
 import re
 import shlex
+import stat
 import struct
 import subprocess
 import tempfile
@@ -78,9 +79,16 @@ def validate_zip(data: bytes, *, expected_hwpx: bool = False, nesting: int = 0) 
         infos = archive.infolist()
         if len(infos) > MAX_ZIP_ENTRIES:
             raise IngestError("ZIP_ENTRY_LIMIT", "ZIP 항목 수 한도를 초과했습니다.")
+        seen_names: set[str] = set()
         for info in infos:
+            if info.filename in seen_names:
+                raise IngestError("DUPLICATE_ZIP_ENTRY", "ZIP 중복 항목은 허용되지 않습니다.")
+            seen_names.add(info.filename)
             if not _safe_zip_name(info.filename):
                 raise IngestError("PATH_TRAVERSAL", "ZIP 경로가 안전하지 않습니다.")
+            mode = (info.external_attr >> 16) & 0o170000
+            if stat.S_ISLNK(mode):
+                raise IngestError("ZIP_SYMLINK", "ZIP 심볼릭 링크 항목은 허용되지 않습니다.")
             if info.file_size > MAX_ZIP_UNCOMPRESSED_BYTES:
                 raise IngestError("ZIP_ENTRY_LIMIT", "ZIP 항목 비압축 크기가 너무 큽니다.")
             if info.compress_size and info.file_size / info.compress_size > MAX_COMPRESSION_RATIO:

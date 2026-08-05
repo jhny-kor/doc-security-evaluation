@@ -23,11 +23,14 @@ class ParserIPCError(RuntimeError):
 
 def _directories(root: str | Path) -> tuple[Path, Path, Path]:
     base = Path(root)
+    base.mkdir(parents=True, exist_ok=True)
+    base.chmod(0o700)
     requests = base / "requests"
     processing = base / "processing"
     responses = base / "responses"
     for directory in (requests, processing, responses):
         directory.mkdir(parents=True, exist_ok=True)
+        directory.chmod(0o700)
     return requests, processing, responses
 
 

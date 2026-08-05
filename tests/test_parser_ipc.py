@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import base64
+import os
+import stat
 import threading
 import time
 from uuid import uuid4
 
 from ksecproof.canonical import sha256_bytes
-from ksecproof.parser_ipc import process_one, submit_parse
+from ksecproof.parser_ipc import _directories, process_one, submit_parse
 from ksecproof.storage import ObjectStore
 
 from .helpers import hwpx_bytes
@@ -44,3 +46,11 @@ def test_isolated_parser_queue_round_trip(tmp_path, monkeypatch) -> None:
 
     assert artifact.state.value == "PARSED"
     assert artifact.evidence_version_id == evidence_version_id
+
+
+def test_parser_queue_directories_are_private(tmp_path) -> None:
+    root = tmp_path / "queue"
+    directories = _directories(root)
+    if os.name != "nt":
+        assert stat.S_IMODE(root.stat().st_mode) == 0o700
+        assert all(stat.S_IMODE(path.stat().st_mode) == 0o700 for path in directories)

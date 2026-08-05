@@ -179,6 +179,13 @@ def render_pdf(html_content: str, lines: list[str]) -> bytes:
                 chromium,
                 "--headless",
                 "--disable-gpu",
+                "--disable-extensions",
+                "--disable-background-networking",
+                "--disable-component-update",
+                "--disable-sync",
+                "--disable-default-apps",
+                "--no-first-run",
+                f"--user-data-dir={Path(directory) / 'chromium-profile'}",
                 f"--print-to-pdf={target}",
                 str(source),
             ]

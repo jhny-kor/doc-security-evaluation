@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import stat
 import zipfile
 
 import pytest
@@ -24,6 +25,28 @@ def test_zip_path_traversal_is_rejected() -> None:
         archive.writestr("../escape.xml", "<root/>")
     with pytest.raises(IngestError, match="안전하지 않습니다"):
         detect_bytes(output.getvalue())
+
+
+def test_duplicate_zip_entry_is_rejected() -> None:
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("Contents/section0.xml", "<root/>")
+        archive.writestr("Contents/section0.xml", "<root duplicate/>")
+    with pytest.raises(IngestError) as error:
+        detect_bytes(output.getvalue())
+    assert error.value.code == "DUPLICATE_ZIP_ENTRY"
+
+
+def test_zip_symlink_is_rejected() -> None:
+    output = io.BytesIO()
+    info = zipfile.ZipInfo("Contents/section0.xml")
+    info.create_system = 3
+    info.external_attr = (stat.S_IFLNK | 0o777) << 16
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr(info, "../../outside")
+    with pytest.raises(IngestError) as error:
+        detect_bytes(output.getvalue())
+    assert error.value.code == "ZIP_SYMLINK"
 
 
 def test_xml_dtd_is_rejected() -> None:

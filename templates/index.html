@@ -290,10 +290,12 @@
       const setStatus = (id, text, kind = '') => { const node = $(id); node.textContent = text; node.className = `status ${kind}`; };
       const formatBytes = (value) => value < 1024 * 1024 ? `${Math.max(1, Math.round(value / 1024))} KB` : `${(value / 1024 / 1024).toFixed(1)} MB`;
       const element = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
+      const requestKey = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
       async function api(path, options = {}) {
         const method = (options.method || 'GET').toUpperCase();
         const headers = new Headers(options.headers || {});
+        if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !headers.has('Idempotency-Key')) headers.set('Idempotency-Key', requestKey());
         const csrf = cookie('ksecproof_csrf');
         if (csrf && !['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.set('X-CSRF-Token', decodeURIComponent(csrf));
         const response = await fetch(path, { credentials: 'same-origin', ...options, headers });
