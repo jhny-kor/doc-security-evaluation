@@ -238,6 +238,23 @@ def test_strict_activation_rejects_self_declared_key() -> None:
         )
 
 
+def test_strict_activation_accepts_configured_trusted_key() -> None:
+    key = Ed25519PrivateKey.generate()
+    signed = sign_manifest(_approved_pack(), key, key_id="trusted")
+    registry = CriteriaPackRegistry()
+    registry.register(signed)
+
+    result = registry.activate(
+        signed["pack_id"],
+        signed["version"],
+        trusted_public_keys={"trusted": key.public_key()},
+        require_trusted_signature=True,
+    )
+
+    assert result.activation_allowed
+    assert registry.is_active(signed["pack_id"], signed["version"])
+
+
 def test_official_approved_pack_requires_expert_rule_quality_profile() -> None:
     pack = _approved_pack()
     pack["rights"]["official_criteria_content"] = True
