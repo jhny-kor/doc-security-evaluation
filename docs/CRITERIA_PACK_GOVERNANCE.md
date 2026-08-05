@@ -85,6 +85,12 @@ uv run python scripts/generate_technical_alpha_packs.py \
   --nis-source /path/to/nis-2026.pdf-or-hwp \
   --isms-hwp "/path/to/[별표 7] 인증기준.hwp" \
   --output /tmp/criteria-packs
+uv run python scripts/verify_criteria_source.py \
+  --pack /tmp/criteria-packs/org.ksecproof.nis-cybersecurity-2026/manifest.json \
+  --source /path/to/nis-2026.pdf-or-hwp
+uv run python scripts/verify_criteria_source.py \
+  --pack /tmp/criteria-packs/org.ksecproof.isms-p-latest/manifest.json \
+  --source "/path/to/[별표 7] 인증기준.hwp"
 uv run python scripts/criteria_pack.py sign \
   /tmp/criteria-packs/org.ksecproof.isms-p-latest/manifest.json \
   --key /path/to/criteria-ed25519.key \
@@ -99,3 +105,6 @@ pass.
 `--nis-source` accepts PDF text or a native HWP containing all 100 questions. A
 press-release HWP that does not contain the complete question table is rejected;
 it must not be used as a substitute for the official full indicator source.
+The source verifier additionally checks SHA-256, row count, control IDs, and
+criterion names against the generated manifest. It never changes a pack or
+turns a Technical Alpha DRAFT into an approved pack.

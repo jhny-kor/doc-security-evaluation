@@ -13,7 +13,7 @@
         "title": "[별표 7] 인증기준(제23조 관련) (2026-05-12 게시)",
         "url": "https://www.isms-p.or.kr/ntcn/rcsrm/selectGnrlRcsrmList.do",
         "sha256": "b5299b64a838d8e3f468ee60c738163e8bf5bb55ac951aca134da6fa8f2c9b88",
-        "retrieved_at": "2026-08-04",
+        "retrieved_at": "2026-08-05",
         "license_notice": "공식 누리집의 공공누리 제4유형 안내 확인; 출처표시·상업적 이용금지·변경금지 조건과 기관별 반입권리 검토 필요"
       }
     ],
@@ -5223,9 +5223,9 @@
   },
   "signature": {
     "algorithm": "ed25519",
-    "key_id": "criteria-alpha-fixture-contract-2026-08-04",
-    "public_key": "IktULb9j73I0YJ0auF26dNhluX2Dz61YPkMLwBCCmY8=",
-    "value": "/ZPaE8A7Kfbt3AkjSmRnSEbXtstBajQgrCqVVSqJ2YZ27J1iMlB3OjWvzJe+BXZ3ZdR5lKqRI5lTw6hgXCBaBQ==",
-    "manifest_sha256": "d3ab872bc177b67241bbf5e5bef61d8ffea6e128a43bbf386dac60dcd1dc643a"
+    "key_id": "criteria-alpha-fixture-contract-2026-08-05",
+    "public_key": "5oZB/PuBZRm8x6TXp3V0ANtTCXc/TBJvpF4+E56fZn8=",
+    "value": "mvYdUjrnctgFYgnvjyJZvwC5Z/+gvRAwS32ZEaa+xaeyIeV64Evb1RjOwWKecEObA2BWo3Z+wvpvpdKjrKTrBg==",
+    "manifest_sha256": "b47f8ce09d5f8d6c4463228eaa33d0bc6d6f6f9f81f4c288bc1e45df67f0d877"
   }
 }

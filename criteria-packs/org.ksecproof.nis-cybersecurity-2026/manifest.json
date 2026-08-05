@@ -10,11 +10,11 @@
     "source_register": [
       {
         "source_id": "nis-2026-announcement",
-        "title": "2026년도 국가·공공기관 사이버보안 평가지표",
-        "url": "https://www.nis.go.kr/CM/1_4/view.do?seq=387",
+        "title": "2026년도 사이버보안 실태 평가지표",
+        "url": "https://www.ncsc.go.kr/ko/main/PageLink.html?token=MDEyMzQ1Njc4OWFiY2RlZrBvBnCd4cC_Aqu-HrYk1bi4IwVbci5a1FamchlW1qNssCyKZu6ZLfUXAiW9SUOAvH4D27_lndraxOrzvh9YmIvJ_eJWtU2132BbQuPrDilQ",
         "sha256": "a90fe0a927a97646283f285206e8ede65582b8e8572fb0f3476177b67e3829ce",
-        "retrieved_at": "2026-08-03",
-        "license_notice": "사용자 제공 원문 기반; 기관 반입·이용권리 확인 필요"
+        "retrieved_at": "2026-08-05",
+        "license_notice": "국가사이버안보센터 공개 원문 기반; 기관 반입·이용권리 확인 필요"
       }
     ],
     "approval": {
@@ -5550,9 +5550,9 @@
   },
   "signature": {
     "algorithm": "ed25519",
-    "key_id": "criteria-alpha-fixture-contract-2026-08-04",
-    "public_key": "BoyXUq/A7KeTPaAynDeA6OaEbCHKK0GKZA6k+iuDP2o=",
-    "value": "jBY6py4rhK0KJ5D4n16gQGlIol23jptnhrXdyjl+By9ncnKzcJlz0zj3e8oDPcxgsyIUyhO3EgRacNNDXtGHBw==",
-    "manifest_sha256": "af0ec2f406a891535e70e2a6fa9c8200a900d5b4a2d238771f1e72aabea464fb"
+    "key_id": "criteria-alpha-fixture-contract-2026-08-05",
+    "public_key": "5oZB/PuBZRm8x6TXp3V0ANtTCXc/TBJvpF4+E56fZn8=",
+    "value": "w5nz2JI3C2m99XpxgzujQoU5+B2AIrkVzV4uX5Kv2YfAbJTHpVawDHpP+Z4aLa2SDz8pf57tjbbu8imnrFZZBw==",
+    "manifest_sha256": "c5bf414e0435e9ceab62c5eab7ed865c96117aa5cca093efb6aa671e07929546"
   }
 }

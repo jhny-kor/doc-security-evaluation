@@ -18,11 +18,11 @@ _FRAMEWORKS: tuple[dict[str, Any], ...] = (
     {
         "framework_id": "nis-cybersecurity-2026",
         "display_name": "국정원 사이버보안 실태평가 2026",
-        "official_name": "2026년도 국가·공공기관 사이버보안 평가지표",
+        "official_name": "2026년도 사이버보안 실태 평가지표",
         "version_label": "2026",
         "source_name": "국가정보원 공식 발표",
-        "source_url": "https://www.nis.go.kr/CM/1_4/view.do?seq=387",
-        "source_verified_at": "2026-08-03",
+        "source_url": "https://www.ncsc.go.kr/ko/main/PageLink.html?token=MDEyMzQ1Njc4OWFiY2RlZrBvBnCd4cC_Aqu-HrYk1bi4IwVbci5a1FamchlW1qNssCyKZu6ZLfUXAiW9SUOAvH4D27_lndraxOrzvh9YmIvJ_eJWtU2132BbQuPrDilQ",
+        "source_verified_at": "2026-08-05",
         "criteria_pack_env": "KSECPROOF_NIS_2026_CRITERIA_PACK",
         "criteria_pack_id": "org.ksecproof.nis-cybersecurity-2026",
         "description": (

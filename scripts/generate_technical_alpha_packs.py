@@ -320,11 +320,11 @@ def _common_pack(
 def build_nis(path: Path) -> dict[str, Any]:
     source = {
         "source_id": "nis-2026-announcement",
-        "title": "2026년도 국가·공공기관 사이버보안 평가지표",
-        "url": "https://www.nis.go.kr/CM/1_4/view.do?seq=387",
+        "title": "2026년도 사이버보안 실태 평가지표",
+        "url": "https://www.ncsc.go.kr/ko/main/PageLink.html?token=MDEyMzQ1Njc4OWFiY2RlZrBvBnCd4cC_Aqu-HrYk1bi4IwVbci5a1FamchlW1qNssCyKZu6ZLfUXAiW9SUOAvH4D27_lndraxOrzvh9YmIvJ_eJWtU2132BbQuPrDilQ",
         "sha256": sha256(path),
         "retrieved_at": date.today().isoformat(),
-        "license_notice": "사용자 제공 원문 기반; 기관 반입·이용권리 확인 필요",
+        "license_notice": "국가사이버안보센터 공개 원문 기반; 기관 반입·이용권리 확인 필요",
     }
     controls = [
         {
