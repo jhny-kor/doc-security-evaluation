@@ -460,10 +460,10 @@ def test_sensitive_report_contains_export_warning(tmp_path) -> None:
 def test_rules_mvp_execution_requires_release_readiness(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("KSECPROOF_REPORT_STAGE", "RULES_MVP")
     client = _client(tmp_path)
-    project_id = _project(client)
+    project_id = _project(client, key="rules-mvp-project")
     response = client.post(
         f"/api/v1/projects/{project_id}/runs",
-        headers={"X-KSecProof-User": "owner"},
+        headers={"X-KSecProof-User": "owner", "Idempotency-Key": "rules-mvp-run"},
     )
 
     assert response.status_code == 503, response.text

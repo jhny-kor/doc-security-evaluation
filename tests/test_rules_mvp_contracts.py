@@ -42,6 +42,24 @@ def test_api_errors_follow_prd_contract() -> None:
     assert response.headers["X-Correlation-ID"] == error["correlation_id"]
 
 
+def test_rules_mvp_requires_idempotency_key_for_writes(monkeypatch) -> None:
+    monkeypatch.setenv("KSECPROOF_REPORT_STAGE", "RULES_MVP")
+    response = TestClient(create_app()).post(
+        "/api/v1/projects",
+        headers={"X-KSecProof-User": "owner"},
+        json={
+            "name": "missing-key",
+            "assessment_period_start": "2025-01-01",
+            "assessment_period_end": "2025-12-31",
+        },
+    )
+
+    assert response.status_code == 428
+    error = response.json()["error"]
+    assert error["code"] == "IDEMPOTENCY_KEY_REQUIRED"
+    assert error["retryable"] is False
+
+
 def test_parser_registry_and_report_revision_endpoints(tmp_path: Path) -> None:
     client = _client(tmp_path)
     headers = {"X-KSecProof-User": "owner"}

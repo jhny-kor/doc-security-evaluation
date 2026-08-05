@@ -175,6 +175,17 @@ def _no_store(response: Response) -> None:
 
 def _validate_idempotency_key(request: Request) -> None:
     key = request.headers.get("Idempotency-Key")
+    strict_stage = os.getenv("KSECPROOF_REPORT_STAGE", "TECHNICAL_ALPHA").strip().upper()
+    if (
+        not key
+        and request.method not in {"GET", "HEAD", "OPTIONS"}
+        and strict_stage in {"RULES_MVP", "PILOT"}
+    ):
+        raise ServiceError(
+            "IDEMPOTENCY_KEY_REQUIRED",
+            "Rules MVP/Pilot의 쓰기 요청에는 Idempotency-Key가 필요합니다.",
+            428,
+        )
     if key and not _IDEMPOTENCY_KEY.fullmatch(key):
         raise ServiceError(
             "INVALID_IDEMPOTENCY_KEY",

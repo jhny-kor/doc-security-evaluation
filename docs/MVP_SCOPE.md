@@ -17,6 +17,7 @@
 - 제목/유형, 시행일/기간, 승인, 버전, 표지/개정이력, 필수 증적, 수행 결과, 증적 기간, 주기 정합, 품질 게이트의 10개 결정적 규칙
 - 업로드 격리·SHA-256·magic/ZIP/XML 제한·UUID 객체키·구조화 오류
 - FastAPI 최소 API, 프로젝트 ACL 헤더, Idempotency-Key, cursor 목록, 검토 결정 append-only 모델
+  (Rules MVP/Pilot 단계의 모든 인증된 쓰기 요청은 키를 필수로 검증)
 - JSON/HTML/PDF Technical Alpha 보고서 snapshot, SHA-256, Ed25519 서명, 감사 hash chain
 - 프로젝트·실행 매니페스트·Finding 조회 API와 출시 단계명 fail-closed 검증
 - PostgreSQL 16 runtime snapshot·polling queue·assessment worker, Docker Compose
