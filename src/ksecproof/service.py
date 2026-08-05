@@ -1170,6 +1170,17 @@ class KSecProofService:
             item.evidence_version_id for item in evidence_items if item.created_at > cutoff
         ]
 
+    def _criteria_pack_versions_for_frameworks(self, framework_ids: list[str]) -> list[str]:
+        versions: list[str] = []
+        if self.criteria_pack is not None:
+            versions.append(f"{self.criteria_pack.pack_id}@{self.criteria_pack.version}")
+        versions.extend(
+            f"{self.framework_packs[framework_id].pack_id}@{self.framework_packs[framework_id].version}"
+            for framework_id in framework_ids
+            if framework_id in self.framework_packs
+        )
+        return list(dict.fromkeys(versions))
+
     def create_project(self, project: Project, actor_id: str) -> Project:
         if self.criteria_pack is None:
             raise ServiceError(
@@ -1201,14 +1212,7 @@ class KSecProofService:
         project.reviewer_user_ids = reviewers
         project.assets = list(dict.fromkeys(item.strip() for item in project.assets))
         project.framework_ids = selected
-        project.criteria_pack_versions = [
-            f"{self.criteria_pack.pack_id}@{self.criteria_pack.version}",
-            *[
-                f"{self.framework_packs[framework_id].pack_id}@{self.framework_packs[framework_id].version}"
-                for framework_id in selected
-                if framework_id in self.framework_packs
-            ],
-        ]
+        project.criteria_pack_versions = self._criteria_pack_versions_for_frameworks(selected)
         project.owner_user_id = actor_id
         self.store.add_project(project)
         for reviewer_id in project.reviewer_user_ids:
@@ -1270,6 +1274,7 @@ class KSecProofService:
             if any(framework_definition(item) is None for item in selected):
                 raise ServiceError("INVALID_FRAMEWORK", "지원하지 않는 평가 기준입니다.", 400)
             project.framework_ids = selected
+            project.criteria_pack_versions = self._criteria_pack_versions_for_frameworks(selected)
         if assets is not None:
             normalized_assets = list(dict.fromkeys(item.strip() for item in assets))
             if any(not item or len(item) > 500 for item in normalized_assets):
@@ -1742,7 +1747,27 @@ class KSecProofService:
             ) from exc
 
         blocked: dict[str, Any] = {}
-        for key in project.criteria_pack_versions:
+        expected_versions = self._criteria_pack_versions_for_frameworks(project.framework_ids)
+        if self.criteria_pack is None:
+            blocked["common-document-quality"] = {
+                "status": "NOT_CONFIGURED",
+                "governance_errors": ["common criteria pack is not loaded"],
+            }
+        for framework_id in project.framework_ids:
+            if framework_id not in self.framework_packs:
+                blocked[f"framework:{framework_id}"] = {
+                    "status": self.framework_pack_errors.get(framework_id, "NOT_CONFIGURED"),
+                    "governance_errors": ["selected framework criteria pack is not loaded"],
+                }
+        if project.criteria_pack_versions != expected_versions:
+            blocked["criteria_pack_snapshot"] = {
+                "expected": expected_versions,
+                "actual": project.criteria_pack_versions,
+                "governance_errors": [
+                    "project criteria pack snapshot does not match selected tracks"
+                ],
+            }
+        for key in expected_versions:
             lifecycle_state = self.store.criteria_pack_lifecycle.get(key, "REGISTERED")
             pack_id, separator, version = key.rpartition("@")
             if not separator or not pack_id or not version:
@@ -1778,7 +1803,7 @@ class KSecProofService:
         if blocked:
             raise ServiceError(
                 "CRITERIA_NOT_EXECUTABLE",
-                "현재 실행할 수 없는 기준팩이 포함된 프로젝트는 실행할 수 없습니다.",
+                "선택 기준팩이 누락되었거나 실행 스냅샷과 일치하지 않아 실행할 수 없습니다.",
                 409,
                 details={"criteria_pack_lifecycle": blocked},
             )
@@ -2717,6 +2742,35 @@ class KSecProofService:
             return True
         return " ".join(quote.split()) in " ".join(source_text.split())
 
+    def _assert_release_criteria_pack_bindings(self) -> None:
+        """Bind readiness's approved pack files to the packs loaded for execution."""
+        blocked: dict[str, str] = {}
+        for definition in framework_catalog():
+            framework_id = definition["framework_id"]
+            runtime_pack = self.framework_packs.get(framework_id)
+            configured_path = os.getenv(definition["criteria_pack_env"])
+            if runtime_pack is None or not configured_path:
+                blocked[framework_id] = "NOT_CONFIGURED"
+                continue
+            try:
+                configured_pack = load_criteria_pack(configured_path, development=False)
+            except Exception:
+                blocked[framework_id] = "CONFIGURATION_ERROR"
+                continue
+            if (
+                configured_pack.pack_id != runtime_pack.pack_id
+                or configured_pack.version != runtime_pack.version
+                or criteria_pack_hash(configured_pack) != criteria_pack_hash(runtime_pack)
+            ):
+                blocked[framework_id] = "RUNTIME_PACK_MISMATCH"
+        if blocked:
+            raise ServiceError(
+                "RELEASE_CRITERIA_PACK_MISMATCH",
+                "출시 readiness가 검증한 기준팩과 실행 기준팩이 일치하지 않습니다.",
+                503,
+                details={"frameworks": blocked},
+            )
+
     def report_stage(self) -> str:
         """Return the configured report stage only after its release gate passes."""
         stage = os.getenv("KSECPROOF_REPORT_STAGE", "TECHNICAL_ALPHA").strip().upper()
@@ -2760,6 +2814,7 @@ class KSecProofService:
                 "Rules MVP/Pilot 출시 게이트가 통과되지 않았습니다.",
                 503,
             )
+        self._assert_release_criteria_pack_bindings()
         return stage
 
     def create_report(

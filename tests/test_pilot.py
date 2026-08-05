@@ -9,10 +9,12 @@ from pathlib import Path
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+import ksecproof.service as service_module
 from ksecproof.criteria_registry import sign_manifest
 from ksecproof.evidence import verify_evidence_manifest
 from ksecproof.pilot import PilotDataError, compute_metrics
 from ksecproof.readiness import check_readiness
+from ksecproof.service import KSecProofService, ServiceError
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -192,6 +194,34 @@ def test_bundled_draft_pack_cannot_pass_mvp_readiness() -> None:
     assert result["status"] == "FAIL"
     assert result["rules_mvp"]["gates"]["criteria_packs"]["status"] == "FAIL"
     assert "승인·서명" in result["rules_mvp"]["gates"]["criteria_packs"]["message"]
+
+
+def test_report_stage_rejects_runtime_pack_not_release_approved(
+    tmp_path: Path, monkeypatch
+) -> None:
+    service = KSecProofService()
+    evidence_path = tmp_path / "evidence.json"
+    metrics_path = tmp_path / "metrics.json"
+    evidence_path.write_text("{}", encoding="utf-8")
+    metrics_path.write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("KSECPROOF_REPORT_STAGE", "RULES_MVP")
+    monkeypatch.setenv("KSECPROOF_RELEASE_EVIDENCE_PATH", str(evidence_path))
+    monkeypatch.setenv("KSECPROOF_RELEASE_METRICS_PATH", str(metrics_path))
+    monkeypatch.setenv("KSECPROOF_RELEASE_EVIDENCE_ROOT", str(tmp_path))
+    monkeypatch.setenv(
+        "KSECPROOF_NIS_2026_CRITERIA_PACK",
+        str(ROOT / "criteria-packs/org.ksecproof.nis-cybersecurity-2026/manifest.json"),
+    )
+    monkeypatch.setenv(
+        "KSECPROOF_ISMS_P_CRITERIA_PACK",
+        str(ROOT / "criteria-packs/org.ksecproof.isms-p-latest/manifest.json"),
+    )
+    monkeypatch.setattr(service_module, "check_readiness", lambda **_: {"status": "PASS"})
+
+    with pytest.raises(ServiceError) as error:
+        service.report_stage()
+
+    assert error.value.code == "RELEASE_CRITERIA_PACK_MISMATCH"
 
 
 def test_readiness_distinguishes_missing_metrics() -> None:

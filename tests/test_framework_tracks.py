@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from ksecproof.api import create_app
 from ksecproof.domain import Project
-from ksecproof.service import KSecProofService
+from ksecproof.service import KSecProofService, ServiceError
 
 from .helpers import hwpx_bytes
 
@@ -136,6 +136,46 @@ def test_single_track_run_keeps_other_track_out_of_scope(
     assert {item["framework_id"] for item in report_payload["json_content"]["frameworks"]} == {
         selected_id
     }
+
+
+def test_framework_update_refreshes_criteria_pack_snapshot() -> None:
+    service = KSecProofService()
+    project = service.create_project(
+        Project(
+            name="snapshot",
+            assessment_period={"start": "2025-01-01", "end": "2025-12-31"},
+        ),
+        "owner",
+    )
+
+    service.update_project(
+        project.project_id,
+        "owner",
+        framework_ids=["nis-cybersecurity-2026"],
+    )
+
+    assert project.criteria_pack_versions == [
+        "org.ksecproof.dev-document-control@0.1.0",
+        "org.ksecproof.nis-cybersecurity-2026@0.1.0",
+    ]
+
+
+def test_selected_framework_without_loaded_pack_blocks_execution() -> None:
+    service = KSecProofService()
+    service.framework_packs.pop("isms-p-latest")
+    project = service.create_project(
+        Project(
+            name="missing-pack",
+            assessment_period={"start": "2025-01-01", "end": "2025-12-31"},
+        ),
+        "owner",
+    )
+
+    with pytest.raises(ServiceError) as error:
+        service.run_project(project.project_id, "owner")
+
+    assert error.value.code == "CRITERIA_NOT_EXECUTABLE"
+    assert "framework:isms-p-latest" in error.value.details["criteria_pack_lifecycle"]
 
 
 def test_registered_track_pack_produces_only_that_track_controls(
