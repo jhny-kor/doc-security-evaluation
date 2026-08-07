@@ -83,7 +83,7 @@
       .file-meta strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .run-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: center; }
       .run-state { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
-      .framework-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: .8rem; }
+      .framework-grid { display: grid; grid-template-columns: 1fr; gap: .8rem; }
       .framework-card { padding: .95rem; border: 1px solid var(--line); border-radius: 13px; background: #fbfcff; }
       .framework-card header { display: flex; justify-content: space-between; gap: .6rem; align-items: start; }
       .framework-card p { margin: .45rem 0; color: var(--muted); font-size: .9rem; }
@@ -105,6 +105,25 @@
       .review-form button { padding: .5rem .7rem; font-size: .86rem; }
       .subpanel { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
       .empty { padding: .9rem; border-radius: 10px; color: var(--muted); background: #f6f7f9; }
+      .project-list { display: grid; gap: .5rem; margin-top: .75rem; }
+      .project-row { display: flex; justify-content: space-between; gap: .75rem; align-items: center; padding: .7rem .75rem; border: 1px solid var(--line); border-radius: 10px; background: #fcfdff; }
+      .project-row small { display: block; margin-top: .2rem; color: var(--muted); }
+      .project-row-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+      .project-compare { margin-top: .9rem; padding: .8rem; border: 1px solid var(--line); border-radius: 12px; background: #fbfcff; }
+      .project-compare h4 { margin: 0 0 .25rem; }
+      .compare-table-wrap { overflow-x: auto; margin-top: .75rem; }
+      .compare-table { width: 100%; border-collapse: collapse; min-width: 720px; font-size: .86rem; }
+      .compare-table th, .compare-table td { padding: .55rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+      .compare-table th { color: #475467; background: #f5f7fa; white-space: nowrap; }
+      .compare-table td small { display: block; margin-top: .2rem; color: var(--muted); }
+      .delta-improve { color: var(--green); font-weight: 750; }
+      .delta-regress { color: var(--red); font-weight: 750; }
+      .delta-mixed { color: var(--amber); font-weight: 750; }
+      .quality-help { margin-top: .75rem; padding: .7rem .8rem; border: 1px solid #c9dcf6; border-radius: 10px; color: #344054; background: #f7fbff; }
+      .quality-help summary { cursor: pointer; color: var(--brand-dark); font-weight: 750; }
+      .quality-help ul { margin: .55rem 0 0 1.2rem; padding: 0; }
+      .quality-help li + li { margin-top: .4rem; }
+      .resolution-hint { margin-top: .45rem !important; padding: .45rem .55rem; border-left: 3px solid #9cb8d8; color: #31547d !important; background: #f5f9ff; }
       .viewer { max-height: 32rem; overflow: auto; margin-top: .75rem; padding: .85rem; border: 1px solid #c8d7e8; border-radius: 12px; background: #f8fbff; }
       .viewer-header, .viewer-block-head { display: flex; justify-content: space-between; gap: .75rem; align-items: start; }
       .viewer-header { padding-bottom: .7rem; border-bottom: 1px solid var(--line); }
@@ -172,6 +191,7 @@
               <label>비밀번호<input id="password" type="password" autocomplete="current-password"></label>
             </div>
             <div class="actions"><button type="submit">세션 로그인</button><span id="session-status" class="status">개발 모드에서는 로그인 없이도 진행할 수 있습니다.</span></div>
+            <p class="muted">로그인은 운영 모드에서 사용자별 권한과 감사 기록을 연결합니다. operator는 프로젝트·업로드·실행, reviewer는 근거·판정 검토와 최종본, admin은 사용자·보존 정책 관리, auditor는 조회·감사 확인을 담당합니다. 개발 모드에서는 로그인 없이 local-user/operator로 진행할 수 있습니다.</p>
           </form>
           <form id="project-form">
             <div class="grid">
@@ -195,9 +215,25 @@
               <span id="project-status" class="status" aria-live="polite">프로젝트를 생성하세요.</span>
             </div>
           </form>
+          <div class="subpanel" id="saved-projects-panel">
+            <h3>저장된 프로젝트와 비교</h3>
+            <p class="muted">프로젝트·실행·판정은 현재 저장소에 보관됩니다. 로컬 개발 기본값은 메모리 저장소라 서버를 재시작하면 사라지고, Windows Technical Alpha의 SQLite 또는 PostgreSQL에서는 유지됩니다. 목록에서 프로젝트를 불러오고 두 실행 결과를 기준별로 비교할 수 있습니다.</p>
+            <div class="actions"><button type="button" id="refresh-projects-button" class="secondary">프로젝트 목록 불러오기</button><span id="projects-status" class="status" aria-live="polite">목록을 불러오는 중입니다.</span></div>
+            <div id="project-list" class="project-list"><div class="empty">저장된 프로젝트가 없습니다.</div></div>
+            <div id="project-compare" class="project-compare">
+              <h4>기준별 실행 비교</h4>
+              <p class="muted">오른쪽 프로젝트를 기준으로 준수 제안 증가·미준수 제안 감소를 개선 후보로 표시합니다. 최종 판단은 검토자가 근거와 함께 확인해야 합니다.</p>
+              <div class="grid">
+                <label>기준 프로젝트<select id="compare-left" disabled><option>프로젝트를 불러오는 중입니다.</option></select></label>
+                <label>비교 프로젝트<select id="compare-right" disabled><option>프로젝트를 불러오는 중입니다.</option></select></label>
+              </div>
+              <div class="actions"><button type="button" id="compare-button" class="secondary" disabled>기준별 비교</button><span id="compare-status" class="status" aria-live="polite">두 개 이상의 프로젝트와 성공한 실행이 필요합니다.</span></div>
+              <div id="compare-results"><div class="empty">비교할 프로젝트를 선택하세요.</div></div>
+            </div>
+          </div>
           <div class="subpanel">
             <h3>보존 정책 등록</h3>
-            <p class="muted">Rules MVP/Pilot에서는 실행 전에 프로젝트 보존 정책이 필요합니다. 정책 등록은 관리자 세션에서 수행합니다.</p>
+            <p class="muted">보존 정책은 문서 원본·메타데이터를 언제까지 보관하고 삭제 요청을 어떤 조건에서 허용할지 정하는 관리자 정책입니다. Rules MVP/Pilot에서는 실행 전에 프로젝트에 정책 ID를 연결해야 합니다. 등록은 관리자 세션에서 수행합니다.</p>
             <form id="retention-policy-form">
               <div class="grid">
                 <label>정책 ID<input id="policy-id" maxlength="100" placeholder="예: 기관-보존정책-2026" required></label>
@@ -276,6 +312,17 @@
           <div class="subpanel">
             <h3>공통 문서·증적 품질 게이트</h3>
             <p class="muted">파서 경고, 근거 위치, 문서·증적 정합성을 확인하는 개발용 검사입니다. 공식 기준 준수 결과가 아닙니다.</p>
+            <details class="quality-help" open>
+              <summary>품질게이트 해결방법</summary>
+              <ul>
+                <li><strong>이중 파서 교차검증 미완료</strong>: HWP/HWPX는 <code>KSECPROOF_RHWP_SHADOW_COMMAND</code>, 텍스트 PDF는 <code>KSECPROOF_KORDOC_PDF_SHADOW_COMMAND</code>와 <code>KSECPROOF_KORDOC_PACKAGE</code>에 승인된 두 번째 parser를 설정한 뒤 다시 실행합니다. 출력이 서로 다르면 원문·파서 경고를 대조하고 수정하거나 수동 검토로 남깁니다.</li>
+                <li><strong>OCR_REQUIRED</strong>: 현재 Technical Alpha는 스캔 PDF OCR을 수행하지 않습니다. 텍스트 레이어가 있는 PDF나 HWP/HWPX를 다시 제출하거나, 기관 승인 오프라인 OCR 처리 후 결과를 재검증해야 합니다.</li>
+                <li><strong>PARSER_WARNING·DRM_BLOCKED·FAILED</strong>: 문서 암호/DRM, 지원하지 않는 구조, 파서 ERROR/FATAL 경고를 해결하고 문서를 재업로드·재실행합니다. 실행 결과의 <em>근거 보기</em>에서 경고를 확인할 수 있습니다.</li>
+                <li><strong>INVALID_LOCATOR·INVALID_QUOTE</strong>: 원문 블록 위치를 가리키는 locator와 실제 원문에 포함된 인용문을 검토자 화면에서 다시 연결해야 합니다.</li>
+                <li><strong>MISSING_EVIDENCE·기간/수행 불일치</strong>: 정책·절차·승인·수행 결과 등 필요한 증적을 평가 기간 안에 업로드하고, 문서 버전·승인일·수행일을 확인한 뒤 재실행합니다.</li>
+                <li><strong>미측정·검토 필요</strong>: 기관 승인·서명 기준팩이 없으면 미측정으로 남습니다. 품질게이트 미통과 판정은 자동 준수로 바뀌지 않으며 reviewer/admin이 근거와 사유를 확인해야 합니다.</li>
+              </ul>
+            </details>
             <div id="common-results" class="control-list"><div class="empty">실행 결과가 여기에 표시됩니다.</div></div>
           </div>
           <div id="report-links" class="report-links"></div>
@@ -284,7 +331,7 @@
     </div>
 
     <script>
-      const state = { projectId: null, runId: null, evidenceIds: [], selectedFiles: [], frameworks: [], runState: null };
+      const state = { projectId: null, runId: null, evidenceIds: [], selectedFiles: [], frameworks: [], projects: [], runState: null };
       const $ = (id) => document.getElementById(id);
       const cookie = (name) => document.cookie.split('; ').find((item) => item.startsWith(name + '='))?.split('=').slice(1).join('=');
       const setStatus = (id, text, kind = '') => { const node = $(id); node.textContent = text; node.className = `status ${kind}`; };
@@ -365,14 +412,110 @@
         catch (error) { $('framework-options').textContent = ''; $('framework-options').append(element('div', 'empty', error.message)); }
       }
 
+      function resetResultView() {
+        const frameworks = $('framework-results'); frameworks.textContent = ''; frameworks.append(element('div', 'empty', '실행 결과를 기다리고 있습니다.'));
+        const common = $('common-results'); common.textContent = ''; common.append(element('div', 'empty', '실행 결과가 여기에 표시됩니다.'));
+        $('report-links').textContent = ''; $('events').textContent = ''; $('events').classList.add('hidden');
+      }
+
       async function showProject(project) {
         state.projectId = project.project_id;
-        document.querySelectorAll('#framework-options input').forEach((node) => { node.disabled = true; });
-        $('upload-button').disabled = state.selectedFiles.length === 0;
-        $('run-button').disabled = state.evidenceIds.length === 0;
+        state.runId = null; state.evidenceIds = []; state.selectedFiles = [];
+        document.querySelectorAll('#framework-options input').forEach((node) => {
+          node.checked = (project.framework_ids || []).includes(node.value); node.disabled = true;
+        });
+        $('evidence-count').textContent = '0개 업로드'; $('upload-button').disabled = true; $('run-button').disabled = true;
+        $('events-button').disabled = true; $('viewer').classList.add('hidden');
+        resetResultView(); renderSelectedFiles(); updateRunButtons(null); updateReportButtons();
+        setStatus('run-status', '업로드 후 실행할 수 있습니다.');
         setStep(2);
         setStatus('project-status', `프로젝트 생성 완료: ${project.name}`, 'success');
         setStatus('evidence-status', '파일을 선택해 업로드하세요. 여러 파일을 한 번에 처리할 수 있습니다.');
+      }
+
+      function projectPeriod(project) {
+        const period = project.assessment_period || {};
+        return `${period.start || '-'} ~ ${period.end || '-'}`;
+      }
+
+      function projectCreatedDate(project) { return String(project.created_at || '').slice(0, 10) || '-'; }
+
+      function renderProjectList() {
+        const root = $('project-list'); root.textContent = '';
+        if (!state.projects.length) { root.append(element('div', 'empty', '저장된 프로젝트가 없습니다.')); return; }
+        for (const project of state.projects) {
+          const row = element('div', 'project-row');
+          const meta = element('div'); meta.append(element('strong', '', project.name));
+          meta.append(element('small', '', `${project.status || '상태 없음'} · ${projectPeriod(project)} · 생성 ${projectCreatedDate(project)}`));
+          const actions = element('div', 'project-row-actions');
+          const load = element('button', 'secondary', project.project_id === state.projectId ? '현재 열림' : '불러오기');
+          load.type = 'button'; load.disabled = project.project_id === state.projectId; load.addEventListener('click', () => loadSavedProject(project.project_id));
+          actions.append(load); row.append(meta, actions); root.append(row);
+        }
+      }
+
+      function compareSelectionReady() {
+        return state.projects.length > 1 && $('compare-left').value && $('compare-right').value
+          && $('compare-left').value !== $('compare-right').value;
+      }
+
+      function updateCompareButton() {
+        const ready = compareSelectionReady(); $('compare-button').disabled = !ready;
+        if (!ready && state.projects.length < 2) setStatus('compare-status', '두 개 이상의 프로젝트가 필요합니다.');
+      }
+
+      function renderCompareSelectors() {
+        const left = $('compare-left'); const right = $('compare-right');
+        const previous = [left.value, right.value]; const ids = state.projects.map((item) => item.project_id);
+        for (const select of [left, right]) {
+          select.textContent = '';
+          for (const project of state.projects) {
+            const option = document.createElement('option'); option.value = project.project_id; option.textContent = project.name; select.append(option);
+          }
+          select.disabled = state.projects.length < 2;
+        }
+        if (!ids.length) {
+          for (const select of [left, right]) { const option = document.createElement('option'); option.textContent = '프로젝트를 불러오세요.'; select.append(option); select.disabled = true; }
+        } else {
+          left.value = ids.includes(previous[0]) ? previous[0] : (ids.includes(state.projectId) ? state.projectId : ids[0]);
+          const fallbackRight = ids.find((id) => id !== left.value) || ids[0];
+          right.value = ids.includes(previous[1]) && previous[1] !== left.value ? previous[1] : fallbackRight;
+        }
+        updateCompareButton();
+      }
+
+      async function loadProjects() {
+        try {
+          const result = await api('/api/v1/projects'); state.projects = result.items || [];
+          renderProjectList(); renderCompareSelectors();
+          setStatus('projects-status', state.projects.length ? `${state.projects.length}개 프로젝트를 불러왔습니다.` : '저장된 프로젝트가 없습니다.', state.projects.length ? 'success' : '');
+        } catch (error) {
+          state.projects = []; renderProjectList(); renderCompareSelectors(); setStatus('projects-status', error.message, 'error');
+        }
+      }
+
+      function populateProjectForm(project) {
+        $('project-name').value = project.name || '';
+        $('period-start').value = project.assessment_period?.start || '';
+        $('period-end').value = project.assessment_period?.end || '';
+        $('scope').value = project.scope_statement || '';
+        $('reviewer-id').value = (project.reviewer_user_ids || []).join(', ');
+        $('retention-policy').value = project.retention_policy_id || '';
+        $('assets').value = (project.assets || []).join(', ');
+      }
+
+      async function loadSavedProject(projectId) {
+        try {
+          const project = await api(`/api/v1/projects/${projectId}`); populateProjectForm(project); await showProject(project); await loadEvidence();
+          const summary = await api(`/api/v1/projects/${projectId}/summary`); const latest = summary.latest_run;
+          if (latest) {
+            state.runId = latest.run_id; $('events-button').disabled = false; updateRunButtons(latest.state);
+            setStatus('run-status', `저장된 최신 실행: ${latest.state} / ${latest.run_id}`, latest.state === 'SUCCEEDED' ? 'success' : ''); updateReportButtons();
+            if (latest.state === 'SUCCEEDED') await loadFrameworkResults();
+            setStep(latest.state === 'SUCCEEDED' ? 4 : 3);
+          }
+          renderProjectList(); renderCompareSelectors(); setStatus('project-status', `프로젝트를 불러왔습니다: ${project.name}`, 'success');
+        } catch (error) { setStatus('project-status', error.message, 'error'); }
       }
 
       $('login-form').addEventListener('submit', async (event) => {
@@ -383,6 +526,10 @@
         } catch (error) { setStatus('session-status', error.message, 'error'); }
       });
       $('role').addEventListener('change', updateReportButtons);
+      $('refresh-projects-button').addEventListener('click', loadProjects);
+      $('compare-left').addEventListener('change', updateCompareButton);
+      $('compare-right').addEventListener('change', updateCompareButton);
+      $('compare-button').addEventListener('click', compareProjects);
 
       $('retention-policy-form').addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -490,6 +637,94 @@
         root.append(row);
       }
 
+      function resolutionHint(item) {
+        if (!item || ['COMPLIANT', 'OUT_OF_SCOPE'].includes(item.verdict)) return '';
+        const text = `${item.reason_code || ''} ${item.proposal_reason || ''}`;
+        const code = text.toUpperCase();
+        if (text.includes('이중 파서') || code.includes('SHADOW') || code.includes('PARSER')) return '해결: 해당 형식의 승인된 shadow parser를 설정하고 다시 실행하세요. 출력 불일치가 남으면 원문·경고를 검토한 뒤 수동 검토로 처리합니다.';
+        if (code.includes('OCR')) return '해결: 텍스트 레이어가 있는 문서로 교체하거나 승인된 오프라인 OCR 결과를 준비한 뒤 다시 실행하세요.';
+        if (code.includes('LOCATOR') || code.includes('QUOTE')) return '해결: 근거 보기에서 원문 위치와 인용문을 다시 확인하고, 원문에 실제로 존재하는 locator·quote를 연결하세요.';
+        if (code.includes('MISSING_EVIDENCE') || text.includes('증적')) return '해결: 필요한 정책·절차·승인·수행 결과 증적을 평가 기간 안에 업로드하고 다시 실행하세요.';
+        if (code.includes('QUALITY_GATE')) return '해결: 공통 품질 게이트의 원인부터 해결한 뒤 다시 실행하고, 검토 필요 상태는 reviewer/admin이 근거와 사유를 확인해야 합니다.';
+        return '';
+      }
+
+      function countSummary(counts) {
+        const labels = { COMPLIANT: '준수', PARTIAL: '부분', NON_COMPLIANT: '미준수', UNDETERMINED: '검토', UNMEASURED: '미측정' };
+        const values = Object.keys(labels).filter((key) => counts?.[key]).map((key) => `${labels[key]} ${counts[key]}`);
+        return values.length ? values.join(' · ') : '판정 없음';
+      }
+
+      function comparisonDelta(left, right) {
+        if (!left || !right) return { text: '비교 불가 · 두 프로젝트 모두 성공한 실행 필요', className: '' };
+        const labels = { COMPLIANT: '준수', PARTIAL: '부분', NON_COMPLIANT: '미준수', UNDETERMINED: '검토', UNMEASURED: '미측정' };
+        const leftCounts = left.counts || {}; const rightCounts = right.counts || {};
+        const changes = Object.keys(labels).map((key) => [key, Number(rightCounts[key] || 0) - Number(leftCounts[key] || 0)])
+          .filter(([, value]) => value !== 0).map(([key, value]) => `${labels[key]} ${value > 0 ? '+' : ''}${value}`);
+        if (left.overall_verdict !== right.overall_verdict) changes.push(`종합 ${verdictLabel(left.overall_verdict)} → ${verdictLabel(right.overall_verdict)}`);
+        if (!changes.length) return { text: '변화 없음', className: '' };
+        const improved = Number(rightCounts.COMPLIANT || 0) > Number(leftCounts.COMPLIANT || 0)
+          || Number(rightCounts.NON_COMPLIANT || 0) < Number(leftCounts.NON_COMPLIANT || 0);
+        const regressed = Number(rightCounts.COMPLIANT || 0) < Number(leftCounts.COMPLIANT || 0)
+          || Number(rightCounts.NON_COMPLIANT || 0) > Number(leftCounts.NON_COMPLIANT || 0);
+        const label = improved && !regressed ? '개선 후보' : regressed && !improved ? '악화 후보' : improved || regressed ? '혼합 변화' : '판정 변화';
+        return { text: `${label} · ${changes.join(' · ')}`, className: improved && !regressed ? 'delta-improve' : regressed && !improved ? 'delta-regress' : 'delta-mixed' };
+      }
+
+      function appendComparisonResult(cell, item) {
+        if (!item) { cell.textContent = '성공한 실행 결과 없음'; return; }
+        cell.append(element('span', pillClass(item.overall_verdict), verdictLabel(item.overall_verdict)));
+        cell.append(element('small', '', countSummary(item.counts || {})));
+      }
+
+      function renderComparison(leftProject, rightProject, leftSnapshot, rightSnapshot) {
+        const root = $('compare-results'); root.textContent = '';
+        const note = element('p', 'muted', `기준: ${leftProject.name} · 비교: ${rightProject.name}`); root.append(note);
+        const table = document.createElement('table'); table.className = 'compare-table';
+        const head = document.createElement('thead'); const headRow = document.createElement('tr');
+        for (const label of ['평가 기준', '기준 프로젝트', '비교 프로젝트', '변화']) { const cell = document.createElement('th'); cell.textContent = label; headRow.append(cell); }
+        head.append(headRow); table.append(head);
+        const body = document.createElement('tbody');
+        const leftItems = new Map((leftSnapshot?.frameworks || []).map((item) => [item.framework_id, item]));
+        const rightItems = new Map((rightSnapshot?.frameworks || []).map((item) => [item.framework_id, item]));
+        const definitions = new Map(state.frameworks.map((item) => [item.framework_id, item]));
+        for (const item of [...(leftSnapshot?.frameworks || []), ...(rightSnapshot?.frameworks || []), ...state.frameworks]) definitions.set(item.framework_id, item);
+        for (const [frameworkId, definition] of definitions) {
+          const left = leftItems.get(frameworkId); const right = rightItems.get(frameworkId); const row = document.createElement('tr');
+          const name = document.createElement('td'); name.textContent = definition.display_name || frameworkId; row.append(name);
+          const leftCell = document.createElement('td'); appendComparisonResult(leftCell, left); row.append(leftCell);
+          const rightCell = document.createElement('td'); appendComparisonResult(rightCell, right); row.append(rightCell);
+          const delta = comparisonDelta(left, right); const deltaCell = element('td', delta.className, delta.text); row.append(deltaCell); body.append(row);
+        }
+        if (leftSnapshot || rightSnapshot) {
+          const left = leftSnapshot?.common_quality_gate; const right = rightSnapshot?.common_quality_gate; const row = document.createElement('tr');
+          const name = document.createElement('td'); name.textContent = '공통 문서·증적 품질 게이트'; row.append(name);
+          const leftCell = document.createElement('td'); appendComparisonResult(leftCell, left); row.append(leftCell);
+          const rightCell = document.createElement('td'); appendComparisonResult(rightCell, right); row.append(rightCell);
+          const delta = comparisonDelta(left, right); row.append(element('td', delta.className, delta.text)); body.append(row);
+        }
+        table.append(body); const wrap = element('div', 'compare-table-wrap'); wrap.append(table); root.append(wrap);
+      }
+
+      async function projectSnapshot(projectId) {
+        const summary = await api(`/api/v1/projects/${projectId}/summary`); const latest = summary.latest_run;
+        if (!latest || latest.state !== 'SUCCEEDED') return { summary, results: null };
+        return { summary, results: await api(`/api/v1/projects/${projectId}/framework-results?run_id=${encodeURIComponent(latest.run_id)}`) };
+      }
+
+      async function compareProjects() {
+        if (!compareSelectionReady()) return;
+        const leftProject = state.projects.find((item) => item.project_id === $('compare-left').value);
+        const rightProject = state.projects.find((item) => item.project_id === $('compare-right').value);
+        const button = $('compare-button'); button.disabled = true; setStatus('compare-status', '두 프로젝트의 최신 실행 결과를 불러오는 중입니다.');
+        try {
+          const [left, right] = await Promise.all([projectSnapshot(leftProject.project_id), projectSnapshot(rightProject.project_id)]);
+          renderComparison(leftProject, rightProject, left.results, right.results);
+          setStatus('compare-status', '기준별 비교가 완료되었습니다.', 'success');
+        } catch (error) { setStatus('compare-status', error.message, 'error'); }
+        finally { updateCompareButton(); }
+      }
+
       function appendReviewForm(card, item, refresh) {
         if (!item.assessment_id || !['reviewer', 'admin'].includes($('role').value)) return;
         const form = element('form', 'review-form');
@@ -517,6 +752,7 @@
           title.append(heading, element('span', pillClass(item.verdict), verdictLabel(item.verdict)));
           card.append(title);
           card.append(element('p', '', `${item.applicability || 'APPLICABLE'} · ${item.review_state || 'SYSTEM_PROPOSED'} · ${item.proposal_reason || '판정 사유 없음'}`));
+          const hint = resolutionHint(item); if (hint) card.append(element('p', 'resolution-hint', hint));
           appendReviewForm(card, item, refresh); root.append(card);
         }
       }
@@ -592,7 +828,7 @@
         if (!frameworkIds.length) return setStatus('project-status', '평가 기준을 하나 이상 선택하세요.', 'error');
         try {
           const project = await api('/api/v1/projects', jsonOptions('POST', { name: $('project-name').value, assessment_period_start: $('period-start').value, assessment_period_end: $('period-end').value, scope_statement: $('scope').value, framework_ids: frameworkIds, reviewer_user_ids: $('reviewer-id').value.trim() ? [$('reviewer-id').value.trim()] : [], retention_policy_id: $('retention-policy').value.trim() || null, assets: $('assets').value.split(',').map((value) => value.trim()).filter(Boolean) }));
-          await showProject(project); await loadEvidence();
+          await showProject(project); await loadEvidence(); await loadProjects();
         } catch (error) { setStatus('project-status', error.message, 'error'); }
       });
 
@@ -653,7 +889,7 @@
       });
 
       const today = new Date(); $('period-end').value = today.toISOString().slice(0, 10); $('period-start').value = new Date(today.getTime() - 30 * 86400000).toISOString().slice(0, 10);
-      loadFrameworks(); renderSelectedFiles(); updateReportButtons(); updateRunButtons(null);
+      loadFrameworks(); loadProjects(); renderSelectedFiles(); updateReportButtons(); updateRunButtons(null);
     </script>
   </body>
 </html>
