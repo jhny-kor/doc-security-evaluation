@@ -39,6 +39,7 @@ from .domain import (
     ReportSnapshot,
     RetentionPolicy,
     ReviewDecision,
+    UploadSession,
     UserAccount,
 )
 from .facts import DocumentFacts
@@ -814,6 +815,7 @@ class PostgresStore(MemoryStore):
         for kind, values in (
             ("project", self.projects),
             ("evidence", self.evidence),
+            ("upload", self.upload_sessions),
             ("artifact", self.artifacts),
             ("fact", self.facts),
             ("run", self.runs),
@@ -940,6 +942,7 @@ class PostgresStore(MemoryStore):
         self.projects.clear()
         self.evidence.clear()
         self.evidence_by_project.clear()
+        self.upload_sessions.clear()
         self.artifacts.clear()
         self.facts.clear()
         self.runs.clear()
@@ -984,6 +987,7 @@ class PostgresStore(MemoryStore):
         models = {
             "project": Project,
             "evidence": EvidenceVersion,
+            "upload": UploadSession,
             "artifact": ParseArtifact,
             "fact": DocumentFacts,
             "run": AssessmentRun,
@@ -1009,6 +1013,8 @@ class PostgresStore(MemoryStore):
             elif kind == "evidence":
                 self.evidence[key] = value
                 self.evidence_by_project.setdefault(value.project_id, []).append(key)
+            elif kind == "upload":
+                self.upload_sessions[key] = value
             elif kind == "artifact":
                 self.artifacts[key] = value
             elif kind == "fact":

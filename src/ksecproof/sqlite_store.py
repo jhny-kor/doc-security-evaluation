@@ -24,6 +24,7 @@ from .domain import (
     ReportSnapshot,
     RetentionPolicy,
     ReviewDecision,
+    UploadSession,
     UserAccount,
 )
 from .facts import DocumentFacts
@@ -160,6 +161,7 @@ class SQLiteStore(MemoryStore):
         rows = (
             ("project", self.projects),
             ("evidence", self.evidence),
+            ("upload", self.upload_sessions),
             ("artifact", self.artifacts),
             ("fact", self.facts),
             ("run", self.runs),
@@ -288,6 +290,7 @@ class SQLiteStore(MemoryStore):
         self.projects.clear()
         self.evidence.clear()
         self.evidence_by_project.clear()
+        self.upload_sessions.clear()
         self.artifacts.clear()
         self.facts.clear()
         self.runs.clear()
@@ -336,6 +339,7 @@ class SQLiteStore(MemoryStore):
         models = {
             "project": Project,
             "evidence": EvidenceVersion,
+            "upload": UploadSession,
             "artifact": ParseArtifact,
             "fact": DocumentFacts,
             "run": AssessmentRun,
@@ -360,6 +364,8 @@ class SQLiteStore(MemoryStore):
             elif row["kind"] == "evidence":
                 self.evidence[object_id] = value
                 self.evidence_by_project.setdefault(value.project_id, []).append(object_id)
+            elif row["kind"] == "upload":
+                self.upload_sessions[object_id] = value
             elif row["kind"] == "artifact":
                 self.artifacts[object_id] = value
             elif row["kind"] == "fact":

@@ -146,7 +146,8 @@ def test_nested_zip_member_read_is_bounded(monkeypatch) -> None:
     assert error.value.code == "ZIP_NESTING_LIMIT"
 
 
-def test_scanned_pdf_is_persisted_as_ocr_required_after_run(tmp_path) -> None:
+def test_scanned_pdf_is_persisted_as_ocr_required_after_run(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KSECPROOF_OCR_ENABLED", "0")
     client = _client(tmp_path)
     project_id = _project(client)
     upload = client.post(

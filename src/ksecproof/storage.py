@@ -29,6 +29,7 @@ from .domain import (
     RetentionPolicy,
     ReviewDecision,
     ReviewState,
+    UploadSession,
     UserAccount,
 )
 
@@ -83,6 +84,15 @@ class MemoryStore:
         self.project_acl: dict[UUID, dict[str, str]] = {}
         self.evidence: dict[UUID, EvidenceVersion] = {}
         self.evidence_by_project: dict[UUID, list[UUID]] = {}
+        self.upload_sessions: dict[UUID, UploadSession] = {}
+        self.upload_root = Path(
+            os.getenv("KSECPROOF_UPLOAD_ROOT", str(self.objects.root.parent / "uploads"))
+        )
+        self.upload_root.mkdir(parents=True, exist_ok=True)
+        try:
+            self.upload_root.chmod(0o700)
+        except OSError:
+            pass
         self.artifacts: dict[UUID, ParseArtifact] = {}
         self.facts: dict[UUID, Any] = {}
         self.runs: dict[UUID, AssessmentRun] = {}

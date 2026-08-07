@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from ksecproof import parsers as parser_module
 from ksecproof.domain import Block, Locator, Provenance
+from ksecproof.ocr import OcrResult
 from ksecproof.parsers import ParserRegistry, compare_parser_outputs
 
 from .helpers import hwpx_bytes, pdf_bytes
@@ -148,3 +149,45 @@ def test_shadow_parser_uses_explicit_preload_without_inheriting_host(monkeypatch
     assert artifact.ir is not None
     assert "SHADOW_PARSER_FAILED" not in {item.code for item in artifact.warnings}
     assert captured["LD_PRELOAD"] == "approved-value"
+
+
+def test_risk_shadow_policy_records_stable_sample_skip(monkeypatch) -> None:
+    monkeypatch.delenv("KSECPROOF_RHWP_SHADOW_COMMAND", raising=False)
+    monkeypatch.setenv("KSECPROOF_SHADOW_PARSE_MODE", "risk")
+    monkeypatch.setenv("KSECPROOF_SHADOW_SAMPLE_RATE", "0")
+
+    artifact = ParserRegistry().parse(
+        hwpx_bytes("ordinary text", "ordinary text two", "ordinary text three"),
+        evidence_version_id=uuid4(),
+        file_name="ordinary.hwpx",
+    )
+
+    codes = {item.code for item in artifact.warnings}
+    assert "SHADOW_PARSER_SKIPPED" in codes
+    assert "SHADOW_PARSER_UNAVAILABLE" not in codes
+    assert artifact.ir is not None and artifact.ir.metadata["shadow"]["checked"] is False
+
+
+def test_pdf_render_crosscheck_records_sampled_pages(monkeypatch) -> None:
+    source = pdf_bytes("render anchor")
+    baseline = ParserRegistry().parse(source, evidence_version_id=uuid4(), file_name="render.pdf")
+    assert baseline.ir is not None
+
+    def fake_ocr(*_args, **kwargs):
+        assert kwargs["page_numbers"] == [1]
+        return OcrResult(
+            blocks=baseline.ir.blocks,
+            metadata={"engine": "test"},
+            low_confidence_pages=[],
+            empty_pages=[],
+            mean_confidence=1.0,
+        )
+
+    monkeypatch.setenv("KSECPROOF_RENDER_CROSSCHECK_ENABLED", "1")
+    monkeypatch.setattr(parser_module, "run_pdf_ocr", fake_ocr)
+    artifact = ParserRegistry().parse(source, evidence_version_id=uuid4(), file_name="render.pdf")
+
+    assert artifact.ir is not None
+    crosscheck = artifact.ir.metadata["render_crosscheck"]
+    assert crosscheck["checked"] is True
+    assert crosscheck["sampled_pages"] == [1]

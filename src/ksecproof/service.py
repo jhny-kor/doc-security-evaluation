@@ -42,6 +42,7 @@ from .domain import (
     RetentionPolicy,
     ReviewDecision,
     ReviewState,
+    UploadSession,
     UserAccount,
     Verdict,
     WarningSeverity,
@@ -59,7 +60,7 @@ from .parsers import ParserRegistry, canonical_ir_hash
 from .readiness import PASS, check_readiness, load_json
 from .reporting import Signer, build_report
 from .rules import RuleContext, assess_rules
-from .safety import detect_bytes
+from .safety import MAX_FILE_BYTES, detect_bytes
 from .schema_validation import SchemaValidationError, validate_schema
 from .storage import MemoryStore
 
@@ -1440,13 +1441,7 @@ class KSecProofService:
                 "동일 SHA-256 증적입니다. 명시적 버전 연결 없이 다시 반입할 수 없습니다.",
                 409,
             )
-        safe_name = file_name.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-        if (
-            not safe_name
-            or len(safe_name) > 255
-            or any(ord(char) < 32 or ord(char) == 127 for char in safe_name)
-        ):
-            raise ServiceError("INVALID_FILE_NAME", "파일명이 올바르지 않습니다.", 400)
+        safe_name = self._safe_file_name(file_name)
         if existing_versions and any(item.evidence_id != evidence_id for item in existing_versions):
             raise ServiceError(
                 "INVALID_VERSION_LINK", "중복 증적의 논리 ID가 일치하지 않습니다.", 400
@@ -1481,6 +1476,221 @@ class KSecProofService:
         self.metrics["evidence_uploads_total"] += 1
         self._flush()
         return version
+
+    @staticmethod
+    def _safe_file_name(file_name: str) -> str:
+        safe_name = file_name.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+        if (
+            not safe_name
+            or len(safe_name) > 255
+            or any(ord(char) < 32 or ord(char) == 127 for char in safe_name)
+        ):
+            raise ServiceError("INVALID_FILE_NAME", "파일명이 올바르지 않습니다.", 400)
+        return safe_name
+
+    def _upload_path(self, session: UploadSession) -> Path:
+        root = Path(self.store.upload_root).resolve()
+        path = Path(session.staging_path).resolve()
+        if path.parent != root or path.name != f"{session.upload_id}.part":
+            raise ServiceError(
+                "UPLOAD_STORAGE_INVALID", "업로드 임시 저장 경로가 올바르지 않습니다.", 503
+            )
+        return path
+
+    def start_upload(
+        self,
+        project_id: UUID,
+        actor_id: str,
+        *,
+        file_name: str,
+        evidence_type: str,
+        total_bytes: int,
+        expected_sha256: str,
+        chunk_size: int,
+        role: str = "operator",
+    ) -> UploadSession:
+        project = self.assert_access(project_id, actor_id, role=role)
+        if project.status == "ARCHIVED":
+            raise ServiceError("PROJECT_ARCHIVED", "보관된 프로젝트는 변경할 수 없습니다.", 409)
+        if total_bytes <= 0 or total_bytes > MAX_FILE_BYTES:
+            raise ServiceError("LIMIT_EXCEEDED", "파일 크기 한도를 초과했거나 비어 있습니다.", 413)
+        if chunk_size < 256 * 1024 or chunk_size > 16 * 1024 * 1024:
+            raise ServiceError("INVALID_CHUNK_SIZE", "청크 크기는 256KiB~16MiB여야 합니다.", 400)
+        if (
+            not isinstance(evidence_type, str)
+            or not evidence_type.strip()
+            or len(evidence_type) > 100
+            or any(ord(char) < 32 or ord(char) == 127 for char in evidence_type)
+        ):
+            raise ServiceError("INVALID_EVIDENCE_TYPE", "증적 유형이 올바르지 않습니다.", 400)
+        safe_name = self._safe_file_name(file_name)
+        try:
+            expected = expected_sha256.strip().lower()
+        except AttributeError as exc:
+            raise ServiceError("INVALID_SHA256", "SHA-256 값이 올바르지 않습니다.", 400) from exc
+        if len(expected) != 64 or any(char not in "0123456789abcdef" for char in expected):
+            raise ServiceError("INVALID_SHA256", "SHA-256 값이 올바르지 않습니다.", 400)
+        upload_id = uuid4()
+        path = Path(self.store.upload_root) / f"{upload_id}.part"
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            os.close(fd)
+        except OSError as exc:
+            raise ServiceError(
+                "UPLOAD_STORAGE_FAILED", "업로드 임시 파일을 만들 수 없습니다.", 503
+            ) from exc
+        session = UploadSession(
+            upload_id=upload_id,
+            project_id=project_id,
+            actor_id=actor_id,
+            file_name=safe_name,
+            evidence_type=evidence_type.strip(),
+            total_bytes=total_bytes,
+            expected_sha256=expected,
+            chunk_size=chunk_size,
+            staging_path=str(path),
+        )
+        self.store.upload_sessions[upload_id] = session
+        self.store.audit.append(
+            "EVIDENCE_UPLOAD_STARTED",
+            actor_id,
+            {"upload_id": str(upload_id), "file_name": safe_name, "total_bytes": total_bytes},
+            project_id,
+        )
+        self._flush()
+        return session
+
+    def get_upload(
+        self, upload_id: UUID, actor_id: str, *, role: str = "operator"
+    ) -> UploadSession:
+        session = self.store.upload_sessions.get(upload_id)
+        if not session:
+            raise ServiceError("NOT_FOUND", "업로드 세션을 찾을 수 없습니다.", 404)
+        self.assert_access(session.project_id, actor_id, role=role)
+        if role != "admin" and session.actor_id != actor_id:
+            raise ServiceError("FORBIDDEN", "업로드 세션 소유자만 이어서 처리할 수 있습니다.", 403)
+        return session
+
+    def write_upload_chunk(
+        self,
+        upload_id: UUID,
+        actor_id: str,
+        data: bytes,
+        *,
+        start: int,
+        end: int,
+        total: int,
+        role: str = "operator",
+    ) -> UploadSession:
+        session = self.get_upload(upload_id, actor_id, role=role)
+        if session.status not in {"UPLOADING", "COMPLETING"}:
+            raise ServiceError("UPLOAD_NOT_WRITABLE", "완료되었거나 중단된 업로드입니다.", 409)
+        expected_length = end - start + 1
+        if total != session.total_bytes or start < 0 or end < start or len(data) != expected_length:
+            raise ServiceError(
+                "UPLOAD_RANGE_INVALID", "Content-Range와 요청 본문이 일치하지 않습니다.", 400
+            )
+        if expected_length > session.chunk_size:
+            raise ServiceError("CHUNK_TOO_LARGE", "청크 크기 한도를 초과했습니다.", 413)
+        if start != session.received_bytes:
+            raise ServiceError(
+                "UPLOAD_OFFSET_CONFLICT",
+                "다음 청크 시작 위치가 현재 저장 위치와 다릅니다.",
+                409,
+                details={"next_offset": session.received_bytes},
+            )
+        path = self._upload_path(session)
+        try:
+            with path.open("r+b") as stream:
+                stream.seek(start)
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+        except OSError as exc:
+            raise ServiceError(
+                "UPLOAD_STORAGE_FAILED", "업로드 청크를 저장할 수 없습니다.", 503
+            ) from exc
+        session.received_bytes = end + 1
+        session.updated_at = utcnow()
+        self._flush()
+        return session
+
+    def complete_upload(
+        self, upload_id: UUID, actor_id: str, *, role: str = "operator"
+    ) -> tuple[UploadSession, EvidenceVersion]:
+        session = self.get_upload(upload_id, actor_id, role=role)
+        if session.status == "COMPLETED" and session.evidence_version_id:
+            version = self.store.evidence.get(session.evidence_version_id)
+            if version:
+                return session, version
+        if session.status == "ABORTED":
+            raise ServiceError("UPLOAD_ABORTED", "중단된 업로드는 완료할 수 없습니다.", 409)
+        if session.received_bytes != session.total_bytes:
+            raise ServiceError(
+                "UPLOAD_INCOMPLETE",
+                "파일 전체 청크가 아직 저장되지 않았습니다.",
+                409,
+                details={"next_offset": session.received_bytes},
+            )
+        path = self._upload_path(session)
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            raise ServiceError(
+                "UPLOAD_STORAGE_FAILED", "업로드 임시 파일을 읽을 수 없습니다.", 503
+            ) from exc
+        if len(data) != session.total_bytes or sha256_bytes(data) != session.expected_sha256:
+            session.status = "ABORTED"
+            session.updated_at = utcnow()
+            path.unlink(missing_ok=True)
+            self._flush()
+            raise ServiceError(
+                "UPLOAD_HASH_MISMATCH", "업로드 파일 SHA-256이 일치하지 않습니다.", 400
+            )
+        session.status = "COMPLETING"
+        session.updated_at = utcnow()
+        self._flush()
+        try:
+            version = self.add_evidence(
+                session.project_id,
+                actor_id,
+                session.file_name,
+                data,
+                session.evidence_type,
+                role=role,
+            )
+        except Exception:
+            session.status = "UPLOADING"
+            session.updated_at = utcnow()
+            self._flush()
+            raise
+        session.status = "COMPLETED"
+        session.evidence_version_id = version.evidence_version_id
+        session.updated_at = utcnow()
+        path.unlink(missing_ok=True)
+        self.store.audit.append(
+            "EVIDENCE_UPLOAD_COMPLETED",
+            actor_id,
+            {"upload_id": str(upload_id), "evidence_version_id": str(version.evidence_version_id)},
+            session.project_id,
+        )
+        self._flush()
+        return session, version
+
+    def abort_upload(
+        self, upload_id: UUID, actor_id: str, *, role: str = "operator"
+    ) -> UploadSession:
+        session = self.get_upload(upload_id, actor_id, role=role)
+        if session.status == "COMPLETED":
+            return session
+        self._upload_path(session).unlink(missing_ok=True)
+        session.status = "ABORTED"
+        session.updated_at = utcnow()
+        self.store.audit.append(
+            "EVIDENCE_UPLOAD_ABORTED", actor_id, {"upload_id": str(upload_id)}, session.project_id
+        )
+        self._flush()
+        return session
 
     def _assessment_project(self, assessment_id: UUID) -> Project:
         assessment = self.store.assessments.get(assessment_id)
@@ -2248,6 +2458,15 @@ class KSecProofService:
                             "KSECPROOF_PDF_SHADOW_COMMAND": os.getenv(
                                 "KSECPROOF_PDF_SHADOW_COMMAND", ""
                             ),
+                            "KSECPROOF_SHADOW_PARSE_MODE": os.getenv(
+                                "KSECPROOF_SHADOW_PARSE_MODE", "risk"
+                            ),
+                            "KSECPROOF_SHADOW_SAMPLE_RATE": os.getenv(
+                                "KSECPROOF_SHADOW_SAMPLE_RATE", "0.10"
+                            ),
+                            "KSECPROOF_RENDER_CROSSCHECK_ENABLED": os.getenv(
+                                "KSECPROOF_RENDER_CROSSCHECK_ENABLED", "0"
+                            ),
                             "KSECPROOF_KORDOC_PACKAGE": os.getenv("KSECPROOF_KORDOC_PACKAGE", ""),
                             "KSECPROOF_RHWP_UPSTREAM_COMMIT": os.getenv(
                                 "KSECPROOF_RHWP_UPSTREAM_COMMIT", ""
@@ -2260,6 +2479,27 @@ class KSecProofService:
                             ),
                             "KSECPROOF_KORDOC_ARTIFACT_SHA256": os.getenv(
                                 "KSECPROOF_KORDOC_ARTIFACT_SHA256", ""
+                            ),
+                            "KSECPROOF_OCR_ENABLED": os.getenv("KSECPROOF_OCR_ENABLED", "0"),
+                            "KSECPROOF_OCR_LANG": os.getenv("KSECPROOF_OCR_LANG", "kor+eng"),
+                            "KSECPROOF_OCR_DPI": os.getenv("KSECPROOF_OCR_DPI", "200"),
+                            "KSECPROOF_OCR_PSM": os.getenv("KSECPROOF_OCR_PSM", "3"),
+                            "KSECPROOF_OCR_TESSERACT": os.getenv("KSECPROOF_OCR_TESSERACT", ""),
+                            "KSECPROOF_OCR_PDFTOPPM": os.getenv("KSECPROOF_OCR_PDFTOPPM", ""),
+                            "KSECPROOF_OCR_TESSDATA_PREFIX": os.getenv(
+                                "KSECPROOF_OCR_TESSDATA_PREFIX", ""
+                            ),
+                            "KSECPROOF_OCR_PAGE_TIMEOUT_SECONDS": os.getenv(
+                                "KSECPROOF_OCR_PAGE_TIMEOUT_SECONDS", "30"
+                            ),
+                            "KSECPROOF_OCR_TOTAL_TIMEOUT_SECONDS": os.getenv(
+                                "KSECPROOF_OCR_TOTAL_TIMEOUT_SECONDS", "600"
+                            ),
+                            "KSECPROOF_OCR_CONFIDENCE_THRESHOLD": os.getenv(
+                                "KSECPROOF_OCR_CONFIDENCE_THRESHOLD", "0.75"
+                            ),
+                            "KSECPROOF_OCR_ENGINE_VERSION": os.getenv(
+                                "KSECPROOF_OCR_ENGINE_VERSION", ""
                             ),
                             "KSECPROOF_SHADOW_LD_PRELOAD": os.getenv(
                                 "KSECPROOF_SHADOW_LD_PRELOAD", ""

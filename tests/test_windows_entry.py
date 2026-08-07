@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import sys
 
+import ksecproof.windows_entry as windows_entry
 from ksecproof.windows_entry import FRAMEWORK_CRITERIA_PACKS, configure_environment, resource_root
 
 
@@ -51,3 +52,38 @@ def test_configure_environment_registers_bundled_framework_packs(tmp_path, monke
 
     for variable, relative_path in FRAMEWORK_CRITERIA_PACKS.items():
         assert os.environ[variable] == str(install_root / "_internal" / relative_path)
+
+
+def test_configure_environment_registers_bundled_ocr(tmp_path, monkeypatch) -> None:
+    install_root = tmp_path / "K-SecProof"
+    internal_root = install_root / "_internal"
+    criteria = internal_root / "criteria-packs/org.ksecproof.dev-document-control/manifest.json"
+    criteria.parent.mkdir(parents=True)
+    criteria.write_text("{}", encoding="utf-8")
+    ocr_root = internal_root / "runtime" / "ocr"
+    tessdata = ocr_root / "tessdata"
+    tessdata.mkdir(parents=True)
+    (ocr_root / "tesseract.exe").write_bytes(b"")
+    (ocr_root / "pdftoppm.exe").write_bytes(b"")
+    (tessdata / "kor.traineddata").write_bytes(b"")
+    (tessdata / "eng.traineddata").write_bytes(b"")
+    monkeypatch.setattr(sys, "_MEIPASS", str(install_root), raising=False)
+    monkeypatch.setattr(sys, "executable", str(install_root / "K-SecProof.exe"))
+    for variable in [
+        "KSECPROOF_OCR_ENABLED",
+        "KSECPROOF_OCR_LANG",
+        "KSECPROOF_OCR_TESSERACT",
+        "KSECPROOF_OCR_PDFTOPPM",
+        "KSECPROOF_OCR_TESSDATA_PREFIX",
+    ]:
+        monkeypatch.delenv(variable, raising=False)
+
+    fake_os = type("FakeOS", (), {"name": "nt", "environ": os.environ})
+    monkeypatch.setattr(windows_entry, "os", fake_os)
+    windows_entry._configure_bundled_ocr(internal_root)
+
+    assert os.environ["KSECPROOF_OCR_ENABLED"] == "1"
+    assert os.environ["KSECPROOF_OCR_LANG"] == "kor+eng"
+    assert os.environ["KSECPROOF_OCR_TESSERACT"] == str(ocr_root / "tesseract.exe")
+    assert os.environ["KSECPROOF_OCR_PDFTOPPM"] == str(ocr_root / "pdftoppm.exe")
+    assert os.environ["KSECPROOF_OCR_TESSDATA_PREFIX"] == str(tessdata)

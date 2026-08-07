@@ -28,6 +28,7 @@ from .domain import (
     AssessmentPeriod,
     Locator,
     Project,
+    UploadSession,
     Verdict,
     utcnow,
 )
@@ -61,6 +62,14 @@ class ProjectPatch(BaseModel):
     assets: list[str] | None = Field(default=None, max_length=500)
     data_classification: Literal["GENERAL", "INTERNAL", "SENSITIVE", "ORG_DEFINED"] | None = None
     retention_policy_id: str | None = Field(default=None, max_length=100)
+
+
+class UploadInitRequest(BaseModel):
+    file_name: str = Field(min_length=1, max_length=255)
+    evidence_type: str = Field(default="unknown", min_length=1, max_length=100)
+    total_bytes: int = Field(gt=0, le=MAX_FILE_BYTES)
+    expected_sha256: str = Field(min_length=64, max_length=64)
+    chunk_size: int = Field(default=8 * 1024 * 1024, ge=256 * 1024, le=16 * 1024 * 1024)
 
 
 class LoginRequest(BaseModel):
@@ -290,6 +299,13 @@ def _public_project(project: Project) -> dict[str, Any]:
 
 def _public_evidence(item: Any) -> dict[str, Any]:
     return item.model_dump(mode="json", exclude={"object_id"}) | {"object_id": str(item.object_id)}
+
+
+def _public_upload(item: UploadSession) -> dict[str, Any]:
+    return item.model_dump(mode="json", exclude={"actor_id", "staging_path"}) | {
+        "next_offset": item.received_bytes,
+        "complete": item.status == "COMPLETED",
+    }
 
 
 def create_app(service: KSecProofService | None = None) -> FastAPI:
@@ -883,6 +899,68 @@ def create_app(service: KSecProofService | None = None) -> FastAPI:
     async def archive_project(request: Request, project_id: UUID) -> dict[str, Any]:
         user_id, role = current(request)
         return _public_project(app.state.service.archive_project(project_id, user_id, role=role))
+
+    @app.post("/api/v1/projects/{project_id}/uploads", status_code=201)
+    async def start_upload(
+        request: Request, project_id: UUID, body: UploadInitRequest
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        return _public_upload(
+            app.state.service.start_upload(
+                project_id,
+                user_id,
+                role=role,
+                file_name=body.file_name,
+                evidence_type=body.evidence_type,
+                total_bytes=body.total_bytes,
+                expected_sha256=body.expected_sha256,
+                chunk_size=body.chunk_size,
+            )
+        )
+
+    @app.get("/api/v1/uploads/{upload_id}")
+    async def get_upload(request: Request, upload_id: UUID) -> dict[str, Any]:
+        user_id, role = current(request)
+        return _public_upload(app.state.service.get_upload(upload_id, user_id, role=role))
+
+    @app.put("/api/v1/uploads/{upload_id}")
+    async def write_upload_chunk(
+        request: Request,
+        upload_id: UUID,
+        content_range: str | None = Header(default=None, alias="Content-Range"),
+    ) -> dict[str, Any]:
+        user_id, role = current(request)
+        if not content_range:
+            raise ServiceError("UPLOAD_RANGE_REQUIRED", "Content-Range 헤더가 필요합니다.", 400)
+        match = re.fullmatch(r"bytes\s+(\d+)-(\d+)/(\d+)", content_range.strip())
+        if not match:
+            raise ServiceError(
+                "UPLOAD_RANGE_INVALID", "Content-Range 형식이 올바르지 않습니다.", 400
+            )
+        start, end, total = (int(value) for value in match.groups())
+        data = await request.body()
+        return _public_upload(
+            app.state.service.write_upload_chunk(
+                upload_id,
+                user_id,
+                data,
+                start=start,
+                end=end,
+                total=total,
+                role=role,
+            )
+        )
+
+    @app.post("/api/v1/uploads/{upload_id}/complete", status_code=201)
+    async def complete_upload(request: Request, upload_id: UUID) -> dict[str, Any]:
+        user_id, role = current(request)
+        upload, evidence = app.state.service.complete_upload(upload_id, user_id, role=role)
+        return {"upload": _public_upload(upload), "evidence": _public_evidence(evidence)}
+
+    @app.delete("/api/v1/uploads/{upload_id}")
+    async def abort_upload(request: Request, upload_id: UUID) -> dict[str, Any]:
+        user_id, role = current(request)
+        return _public_upload(app.state.service.abort_upload(upload_id, user_id, role=role))
 
     async def _upload_evidence(
         request: Request,

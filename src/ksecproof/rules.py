@@ -737,7 +737,16 @@ def rule_quality(context: RuleContext) -> RuleResult:
                 confidence_basis="PARSER_WARNING",
             )
         if any(
-            warning.code in {"SHADOW_PARSER_UNAVAILABLE", "SHADOW_PARSER_FAILED"}
+            warning.code
+            in {
+                "SHADOW_PARSER_UNAVAILABLE",
+                "SHADOW_PARSER_FAILED",
+                "OCR_DERIVED",
+                "OCR_LOW_CONFIDENCE",
+                "OCR_PAGE_EMPTY",
+                "RENDER_CROSSCHECK_UNAVAILABLE",
+                "RENDER_CROSSCHECK_DIVERGENCE",
+            }
             for warning in artifact.warnings
         ):
             return _result(
@@ -745,7 +754,18 @@ def rule_quality(context: RuleContext) -> RuleResult:
                 "R-QLT-001",
                 "UNDETERMINED",
                 "undetermined",
-                "이중 파서 교차검증이 완료되지 않았습니다.",
+                (
+                    "오프라인 OCR 결과는 원문 대조와 검토자 확인이 필요합니다."
+                    if any(warning.code == "OCR_DERIVED" for warning in artifact.warnings)
+                    else (
+                        "PDF 렌더 교차검증을 완료하지 못했습니다."
+                        if any(
+                            warning.code.startswith("RENDER_CROSSCHECK_")
+                            for warning in artifact.warnings
+                        )
+                        else "이중 파서 교차검증이 완료되지 않았습니다."
+                    )
+                ),
                 finding_type=FindingType.PARSER_WARNING,
                 confidence_basis="PARSER_WARNING",
             )

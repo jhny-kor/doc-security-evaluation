@@ -37,6 +37,8 @@ from .domain import (
     TableData,
     WarningSeverity,
 )
+from .ocr import OCR_ADAPTER_VERSION, OcrError, run_pdf_ocr
+from .ocr import enabled as ocr_enabled
 from .safety import MAX_PAGES, IngestError, detect_bytes, validate_zip
 
 HWP_SIGNATURE = b"HWP Document File"
@@ -163,6 +165,140 @@ def compare_parser_outputs(primary: list[Block], shadow: DocumentIR) -> dict[str
     }
 
 
+def compare_rendered_text(primary: list[Block], rendered: list[Block]) -> dict[str, object]:
+    primary_tokens = Counter(
+        token for block in primary for token in normalize_text(block.raw_text).split()
+    )
+    rendered_tokens = Counter(
+        token for block in rendered for token in normalize_text(block.raw_text).split()
+    )
+    total = sum(primary_tokens.values())
+    recall = sum((primary_tokens & rendered_tokens).values()) / total if total else 1.0
+    anchors = [normalize_text(block.raw_text) for block in primary if block.raw_text][:3]
+    rendered_text = normalize_text(" ".join(block.raw_text for block in rendered))
+    anchor_match = all(anchor in rendered_text for anchor in anchors)
+    return {
+        "matched": recall >= 0.85 and anchor_match,
+        "critical_text_recall": round(recall, 6),
+        "critical_anchor_match": anchor_match,
+        "primary_text_blocks": sum(bool(block.raw_text) for block in primary),
+        "rendered_text_blocks": sum(bool(block.raw_text) for block in rendered),
+    }
+
+
+def _render_sample_pages(page_count: int) -> list[int]:
+    if page_count <= 3:
+        return list(range(1, page_count + 1))
+    return [1, (page_count + 1) // 2, page_count]
+
+
+def _shadow_parse_plan(data: bytes, blocks: list[Block]) -> dict[str, object]:
+    mode = os.getenv("KSECPROOF_SHADOW_PARSE_MODE", "risk").strip().lower()
+    if mode not in {"always", "risk", "off"}:
+        mode = "risk"
+    if mode == "off":
+        return {"mode": mode, "selected": False, "high_risk": False, "reason": "disabled"}
+    text = normalize_text(" ".join(block.raw_text for block in blocks)).casefold()
+    high_risk = len(blocks) < 3 or any(
+        term in text
+        for term in (
+            "정책",
+            "절차",
+            "승인",
+            "결재",
+            "시행",
+            "버전",
+            "revision",
+            "approval",
+            "security",
+            "effective",
+        )
+    )
+    if mode == "always" or high_risk:
+        return {"mode": mode, "selected": True, "high_risk": high_risk, "reason": "high_risk"}
+    try:
+        sample_rate = min(1.0, max(0.0, float(os.getenv("KSECPROOF_SHADOW_SAMPLE_RATE", "0.10"))))
+    except ValueError:
+        sample_rate = 0.10
+    selected = int(sha256_bytes(data)[:8], 16) / 0xFFFFFFFF < sample_rate
+    return {
+        "mode": mode,
+        "selected": selected,
+        "high_risk": high_risk,
+        "sample_rate": sample_rate,
+        "reason": "sampled" if selected else "stable_sample_skip",
+    }
+
+
+def _run_shadow_check(
+    *,
+    data: bytes,
+    file_name: str,
+    evidence_version_id: UUID,
+    blocks: list[Block],
+    warnings: list[IRWarning],
+    command: str | None,
+    label: str,
+) -> dict[str, object]:
+    plan = _shadow_parse_plan(data, blocks)
+    if not plan["selected"]:
+        warnings.append(
+            IRWarning(
+                code="SHADOW_PARSER_SKIPPED",
+                severity=WarningSeverity.INFO,
+                message="위험도 정책에 따라 이번 문서의 shadow parser를 표본에서 제외했습니다.",
+                details=plan,
+                recoverable=True,
+                review_policy="NONE",
+            )
+        )
+        return {**plan, "checked": False}
+    if not command:
+        warnings.append(
+            IRWarning(
+                code="SHADOW_PARSER_UNAVAILABLE",
+                severity=WarningSeverity.WARN,
+                message=f"{label} shadow parser가 설정되지 않아 교차검증이 실행되지 않았습니다.",
+                details=plan,
+                recoverable=True,
+                review_policy="CONTROL_REVIEW",
+            )
+        )
+        return {**plan, "checked": False}
+    try:
+        shadow = _run_shadow_parser(
+            data,
+            file_name,
+            evidence_version_id=evidence_version_id,
+            command=command,
+        )
+        comparison = compare_parser_outputs(blocks, shadow)
+        if not comparison["matched"]:
+            warnings.append(
+                IRWarning(
+                    code="PARSER_OUTPUT_DIVERGENCE",
+                    severity=WarningSeverity.ERROR,
+                    message=f"{label} 주 파서와 shadow parser의 critical text anchor가 다릅니다.",
+                    details=comparison,
+                    recoverable=False,
+                    review_policy="CONTROL_REVIEW",
+                )
+            )
+        return {**plan, "checked": True, "comparison": comparison}
+    except Exception:
+        warnings.append(
+            IRWarning(
+                code="SHADOW_PARSER_FAILED",
+                severity=WarningSeverity.ERROR,
+                message=f"{label} shadow parser 실행에 실패했습니다.",
+                details=plan,
+                recoverable=True,
+                review_policy="RUN_BLOCK",
+            )
+        )
+        return {**plan, "checked": False}
+
+
 def canonical_ir_hash(ir: DocumentIR) -> str:
     payload = ir.model_dump(mode="json", exclude={"canonical_hash"})
     payload["source"].pop("ingested_at", None)
@@ -287,54 +423,16 @@ class HwpxAdapter:
                         review_policy="CONTROL_REVIEW",
                     )
                 )
-            # A second parser is a release gate; until its exact artifact is pinned,
-            # Technical Alpha records the missing shadow check instead of claiming parity.
             shadow_command = os.getenv("KSECPROOF_RHWP_SHADOW_COMMAND")
-            if not shadow_command:
-                warnings.append(
-                    IRWarning(
-                        code="SHADOW_PARSER_UNAVAILABLE",
-                        severity=WarningSeverity.WARN,
-                        message=(
-                            "rhwp shadow parser artifact가 고정되지 않아 "
-                            "교차검증이 실행되지 않았습니다."
-                        ),
-                        recoverable=True,
-                        review_policy="CONTROL_REVIEW",
-                    )
-                )
-            else:
-                try:
-                    shadow = _run_shadow_parser(
-                        data,
-                        file_name,
-                        evidence_version_id=evidence_version_id,
-                        command=shadow_command,
-                    )
-                    comparison = compare_parser_outputs(blocks, shadow)
-                    if not comparison["matched"]:
-                        warnings.append(
-                            IRWarning(
-                                code="PARSER_OUTPUT_DIVERGENCE",
-                                severity=WarningSeverity.ERROR,
-                                message=(
-                                    "주 파서와 shadow parser의 critical text anchor가 다릅니다."
-                                ),
-                                details=comparison,
-                                recoverable=False,
-                                review_policy="CONTROL_REVIEW",
-                            )
-                        )
-                except Exception:
-                    warnings.append(
-                        IRWarning(
-                            code="SHADOW_PARSER_FAILED",
-                            severity=WarningSeverity.ERROR,
-                            message="rhwp shadow parser 실행에 실패했습니다.",
-                            recoverable=True,
-                            review_policy="RUN_BLOCK",
-                        )
-                    )
+            shadow_info = _run_shadow_check(
+                data=data,
+                file_name=file_name,
+                evidence_version_id=evidence_version_id,
+                blocks=blocks,
+                warnings=warnings,
+                command=shadow_command,
+                label="rhwp",
+            )
             ir = _make_ir(
                 data=data,
                 evidence_version_id=evidence_version_id,
@@ -349,7 +447,10 @@ class HwpxAdapter:
                 ),
                 blocks=blocks,
                 warnings=warnings,
-                metadata={"parser_duration_ms": int((time.monotonic() - started) * 1000)},
+                metadata={
+                    "parser_duration_ms": int((time.monotonic() - started) * 1000),
+                    "shadow": shadow_info,
+                },
             )
             return ParseArtifact(
                 evidence_version_id=evidence_version_id,
@@ -624,69 +725,176 @@ class PdfTextAdapter:
                         ),
                     )
                 )
+            ocr_used = False
+            ocr_metadata: dict[str, object] | None = None
             if not blocks and len(reader.pages):
-                warning = IRWarning(
-                    code="OCR_REQUIRED",
-                    severity=WarningSeverity.ERROR,
-                    message=(
-                        "텍스트 레이어가 없는 스캔 PDF입니다. MVP에서는 OCR을 실행하지 않습니다."
-                    ),
-                    recoverable=False,
-                    review_policy="CONTROL_REVIEW",
-                )
-                warnings.append(warning)
-                return ParseArtifact(
-                    evidence_version_id=evidence_version_id,
-                    detected_type="pdf",
-                    state=ParseState.OCR_REQUIRED,
-                    adapter_id=self.adapter_id,
-                    adapter_version=self.adapter_version,
-                    warnings=warnings,
-                    error_code="OCR_REQUIRED",
-                )
-            shadow_command = os.getenv("KSECPROOF_KORDOC_PDF_SHADOW_COMMAND") or os.getenv(
-                "KSECPROOF_PDF_SHADOW_COMMAND"
-            )
-            if not shadow_command:
-                warnings.append(
-                    IRWarning(
-                        code="SHADOW_PARSER_UNAVAILABLE",
-                        severity=WarningSeverity.WARN,
-                        message="PDF shadow parser가 설정되지 않아 교차검증이 실행되지 않았습니다.",
-                        recoverable=True,
-                        review_policy="CONTROL_REVIEW",
-                    )
-                )
-            else:
-                try:
-                    shadow = _run_shadow_parser(
-                        data,
-                        file_name,
-                        evidence_version_id=evidence_version_id,
-                        command=shadow_command,
-                    )
-                    comparison = compare_parser_outputs(blocks, shadow)
-                    if not comparison["matched"]:
+                if ocr_enabled():
+                    try:
+                        ocr_result = run_pdf_ocr(
+                            data,
+                            page_count=len(reader.pages),
+                        )
+                        blocks = ocr_result.blocks
+                        ocr_used = True
+                        ocr_metadata = ocr_result.metadata
                         warnings.append(
                             IRWarning(
-                                code="PARSER_OUTPUT_DIVERGENCE",
-                                severity=WarningSeverity.ERROR,
-                                message="PDF 주 파서와 shadow parser의 텍스트가 다릅니다.",
-                                details=comparison,
-                                recoverable=False,
+                                code="OCR_DERIVED",
+                                severity=WarningSeverity.WARN,
+                                message=(
+                                    "텍스트 레이어가 없는 PDF에서 오프라인 OCR로 텍스트를 "
+                                    "추출했습니다. "
+                                    "원문 대조와 검토자 확인이 필요합니다."
+                                ),
+                                details={
+                                    "mean_confidence": round(ocr_result.mean_confidence, 6),
+                                    "page_count": len(reader.pages),
+                                },
+                                recoverable=True,
                                 review_policy="CONTROL_REVIEW",
                             )
                         )
-                except Exception:
+                        if ocr_result.low_confidence_pages:
+                            warnings.append(
+                                IRWarning(
+                                    code="OCR_LOW_CONFIDENCE",
+                                    severity=WarningSeverity.ERROR,
+                                    message=(
+                                        "OCR 신뢰도가 낮은 페이지가 있어 자동 판정을 보류합니다."
+                                    ),
+                                    details={
+                                        "pages": ocr_result.low_confidence_pages,
+                                        "threshold": ocr_metadata.get("confidence_threshold", 0.75),
+                                    },
+                                    recoverable=True,
+                                    review_policy="CONTROL_REVIEW",
+                                )
+                            )
+                        if ocr_result.empty_pages:
+                            warnings.append(
+                                IRWarning(
+                                    code="OCR_PAGE_EMPTY",
+                                    severity=WarningSeverity.ERROR,
+                                    message=(
+                                        "OCR 결과가 비어 있는 페이지가 있어 원문 확인이 필요합니다."
+                                    ),
+                                    details={"pages": ocr_result.empty_pages},
+                                    recoverable=True,
+                                    review_policy="CONTROL_REVIEW",
+                                )
+                            )
+                    except OcrError as exc:
+                        warnings.append(
+                            IRWarning(
+                                code=exc.code,
+                                severity=WarningSeverity.ERROR,
+                                message=exc.message,
+                                details=exc.details,
+                                recoverable=True,
+                                review_policy="CONTROL_REVIEW",
+                            )
+                        )
+                        return ParseArtifact(
+                            evidence_version_id=evidence_version_id,
+                            detected_type="pdf",
+                            state=ParseState.OCR_REQUIRED,
+                            adapter_id=self.adapter_id,
+                            adapter_version=self.adapter_version,
+                            warnings=warnings,
+                            error_code=exc.code,
+                        )
+                if not blocks:
                     warnings.append(
                         IRWarning(
-                            code="SHADOW_PARSER_FAILED",
+                            code="OCR_REQUIRED",
                             severity=WarningSeverity.ERROR,
-                            message="PDF shadow parser 실행에 실패했습니다.",
-                            recoverable=True,
-                            review_policy="RUN_BLOCK",
+                            message=(
+                                "텍스트 레이어가 없는 스캔 PDF입니다. "
+                                "오프라인 OCR을 활성화한 뒤 다시 실행하세요."
+                            ),
+                            recoverable=False,
+                            review_policy="CONTROL_REVIEW",
                         )
                     )
+                    return ParseArtifact(
+                        evidence_version_id=evidence_version_id,
+                        detected_type="pdf",
+                        state=ParseState.OCR_REQUIRED,
+                        adapter_id=self.adapter_id,
+                        adapter_version=self.adapter_version,
+                        warnings=warnings,
+                        error_code="OCR_REQUIRED",
+                    )
+            render_crosscheck = {
+                "enabled": os.getenv("KSECPROOF_RENDER_CROSSCHECK_ENABLED", "0").casefold()
+                in {"1", "true", "yes"},
+                "checked": False,
+            }
+            if render_crosscheck["enabled"]:
+                sampled_pages = _render_sample_pages(len(reader.pages))
+                render_crosscheck["sampled_pages"] = sampled_pages
+                try:
+                    rendered = run_pdf_ocr(
+                        data,
+                        page_count=len(reader.pages),
+                        page_numbers=sampled_pages,
+                    )
+                    comparison = compare_rendered_text(blocks, rendered.blocks)
+                    render_crosscheck.update(checked=True, comparison=comparison)
+                    if not comparison["matched"]:
+                        warnings.append(
+                            IRWarning(
+                                code="RENDER_CROSSCHECK_DIVERGENCE",
+                                severity=WarningSeverity.ERROR,
+                                message=(
+                                    "PDF 텍스트 추출과 페이지 이미지 OCR의 핵심 문구가 다릅니다."
+                                ),
+                                details=comparison,
+                                recoverable=True,
+                                review_policy="CONTROL_REVIEW",
+                            )
+                        )
+                except OcrError as exc:
+                    render_crosscheck.update(checked=False, error_code=exc.code)
+                    warnings.append(
+                        IRWarning(
+                            code="RENDER_CROSSCHECK_UNAVAILABLE",
+                            severity=WarningSeverity.ERROR,
+                            message=(
+                                "PDF 렌더 교차검증을 실행할 로컬 OCR 엔진을 확인할 수 없습니다."
+                            ),
+                            details={"error_code": exc.code, **exc.details},
+                            recoverable=True,
+                            review_policy="CONTROL_REVIEW",
+                        )
+                    )
+            shadow_command = (
+                None
+                if ocr_used
+                else (
+                    os.getenv("KSECPROOF_KORDOC_PDF_SHADOW_COMMAND")
+                    or os.getenv("KSECPROOF_PDF_SHADOW_COMMAND")
+                )
+            )
+            shadow_info = (
+                {"mode": "ocr", "selected": False, "checked": False, "reason": "ocr_derived"}
+                if ocr_used
+                else _run_shadow_check(
+                    data=data,
+                    file_name=file_name,
+                    evidence_version_id=evidence_version_id,
+                    blocks=blocks,
+                    warnings=warnings,
+                    command=shadow_command,
+                    label="PDF",
+                )
+            )
+            parser_id = f"{self.adapter_id}+tesseract-ocr" if ocr_used else self.adapter_id
+            parser_version = (
+                f"{self.adapter_version}+{OCR_ADAPTER_VERSION}"
+                if ocr_used
+                else self.adapter_version
+            )
             ir = _make_ir(
                 data=data,
                 evidence_version_id=evidence_version_id,
@@ -694,22 +902,36 @@ class PdfTextAdapter:
                 file_type="pdf",
                 mime_type="application/pdf",
                 parser=ParserInfo(
-                    adapter_id=self.adapter_id,
-                    package_version=self.adapter_version,
+                    adapter_id=parser_id,
+                    package_version=parser_version,
                     options_hash=canonical_hash(
-                        {"ocr": False, "strict": False, "shadow": bool(shadow_command)}
+                        {
+                            "ocr": ocr_used,
+                            "ocr_engine": (ocr_metadata or {}).get("engine_version"),
+                            "ocr_language": (ocr_metadata or {}).get("language"),
+                            "ocr_dpi": (ocr_metadata or {}).get("dpi"),
+                            "ocr_psm": (ocr_metadata or {}).get("psm"),
+                            "strict": False,
+                            "shadow": shadow_info,
+                            "render_crosscheck": render_crosscheck,
+                        }
                     ),
                 ),
                 blocks=blocks,
                 warnings=warnings,
-                metadata={"page_count": len(reader.pages)},
+                metadata={
+                    "page_count": len(reader.pages),
+                    "shadow": shadow_info,
+                    "render_crosscheck": render_crosscheck,
+                    **({"ocr": ocr_metadata} if ocr_metadata is not None else {}),
+                },
             )
             return ParseArtifact(
                 evidence_version_id=evidence_version_id,
                 detected_type="pdf",
                 state=ParseState.PARSED,
-                adapter_id=self.adapter_id,
-                adapter_version=self.adapter_version,
+                adapter_id=parser_id,
+                adapter_version=parser_version,
                 warnings=warnings,
                 ir=ir,
             )
@@ -1173,48 +1395,15 @@ class HwpAdapter:
             shadow_command = os.getenv("KSECPROOF_RHWP_SHADOW_COMMAND") or os.getenv(
                 "KSECPROOF_RHWP_COMMAND"
             )
-            if not shadow_command:
-                warnings.append(
-                    IRWarning(
-                        code="SHADOW_PARSER_UNAVAILABLE",
-                        severity=WarningSeverity.WARN,
-                        message="HWP shadow parser가 설정되지 않아 교차검증이 실행되지 않았습니다.",
-                        recoverable=True,
-                        review_policy="CONTROL_REVIEW",
-                    )
-                )
-            else:
-                try:
-                    shadow = _run_shadow_parser(
-                        data,
-                        file_name,
-                        evidence_version_id=evidence_version_id,
-                        command=shadow_command,
-                    )
-                    comparison = compare_parser_outputs(blocks, shadow)
-                    if not comparison["matched"]:
-                        warnings.append(
-                            IRWarning(
-                                code="PARSER_OUTPUT_DIVERGENCE",
-                                severity=WarningSeverity.ERROR,
-                                message=(
-                                    "HWP 주 파서와 shadow parser의 critical text anchor가 다릅니다."
-                                ),
-                                details=comparison,
-                                recoverable=False,
-                                review_policy="CONTROL_REVIEW",
-                            )
-                        )
-                except Exception:
-                    warnings.append(
-                        IRWarning(
-                            code="SHADOW_PARSER_FAILED",
-                            severity=WarningSeverity.ERROR,
-                            message="HWP shadow parser 실행에 실패했습니다.",
-                            recoverable=True,
-                            review_policy="RUN_BLOCK",
-                        )
-                    )
+            shadow_info = _run_shadow_check(
+                data=data,
+                file_name=file_name,
+                evidence_version_id=evidence_version_id,
+                blocks=blocks,
+                warnings=warnings,
+                command=shadow_command,
+                label="HWP",
+            )
             ir = _make_ir(
                 data=data,
                 evidence_version_id=evidence_version_id,
@@ -1234,6 +1423,7 @@ class HwpAdapter:
                     "hwp_version": version,
                     "compressed": bool(flags & HWP_FLAG_COMPRESSED),
                     "section_count": len(section_names),
+                    "shadow": shadow_info,
                 },
             )
             return ParseArtifact(

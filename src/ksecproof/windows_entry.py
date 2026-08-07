@@ -52,6 +52,34 @@ def resource_root() -> Path:
     return candidates[0]
 
 
+def _configure_bundled_ocr(packaged_root: Path) -> None:
+    """Use OCR tools shipped beside the Windows executable when present."""
+    ocr_root = packaged_root / "runtime" / "ocr"
+    executable_names = {
+        "KSECPROOF_OCR_TESSERACT": "tesseract.exe" if os.name == "nt" else "tesseract",
+        "KSECPROOF_OCR_PDFTOPPM": "pdftoppm.exe" if os.name == "nt" else "pdftoppm",
+    }
+    bundled = True
+    for variable, name in executable_names.items():
+        path = ocr_root / name
+        if path.is_file():
+            os.environ.setdefault(variable, str(path))
+        else:
+            bundled = False
+    tessdata = ocr_root / "tessdata"
+    if (
+        tessdata.is_dir()
+        and (tessdata / "kor.traineddata").is_file()
+        and (tessdata / "eng.traineddata").is_file()
+    ):
+        os.environ.setdefault("KSECPROOF_OCR_TESSDATA_PREFIX", str(tessdata))
+    else:
+        bundled = False
+    if os.name == "nt" and bundled:
+        os.environ.setdefault("KSECPROOF_OCR_ENABLED", "1")
+        os.environ.setdefault("KSECPROOF_OCR_LANG", "kor+eng")
+
+
 def data_root() -> Path:
     configured = os.getenv("KSECPROOF_DATA_ROOT")
     if configured:
@@ -110,6 +138,7 @@ def configure_environment(root: Path) -> None:
             Path(os.getenv("PROGRAMDATA", r"C:\ProgramData")) / "K-SecProof/config.env"
         )
     packaged_root = resource_root()
+    _configure_bundled_ocr(packaged_root)
     packaged_criteria = packaged_root / CRITERIA_PACK_RELATIVE
     if not packaged_criteria.is_file():
         raise RuntimeError(f"bundled criteria pack is missing: {packaged_criteria}")

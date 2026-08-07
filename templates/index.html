@@ -250,7 +250,7 @@
           <div class="panel-head">
             <div>
               <h2>파일 업로드</h2>
-              <p>HWP 5.x, HWPX, 텍스트 PDF를 여러 개 선택하거나 이 영역으로 끌어오세요.</p>
+            <p>HWP 5.x, HWPX, 텍스트 PDF와 로컬 OCR 대상 스캔 PDF를 여러 개 선택하거나 이 영역으로 끌어오세요. 큰 파일은 SHA-256 확인 후 청크 단위로 이어 올립니다.</p>
             </div>
             <span id="evidence-count" class="pill pill-blue">0개 업로드</span>
           </div>
@@ -266,7 +266,7 @@
             <label>증적 유형<select id="evidence-type"><option value="policy">정책·지침</option><option value="procedure">절차·운영문서</option><option value="result">수행 결과</option><option value="approval">승인·결재</option><option value="other">기타</option></select></label>
             <div>
               <strong>지원 포맷</strong>
-              <p class="muted">파일 확장자가 아니라 실제 파일 구조를 확인합니다. 스캔 PDF는 OCR_REQUIRED로 종료됩니다.</p>
+              <p class="muted">파일 확장자가 아니라 실제 파일 구조를 확인합니다. 스캔 PDF는 설치된 오프라인 OCR로 보조 추출하며 원문 검토가 필요합니다.</p>
             </div>
           </div>
           <div id="file-list" class="file-list"><div class="empty">프로젝트 생성 후 파일을 선택할 수 있습니다.</div></div>
@@ -315,8 +315,10 @@
             <details class="quality-help" open>
               <summary>품질게이트 해결방법</summary>
               <ul>
-                <li><strong>이중 파서 교차검증 미완료</strong>: HWP/HWPX는 <code>KSECPROOF_RHWP_SHADOW_COMMAND</code>, 텍스트 PDF는 <code>KSECPROOF_KORDOC_PDF_SHADOW_COMMAND</code>와 <code>KSECPROOF_KORDOC_PACKAGE</code>에 승인된 두 번째 parser를 설정한 뒤 다시 실행합니다. 출력이 서로 다르면 원문·파서 경고를 대조하고 수정하거나 수동 검토로 남깁니다.</li>
-                <li><strong>OCR_REQUIRED</strong>: 현재 Technical Alpha는 스캔 PDF OCR을 수행하지 않습니다. 텍스트 레이어가 있는 PDF나 HWP/HWPX를 다시 제출하거나, 기관 승인 오프라인 OCR 처리 후 결과를 재검증해야 합니다.</li>
+                <li><strong>이중 파서 교차검증 미완료</strong>: 고위험 문서에서 HWP/HWPX는 <code>KSECPROOF_RHWP_SHADOW_COMMAND</code>, 텍스트 PDF는 <code>KSECPROOF_KORDOC_PDF_SHADOW_COMMAND</code>와 <code>KSECPROOF_KORDOC_PACKAGE</code>에 승인된 두 번째 parser를 설정한 뒤 다시 실행합니다. 안정 문서의 표본 제외는 정보 기록이며, 출력이 서로 다르면 원문·파서 경고를 대조하고 수정하거나 수동 검토로 남깁니다.</li>
+                <li><strong>RENDER_CROSSCHECK_*</strong>: PDF 렌더 교차검증을 켠 경우 로컬 Tesseract/Poppler와 언어 데이터를 확인하고, 불일치 페이지를 원문 이미지와 대조한 뒤 reviewer/admin 검토를 남기고 다시 실행합니다.</li>
+                <li><strong>OCR_REQUIRED</strong>: 로컬 OCR이 비활성화·미설치·실패한 상태입니다. Windows 번들에 승인된 Tesseract/Poppler와 <code>kor.traineddata</code>를 넣고 설정한 뒤 다시 실행합니다.</li>
+                <li><strong>OCR_DERIVED·OCR_LOW_CONFIDENCE</strong>: OCR 텍스트는 원문 이미지와 대조하고 reviewer/admin이 근거 위치·인용문을 확인해야 합니다. 확인 전 품질 게이트는 자동 준수로 통과하지 않습니다.</li>
                 <li><strong>PARSER_WARNING·DRM_BLOCKED·FAILED</strong>: 문서 암호/DRM, 지원하지 않는 구조, 파서 ERROR/FATAL 경고를 해결하고 문서를 재업로드·재실행합니다. 실행 결과의 <em>근거 보기</em>에서 경고를 확인할 수 있습니다.</li>
                 <li><strong>INVALID_LOCATOR·INVALID_QUOTE</strong>: 원문 블록 위치를 가리키는 locator와 실제 원문에 포함된 인용문을 검토자 화면에서 다시 연결해야 합니다.</li>
                 <li><strong>MISSING_EVIDENCE·기간/수행 불일치</strong>: 정책·절차·승인·수행 결과 등 필요한 증적을 평가 기간 안에 업로드하고, 문서 버전·승인일·수행일을 확인한 뒤 재실행합니다.</li>
@@ -418,12 +420,16 @@
         $('report-links').textContent = ''; $('events').textContent = ''; $('events').classList.add('hidden');
       }
 
+      function setFrameworkSelection(project, disabled) {
+        document.querySelectorAll('#framework-options input').forEach((node) => {
+          node.checked = (project.framework_ids || []).includes(node.value); node.disabled = disabled;
+        });
+      }
+
       async function showProject(project) {
         state.projectId = project.project_id;
         state.runId = null; state.evidenceIds = []; state.selectedFiles = [];
-        document.querySelectorAll('#framework-options input').forEach((node) => {
-          node.checked = (project.framework_ids || []).includes(node.value); node.disabled = true;
-        });
+        setFrameworkSelection(project, true);
         $('evidence-count').textContent = '0개 업로드'; $('upload-button').disabled = true; $('run-button').disabled = true;
         $('events-button').disabled = true; $('viewer').classList.add('hidden');
         resetResultView(); renderSelectedFiles(); updateRunButtons(null); updateReportButtons();
@@ -450,8 +456,20 @@
           const actions = element('div', 'project-row-actions');
           const load = element('button', 'secondary', project.project_id === state.projectId ? '현재 열림' : '불러오기');
           load.type = 'button'; load.disabled = project.project_id === state.projectId; load.addEventListener('click', () => loadSavedProject(project.project_id));
-          actions.append(load); row.append(meta, actions); root.append(row);
+          const template = document.createElement('button'); template.type = 'button'; template.className = 'secondary'; template.textContent = '템플릿으로 사용';
+          template.addEventListener('click', () => useProjectTemplate(project));
+          actions.append(load, template); row.append(meta, actions); root.append(row);
         }
+      }
+
+      function useProjectTemplate(project) {
+        populateProjectForm(project);
+        $('project-name').value = `${project.name || '프로젝트'} (새 회차)`;
+        state.projectId = null; state.runId = null; state.evidenceIds = []; state.selectedFiles = [];
+        setFrameworkSelection(project, false); resetResultView(); renderSelectedFiles(); updateRunButtons(null); updateReportButtons();
+        $('evidence-count').textContent = '0개 업로드'; $('upload-button').disabled = true; $('run-button').disabled = true;
+        setStep(1); setStatus('project-status', '템플릿을 불러왔습니다. 평가기간과 범위를 확인한 뒤 새 프로젝트를 생성하세요.', 'success');
+        $('project-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
 
       function compareSelectionReady() {
@@ -556,6 +574,46 @@
 
       function setSelectedFiles(files) { state.selectedFiles = [...files]; renderSelectedFiles(); }
 
+      async function fileSha256(file) {
+        if (!globalThis.crypto?.subtle) throw new Error('브라우저가 SHA-256 계산을 지원하지 않습니다. 최신 브라우저에서 다시 시도하세요.');
+        const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+        return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, '0')).join('');
+      }
+
+      async function uploadFileResumable(file) {
+        const digest = await fileSha256(file);
+        const storageKey = `ksecproof-upload:${state.projectId}:${digest}:${$('evidence-type').value}`;
+        let session = null;
+        const savedId = localStorage.getItem(storageKey);
+        if (savedId) {
+          try {
+            session = await api(`/api/v1/uploads/${savedId}`);
+            if (session.status === 'ABORTED') session = null;
+          } catch (_error) { localStorage.removeItem(storageKey); }
+        }
+        if (!session) {
+          session = await api(`/api/v1/projects/${state.projectId}/uploads`, jsonOptions('POST', {
+            file_name: file.name, evidence_type: $('evidence-type').value, total_bytes: file.size,
+            expected_sha256: digest, chunk_size: 8 * 1024 * 1024,
+          }));
+          localStorage.setItem(storageKey, session.upload_id);
+        }
+        let offset = Number(session.next_offset || session.received_bytes || 0);
+        const chunkSize = Number(session.chunk_size || 8 * 1024 * 1024);
+        while (offset < file.size) {
+          const end = Math.min(file.size, offset + chunkSize) - 1;
+          const result = await api(`/api/v1/uploads/${session.upload_id}`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'Content-Range': `bytes ${offset}-${end}/${file.size}` },
+            body: file.slice(offset, end + 1),
+          });
+          offset = Number(result.next_offset || 0);
+          setStatus('evidence-status', `${file.name} · ${Math.round((offset / file.size) * 100)}% 저장 중`);
+        }
+        const completed = await api(`/api/v1/uploads/${session.upload_id}/complete`, { method: 'POST' });
+        localStorage.removeItem(storageKey);
+        return completed.evidence;
+      }
+
       async function loadEvidence() {
         if (!state.projectId) return;
         const result = await api(`/api/v1/projects/${state.projectId}/evidence`);
@@ -595,6 +653,11 @@
             const card = element('article', 'viewer-block');
             const blockHead = element('div', 'viewer-block-head');
             blockHead.append(element('strong', '', `${block.order ?? '-'} · ${block.kind || 'unknown'}`));
+            if (Array.isArray(block.flags) && block.flags.includes('ocr')) {
+              const confidence = Number(block.provenance?.confidence);
+              const label = Number.isFinite(confidence) ? `OCR ${(confidence * 100).toFixed(0)}%` : 'OCR';
+              blockHead.append(element('span', 'pill pill-amber', label));
+            }
             blockHead.append(element('code', '', block.block_id || 'block'));
             card.append(blockHead);
             const locator = block.locator;
@@ -642,7 +705,7 @@
         const text = `${item.reason_code || ''} ${item.proposal_reason || ''}`;
         const code = text.toUpperCase();
         if (text.includes('이중 파서') || code.includes('SHADOW') || code.includes('PARSER')) return '해결: 해당 형식의 승인된 shadow parser를 설정하고 다시 실행하세요. 출력 불일치가 남으면 원문·경고를 검토한 뒤 수동 검토로 처리합니다.';
-        if (code.includes('OCR')) return '해결: 텍스트 레이어가 있는 문서로 교체하거나 승인된 오프라인 OCR 결과를 준비한 뒤 다시 실행하세요.';
+        if (code.includes('OCR')) return '해결: Windows 번들의 로컬 Tesseract/Poppler와 kor.traineddata를 확인하고 다시 실행한 뒤, OCR 텍스트를 원문 이미지와 대조해 reviewer/admin 검토를 남기세요.';
         if (code.includes('LOCATOR') || code.includes('QUOTE')) return '해결: 근거 보기에서 원문 위치와 인용문을 다시 확인하고, 원문에 실제로 존재하는 locator·quote를 연결하세요.';
         if (code.includes('MISSING_EVIDENCE') || text.includes('증적')) return '해결: 필요한 정책·절차·승인·수행 결과 증적을 평가 기간 안에 업로드하고 다시 실행하세요.';
         if (code.includes('QUALITY_GATE')) return '해결: 공통 품질 게이트의 원인부터 해결한 뒤 다시 실행하고, 검토 필요 상태는 reviewer/admin이 근거와 사유를 확인해야 합니다.';
@@ -677,6 +740,42 @@
         cell.append(element('small', '', countSummary(item.counts || {})));
       }
 
+      function renderControlChanges(root, leftSnapshot, rightSnapshot) {
+        const leftControls = new Map(); const rightControls = new Map();
+        for (const framework of leftSnapshot?.results?.frameworks || []) for (const control of framework.controls || []) leftControls.set(`${framework.framework_id}:${control.control_id}`, { framework, control });
+        for (const framework of rightSnapshot?.results?.frameworks || []) for (const control of framework.controls || []) rightControls.set(`${framework.framework_id}:${control.control_id}`, { framework, control });
+        const changes = [];
+        for (const key of new Set([...leftControls.keys(), ...rightControls.keys()])) {
+          const left = leftControls.get(key)?.control; const right = rightControls.get(key)?.control;
+          if (!left || !right || left.verdict !== right.verdict || left.review_state !== right.review_state) changes.push({ key, left, right, framework: rightControls.get(key)?.framework || leftControls.get(key)?.framework });
+        }
+        const section = element('div', 'subpanel'); section.append(element('h4', '', '통제별 판정 변화'));
+        if (!changes.length) { section.append(element('div', 'empty', '변화한 통제가 없습니다.')); root.append(section); return; }
+        const table = document.createElement('table'); table.className = 'compare-table';
+        const head = document.createElement('thead'); const headRow = document.createElement('tr');
+        for (const label of ['기준·통제', '기준 프로젝트', '비교 프로젝트']) { const cell = document.createElement('th'); cell.textContent = label; headRow.append(cell); }
+        head.append(headRow); table.append(head);
+        const body = document.createElement('tbody');
+        for (const item of changes) {
+          const row = document.createElement('tr'); const name = document.createElement('td'); name.textContent = `${item.framework?.display_name || item.key} · ${item.right?.name || item.left?.name || ''}`; row.append(name);
+          for (const control of [item.left, item.right]) { const cell = document.createElement('td'); if (!control) cell.textContent = '측정 없음'; else { cell.append(element('span', pillClass(control.verdict), verdictLabel(control.verdict))); cell.append(element('small', '', control.review_state || '')); } row.append(cell); }
+          body.append(row);
+        }
+        table.append(body); const wrap = element('div', 'compare-table-wrap'); wrap.append(table); section.append(wrap); root.append(section);
+      }
+
+      function renderEvidenceChanges(root, leftSnapshot, rightSnapshot) {
+        const byName = (items) => new Map((items || []).map((item) => [item.file_name, item]));
+        const left = byName(leftSnapshot?.evidence); const right = byName(rightSnapshot?.evidence);
+        const added = [...right.keys()].filter((name) => !left.has(name)); const removed = [...left.keys()].filter((name) => !right.has(name));
+        const changed = [...right.keys()].filter((name) => left.has(name) && left.get(name).sha256 !== right.get(name).sha256);
+        const section = element('div', 'subpanel'); section.append(element('h4', '', '증적 변경 요약'));
+        section.append(element('p', 'muted', `추가 ${added.length} · 삭제 ${removed.length} · 내용 변경 ${changed.length}`));
+        const names = [...added.map((name) => `추가: ${name}`), ...removed.map((name) => `삭제: ${name}`), ...changed.map((name) => `변경: ${name}`)];
+        section.append(element('div', names.length ? 'count-row' : 'empty', names.length ? names.join(' · ') : '파일명 기준 증적 변화가 없습니다.'));
+        root.append(section);
+      }
+
       function renderComparison(leftProject, rightProject, leftSnapshot, rightSnapshot) {
         const root = $('compare-results'); root.textContent = '';
         const note = element('p', 'muted', `기준: ${leftProject.name} · 비교: ${rightProject.name}`); root.append(note);
@@ -685,10 +784,11 @@
         for (const label of ['평가 기준', '기준 프로젝트', '비교 프로젝트', '변화']) { const cell = document.createElement('th'); cell.textContent = label; headRow.append(cell); }
         head.append(headRow); table.append(head);
         const body = document.createElement('tbody');
-        const leftItems = new Map((leftSnapshot?.frameworks || []).map((item) => [item.framework_id, item]));
-        const rightItems = new Map((rightSnapshot?.frameworks || []).map((item) => [item.framework_id, item]));
+        const leftResults = leftSnapshot?.results; const rightResults = rightSnapshot?.results;
+        const leftItems = new Map((leftResults?.frameworks || []).map((item) => [item.framework_id, item]));
+        const rightItems = new Map((rightResults?.frameworks || []).map((item) => [item.framework_id, item]));
         const definitions = new Map(state.frameworks.map((item) => [item.framework_id, item]));
-        for (const item of [...(leftSnapshot?.frameworks || []), ...(rightSnapshot?.frameworks || []), ...state.frameworks]) definitions.set(item.framework_id, item);
+        for (const item of [...(leftResults?.frameworks || []), ...(rightResults?.frameworks || []), ...state.frameworks]) definitions.set(item.framework_id, item);
         for (const [frameworkId, definition] of definitions) {
           const left = leftItems.get(frameworkId); const right = rightItems.get(frameworkId); const row = document.createElement('tr');
           const name = document.createElement('td'); name.textContent = definition.display_name || frameworkId; row.append(name);
@@ -697,19 +797,21 @@
           const delta = comparisonDelta(left, right); const deltaCell = element('td', delta.className, delta.text); row.append(deltaCell); body.append(row);
         }
         if (leftSnapshot || rightSnapshot) {
-          const left = leftSnapshot?.common_quality_gate; const right = rightSnapshot?.common_quality_gate; const row = document.createElement('tr');
+          const left = leftResults?.common_quality_gate; const right = rightResults?.common_quality_gate; const row = document.createElement('tr');
           const name = document.createElement('td'); name.textContent = '공통 문서·증적 품질 게이트'; row.append(name);
           const leftCell = document.createElement('td'); appendComparisonResult(leftCell, left); row.append(leftCell);
           const rightCell = document.createElement('td'); appendComparisonResult(rightCell, right); row.append(rightCell);
           const delta = comparisonDelta(left, right); row.append(element('td', delta.className, delta.text)); body.append(row);
         }
         table.append(body); const wrap = element('div', 'compare-table-wrap'); wrap.append(table); root.append(wrap);
+        renderControlChanges(root, leftSnapshot, rightSnapshot); renderEvidenceChanges(root, leftSnapshot, rightSnapshot);
       }
 
       async function projectSnapshot(projectId) {
-        const summary = await api(`/api/v1/projects/${projectId}/summary`); const latest = summary.latest_run;
-        if (!latest || latest.state !== 'SUCCEEDED') return { summary, results: null };
-        return { summary, results: await api(`/api/v1/projects/${projectId}/framework-results?run_id=${encodeURIComponent(latest.run_id)}`) };
+        const [summary, evidence] = await Promise.all([api(`/api/v1/projects/${projectId}/summary`), api(`/api/v1/projects/${projectId}/evidence`)]);
+        const latest = summary.latest_run;
+        if (!latest || latest.state !== 'SUCCEEDED') return { summary, evidence: evidence.items || [], results: null };
+        return { summary, evidence: evidence.items || [], results: await api(`/api/v1/projects/${projectId}/framework-results?run_id=${encodeURIComponent(latest.run_id)}`) };
       }
 
       async function compareProjects() {
@@ -719,7 +821,7 @@
         const button = $('compare-button'); button.disabled = true; setStatus('compare-status', '두 프로젝트의 최신 실행 결과를 불러오는 중입니다.');
         try {
           const [left, right] = await Promise.all([projectSnapshot(leftProject.project_id), projectSnapshot(rightProject.project_id)]);
-          renderComparison(leftProject, rightProject, left.results, right.results);
+          renderComparison(leftProject, rightProject, left, right);
           setStatus('compare-status', '기준별 비교가 완료되었습니다.', 'success');
         } catch (error) { setStatus('compare-status', error.message, 'error'); }
         finally { updateCompareButton(); }
@@ -845,12 +947,12 @@
         let uploaded = 0;
         try {
           for (const file of files) {
-            const form = new FormData(); form.append('file', file); form.append('evidence_type', $('evidence-type').value);
-            const evidence = await api(`/api/v1/projects/${state.projectId}/evidence`, { method: 'POST', body: form }); uploaded += 1;
+            const evidence = await uploadFileResumable(file); uploaded += 1;
+            state.selectedFiles = state.selectedFiles.filter((item) => item !== file); renderSelectedFiles();
             setStatus('evidence-status', `${uploaded}/${files.length}개 업로드 완료 · 마지막: ${evidence.file_name}`, 'success');
           }
           state.selectedFiles = []; $('evidence-file').value = ''; renderSelectedFiles(); await loadEvidence(); setStep(3);
-        } catch (error) { setStatus('evidence-status', `${uploaded}개 업로드 후 중단: ${error.message}`, 'error'); await loadEvidence(); }
+        } catch (error) { setStatus('evidence-status', `${uploaded}개 업로드 후 중단: ${error.message} · 같은 파일을 다시 선택하면 이어서 진행합니다.`, 'error'); await loadEvidence(); }
         finally { $('upload-button').disabled = !state.projectId || !state.selectedFiles.length; }
       });
 

@@ -46,6 +46,12 @@ Python 3.12·3.13·3.14 중 하나를 특정 경로에 설치했지만 `py`가 �
 - `bundle-manifest.json`, `SHA256SUMS`: EXE 폴더 무결성 manifest
 - `supply-chain\SBOM.cdx.json`, `supply-chain\SBOM.spdx.json`, `supply-chain\licenses.json`, `supply-chain\THIRD_PARTY_NOTICES.md`: 빌드 환경 기록
 
+스캔 PDF OCR을 포함하려면 빌드 전에 `runtime\ocr`에 기관 승인 절차를 거친
+`tesseract.exe`, `pdftoppm.exe`, `tessdata\kor.traineddata`,
+`tessdata\eng.traineddata`를 넣고 각각의 출처·SHA-256을 기록한다. 이 실행 파일과
+언어 데이터는 저장소에 포함하지 않는다. 파일이 없으면 다른 기능은 실행되지만
+스캔 PDF는 `OCR_REQUIRED`로 남는다.
+
 빌드 후 실행 파일을 실행하지 않고 번들 무결성을 먼저 확인한다.
 
 ```powershell
@@ -80,6 +86,13 @@ Copy-Item "$env:PROGRAMDATA\K-SecProof\config.example.env" "$env:LOCALAPPDATA\K-
 - `KSECPROOF_RHWP_SHADOW_COMMAND`: 선택적 HWP/HWPX 교차검증용 두 번째 parser 경로.
 - `KSECPROOF_KORDOC_PDF_SHADOW_COMMAND`: 선택적 텍스트 PDF 교차검증용 `scripts/kordoc_shadow.mjs` argv 경로.
 - `KSECPROOF_KORDOC_PACKAGE`: `kordoc` 4.5.x 압축 해제 디렉터리 또는 `dist/index.js` 경로.
+- `KSECPROOF_OCR_ENABLED`: 스캔 PDF의 로컬 OCR 사용 여부. 번들 OCR 도구가 있을 때 `1`로 설정한다.
+- `KSECPROOF_OCR_LANG`: Tesseract 언어 데이터 조합. 기본값은 `kor+eng`이다.
+- `KSECPROOF_OCR_TESSERACT`, `KSECPROOF_OCR_PDFTOPPM`: 승인된 로컬 `tesseract.exe`·`pdftoppm.exe` 절대 경로. 번들 경로는 런처가 자동 설정한다.
+- `KSECPROOF_OCR_TESSDATA_PREFIX`: `kor.traineddata`·`eng.traineddata`가 있는 로컬 `tessdata` 경로.
+- `KSECPROOF_SHADOW_PARSE_MODE`: `risk`(기본값)는 짧거나 정책·승인·버전 문서와 표본 문서만 shadow parser를 실행하고, `always`는 모든 문서를 검사한다. `off`는 교차검증을 비활성화한다.
+- `KSECPROOF_SHADOW_SAMPLE_RATE`: 안정 문서 표본 비율. 기본값은 `0.10`이며, 고위험 문서는 이 값과 무관하게 검사한다.
+- `KSECPROOF_RENDER_CROSSCHECK_ENABLED`: `1`이면 PDF 첫·중간·마지막 페이지를 로컬 OCR로 다시 렌더링해 텍스트 anchor를 비교한다. 엔진이 없거나 불일치하면 품질 게이트가 검토 필요로 남는다.
 - `KSECPROOF_NIS_2026_CRITERIA_PACK`: 기본 번들 DRAFT를 기관 승인·서명 완료 기준팩으로 교체할 때의 manifest 경로.
 - `KSECPROOF_ISMS_P_CRITERIA_PACK`: 기본 번들 DRAFT를 기관 승인·서명 완료 기준팩으로 교체할 때의 manifest 경로.
 - `KSECPROOF_REPORT_STAGE`: 기본값은 `TECHNICAL_ALPHA`. `RULES_MVP`·`PILOT`은 아래 세 경로의 strict readiness PASS가 있어야만 사용할 수 있다.
@@ -99,8 +112,8 @@ shadow command의 실행 파일·스크립트 경로는 절대 경로로 지정�
 
 - HWPX와 텍스트 PDF는 내장 파서로 처리한다.
 - HWP 5.x는 내장 OLE/record 파서로 텍스트·표 셀을 추출한다. `scripts/rhwp_shadow.py`를 고정 sidecar로 등록하면 HWP/HWPX를 교차검증한다.
-- 텍스트 PDF는 `scripts/kordoc_shadow.mjs`를 등록하면 kordoc 결과와 텍스트를 교차검증한다. shadow parser가 없으면 `SHADOW_PARSER_UNAVAILABLE` 경고가 남고 품질 게이트가 자동 준수 판정을 막는다.
-- 스캔 PDF는 OCR을 실행하지 않고 `OCR_REQUIRED`로 종료한다.
+- 텍스트 PDF는 `scripts/kordoc_shadow.mjs`를 등록하면 위험도 정책에 따라 kordoc 결과와 텍스트를 교차검증한다. 고위험 문서에서 shadow parser가 없으면 `SHADOW_PARSER_UNAVAILABLE` 경고가 남고 품질 게이트가 자동 준수 판정을 막는다. 안정 문서 표본 제외는 `SHADOW_PARSER_SKIPPED` 정보로 기록된다.
+- 스캔 PDF는 번들된 Tesseract/Poppler와 언어 데이터가 있을 때 로컬 OCR을 실행한다. OCR 결과에는 `OCR_DERIVED`가 남고 품질 게이트는 원문 대조·검토자 확인 전 `UNDETERMINED`로 유지한다. 엔진이 없거나 실패하면 `OCR_REQUIRED`로 종료한다.
 - 기본 기준팩은 `org.ksecproof.dev-document-control`과 두 source-derived DRAFT 트랙팩이며, 공식 ISMS-P·국정원·KISA 인증 또는 적합성 판정이 아니다.
 - 두 트랙은 Technical Alpha에서 100·101개 기준을 실행하고, 운영 환경에서 승인된 기준팩이 없으면 `UNMEASURED`로 표시된다. 공통 문서·증적 품질 게이트와 분리된다.
 - 사람 검토 전 결과는 시스템 제안이다.
@@ -112,7 +125,7 @@ shadow command의 실행 파일·스크립트 경로는 절대 경로로 지정�
 1. 온라인 Windows에서 설치파일과 `SHA256SUMS`를 생성한다.
 2. 반입 매체에서 설치파일 SHA-256을 확인한다.
 3. 폐쇄망 Windows에서 설치·실행·브라우저 접속을 확인한다.
-4. 테스트 문서로 HWPX·텍스트 PDF·스캔 PDF의 `OCR_REQUIRED` 결과를 확인한다.
+4. 테스트 문서로 HWPX·텍스트 PDF·스캔 PDF의 OCR 추출·`OCR_DERIVED`·엔진 미설정 시 `OCR_REQUIRED` 결과를 확인한다.
 5. 앱 종료 후 재실행해 프로젝트와 결과가 SQLite에서 복구되는지 확인한다.
 6. 실제 파일을 쓰기 전 기관 AV와 승인된 HWP shadow parser(사용하는 경우)를 `config.env`에 등록하고 재시험한다.
 

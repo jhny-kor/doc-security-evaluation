@@ -93,13 +93,28 @@ def main() -> int:
             "KSECPROOF_RHWP_ARTIFACT_SHA256",
             "KSECPROOF_KORDOC_UPSTREAM_COMMIT",
             "KSECPROOF_KORDOC_ARTIFACT_SHA256",
+            "KSECPROOF_OCR_ENABLED",
+            "KSECPROOF_OCR_LANG",
+            "KSECPROOF_OCR_TESSERACT",
+            "KSECPROOF_OCR_PDFTOPPM",
+            "KSECPROOF_OCR_TESSDATA_PREFIX",
+            "KSECPROOF_OCR_DPI",
+            "KSECPROOF_OCR_PSM",
+            "KSECPROOF_OCR_PAGE_TIMEOUT_SECONDS",
+            "KSECPROOF_OCR_TOTAL_TIMEOUT_SECONDS",
+            "KSECPROOF_OCR_CONFIDENCE_THRESHOLD",
+            "KSECPROOF_OCR_ENGINE_VERSION",
         ],
         "known_boundaries": [
             (
                 "HWP 5.x text and table extraction is bundled with the native OLE/record "
                 "parser; an optional shadow parser is only a cross-check."
             ),
-            "Scanned PDFs stop with OCR_REQUIRED; OCR is not bundled.",
+            (
+                "Scanned PDFs can use the bundled offline Tesseract/Poppler OCR when the "
+                "approved runtime/ocr tools and Korean language data are present; OCR-derived "
+                "text remains a manual-review result."
+            ),
             (
                 "Bundled NIS 2026 and ISMS-P packs are source-derived DRAFT "
                 "Technical Alpha mappings, not official standards or certification decisions."

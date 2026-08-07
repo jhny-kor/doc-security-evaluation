@@ -425,6 +425,31 @@ class EvidenceVersion(StrictModel):
     supersedes_version_id: UUID | None = None
 
 
+class UploadSession(StrictModel):
+    upload_id: UUID = Field(default_factory=uuid4)
+    project_id: UUID
+    actor_id: str = Field(min_length=1, max_length=100)
+    file_name: str = Field(min_length=1, max_length=255)
+    evidence_type: str = Field(min_length=1, max_length=100)
+    total_bytes: int = Field(gt=0)
+    expected_sha256: str = Field(min_length=64, max_length=64)
+    chunk_size: int = Field(gt=0)
+    received_bytes: int = Field(default=0, ge=0)
+    staging_path: str = Field(min_length=1, max_length=1_000)
+    status: Literal["UPLOADING", "COMPLETING", "COMPLETED", "ABORTED"] = "UPLOADING"
+    evidence_version_id: UUID | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+    @field_validator("expected_sha256")
+    @classmethod
+    def valid_sha256(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if len(normalized) != 64 or any(char not in "0123456789abcdef" for char in normalized):
+            raise ValueError("expected_sha256 must be a SHA-256 hex digest")
+        return normalized
+
+
 class ExecutionManifest(StrictModel):
     run_id: UUID
     project_snapshot_hash: str

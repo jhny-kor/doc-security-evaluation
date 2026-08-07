@@ -11,6 +11,9 @@ datas = [
     (str(ROOT / "schemas"), "schemas"),
     (str(ROOT / "migrations"), "migrations"),
 ]
+ocr_root = ROOT / "runtime" / "ocr"
+if ocr_root.is_dir():
+    datas.append((str(ocr_root), "runtime/ocr"))
 
 hiddenimports = [
     "ksecproof.api",

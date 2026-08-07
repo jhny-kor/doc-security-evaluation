@@ -6,7 +6,8 @@
 
 - HWP 5.x magic-byte 분류와 내장 OLE/record/text/table 파서
 - HWPX ZIP/XML 안전검사와 표준 XML 텍스트·표 구조 추출
-- 텍스트 PDF 페이지·텍스트·locator 추출, 스캔 PDF의 `OCR_REQUIRED` 종료
+- 텍스트 PDF 페이지·텍스트·locator 추출, 로컬 오프라인 OCR을 통한 스캔 PDF 보조 추출
+  (OCR 결과는 원문 대조·검토자 확인 전 자동 준수 판정을 하지 않음)
 - DocumentIR 1.1 (`schemas/document-ir-1.1.schema.json`), ExtractedFact/DocumentFacts
   (`schemas/extracted-facts-v1.schema.json`), CriteriaPack v1, ExecutionManifest, API error JSON 계약
 - 개발용 기준팩 `org.ksecproof.dev-document-control`
@@ -20,6 +21,8 @@
   (Rules MVP/Pilot 단계의 모든 인증된 쓰기 요청은 키를 필수로 검증)
 - JSON/HTML/PDF Technical Alpha 보고서 snapshot, SHA-256, Ed25519 서명, 감사 hash chain
 - 프로젝트·실행 매니페스트·Finding 조회 API와 출시 단계명 fail-closed 검증
+- 로컬 프로젝트 목록·불러오기·템플릿 복제와 실행 결과의 기준·통제·증적 변화 비교
+- SHA-256 기반 대용량 증적 분할 업로드와 중단 후 로컬 브라우저 재개
 - PostgreSQL 16 runtime snapshot·polling queue·assessment worker, Docker Compose
 - PostgreSQL normalized reporting projection for projects, evidence, parser artifacts, facts, runs, assessments, findings, reviews, reports, and audit events; runtime snapshots remain the lossless restore source
 - Windows x86_64 Technical Alpha용 SQLite runtime snapshot, 암호화 객체 폴더, PyInstaller/Inno Setup 배포 경로
@@ -52,7 +55,7 @@ Rules MVP/Pilot을 판정할 준비가 되었지만, 외부 기관 자료·권�
 
 ## 제외
 
-HWP 3.x, HWPML, DOCX, XLS/XLSX, OCR 실행, AI/RAG/LLM, SSO, 외부 연동, HWPX 쓰기, 멀티테넌시, HA, Redis/Celery, React SPA, pgvector, MinIO.
+HWP 3.x, HWPML, DOCX, XLS/XLSX, 클라우드 OCR·외부 문서 전송, AI/RAG/LLM, SSO, 외부 연동, HWPX 쓰기, 멀티테넌시, HA, Redis/Celery, React SPA, pgvector, MinIO.
 
 ## 명시적 주장 제한
 
